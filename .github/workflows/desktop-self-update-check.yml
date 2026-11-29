@@ -50,10 +50,13 @@ jobs:
           }
           # The updater installs the newest release, so any other target
           # would only time out.
-          # Read the releases the way the updater does: three pages of 30,
-          # and a release counts only with RELEASES and a full package.
+          # Read the releases the way the updater does: up to three pages
+          # of 30, stopping after a short page, and a release counts only
+          # with RELEASES and a full package.
           $releases = foreach ($page in 1..3) {
-            gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=30&page=$page" | ConvertFrom-Json
+            $batch = @(gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=30&page=$page" | ConvertFrom-Json)
+            $batch
+            if ($batch.Count -lt 30) { break }
           }
           $newest = $releases |
             Where-Object {
@@ -95,11 +98,29 @@ jobs:
       - name: Start the older version
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $root = Join-Path $env:LOCALAPPDATA $env:INSTALL_ROOT_NAME
-          # Started from its own folder, not the launcher, so its log is kept.
-          $app = Start-Process -FilePath (Join-Path $root "app-$env:FROM_VERSION\$env:EXE_NAME.exe") `
-            -RedirectStandardOutput "$env:RUNNER_TEMP\app.out.log" `
-            -RedirectStandardError "$env:RUNNER_TEMP\app.err.log" -PassThru
+          $exe = Join-Path $root "app-$env:FROM_VERSION\$env:EXE_NAME.exe"
+          # The runner ends every process a step starts when the step
+          # ends. Task Scheduler starts the app in the signed-in session
+          # instead, as a person's start would, and it outlives the step.
+          # It is started from its own folder, not the launcher, so its
+          # output is kept.
+          $command = "/c `"`"$exe`" > `"$env:RUNNER_TEMP\app.out.log`" 2> `"$env:RUNNER_TEMP\app.err.log`"`""
+          $action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $command
+          $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
+          Register-ScheduledTask -TaskName "desktop-self-update-check" -Action $action -Principal $principal -Force | Out-Null
+          Start-ScheduledTask -TaskName "desktop-self-update-check"
+          # Electron's helper processes share the executable; the main
+          # process is the first one.
+          $deadline = (Get-Date).AddSeconds(60)
+          do {
+            Start-Sleep -Seconds 2
+            $app = Get-Process $env:EXE_NAME -ErrorAction SilentlyContinue |
+              Where-Object { $_.Path -eq $exe } | Sort-Object StartTime | Select-Object -First 1
+          } until ($app -or (Get-Date) -gt $deadline)
+          if (-not $app) { throw "$env:FROM_VERSION did not start." }
+          "Started $env:FROM_VERSION as process $($app.Id) in session $($app.SessionId)."
           Set-Content -Path "$env:RUNNER_TEMP\app.pid" -Value $app.Id
 
       - name: Wait for the newer version to be installed
@@ -194,3 +215,4 @@ jobs:
           }
           $squirrelLog = Join-Path $env:LOCALAPPDATA "SquirrelTemp\SquirrelSetup.log"
           if (Test-Path $squirrelLog) { "== $squirrelLog"; Get-Content $squirrelLog -Tail 40 }
+          Unregister-ScheduledTask -TaskName "desktop-self-update-check" -Confirm:$false -ErrorAction SilentlyContinue
