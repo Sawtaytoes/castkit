@@ -1,7 +1,9 @@
 import { networkInterfaces } from "node:os"
 import { join } from "node:path"
+import { startSelfUpdate } from "@charcuterie/server/electron"
 import {
   app,
+  autoUpdater,
   BrowserWindow,
   ipcMain,
   Menu,
@@ -41,6 +43,7 @@ import {
   describePcAudioStatus,
   type PcAudioSettings,
 } from "./pcAudioSettings.ts"
+import { getIsReadyToRestartForUpdate } from "./selfUpdateRestart.ts"
 import { createSettingsWindow } from "./settingsWindow.ts"
 import { createSharedSignIn } from "./sharedSignIn.ts"
 import { createWindowManager } from "./windowManager.ts"
@@ -389,6 +392,38 @@ const start = () => {
   loaded.state.windows.forEach(windowManager.restore)
   pcAudioSender.apply(settings.pcAudio)
   refreshMenus()
+  // A Windows install made by Setup.exe updates itself from the
+  // `desktop-v*` GitHub releases and restarts into the update when
+  // nobody is using the computer. Elsewhere this fetches nothing; see
+  // docs/decisions/2026-11-28-the-desktop-app-updates-itself-and-restarts-when-the-computer-is-idle.md.
+  //
+  // The session lock comes from Windows' lock and unlock notifications.
+  // `getSystemIdleState` also says "locked" while a screen saver runs,
+  // which a person may dismiss without signing in.
+  let isSessionLocked = false
+
+  powerMonitor.on("lock-screen", () => {
+    isSessionLocked = true
+  })
+  powerMonitor.on("unlock-screen", () => {
+    isSessionLocked = false
+  })
+  startSelfUpdate({
+    app,
+    autoUpdater,
+    getIsReadyToRestart: () =>
+      getIsReadyToRestartForUpdate({
+        idleSeconds: powerMonitor.getSystemIdleTime(),
+        isLocked: isSessionLocked,
+        isSendingPcAudio: settings.pcAudio.isSending,
+      }),
+    log,
+    owner: "Sawtaytoes",
+    repo: "castkit",
+    // `MakerSquirrel`'s `name` in forge.config.ts.
+    squirrelPackageId: "castkit",
+    tagPrefix: "desktop-v",
+  })
   if (
     settings.serverOrigin === null ||
     loaded.state.windows.every((record) => record.isClosed)

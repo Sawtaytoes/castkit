@@ -131,11 +131,35 @@ navigate, so reopening the app returns to the page you last used.
 
 ## Updating
 
-Desktop updates are manual. Download the latest desktop release and rerun its
-Windows installer, install the newer Linux package, or replace the extracted
-app on macOS and portable installations. Saved windows and sign-in stay in the
-user data folder. Updating the CastKit server updates its pages; it does not
-replace the installed desktop app.
+**Windows, installed with `Setup.exe`: CastKit updates itself.** A minute
+after it starts (ten minutes after the first start following an install), and
+every four hours after that, it reads the list of `desktop-v<version>` releases
+from GitHub. When the newest one is newer, CastKit downloads that release's
+`RELEASES` file and full package, checks the package's size and SHA-1, and
+hands it to Windows' built-in Squirrel updater from a local folder. Squirrel
+installs it beside the running version. CastKit then restarts into the new version when nobody is using the
+computer: after 15 minutes with no keyboard or mouse input, or when the
+session is locked. While it is sending this computer's audio, it waits for 3
+hours with no input instead, so a film's sound is not cut. Quitting and
+starting CastKit yourself also starts the new version. Windows, zoom levels,
+and sign-in are kept.
+
+The release list is up to three anonymous requests to `api.github.com`, and
+the download is two plain requests to the release on `github.com`. None
+carries an account, a cookie, an identifier, or the installed version, and
+Squirrel itself sends nothing. No other service is involved. Once an update
+is installed, CastKit stops checking until it restarts.
+
+**Everywhere else, updates are manual.** Download the latest desktop release
+and install the newer Linux package, or replace the extracted app on macOS
+and on a Windows `.zip` copy. macOS installs an update only into an app
+signed with an Apple Developer ID, which CastKit is not; Electron has no
+updater on Linux; and Squirrel can update only a copy its `Setup.exe`
+installed. An installed copy older than 0.5.0 has no updater, so run the
+0.5.0 (or newer) `Setup.exe` once by hand.
+
+Updating the CastKit server updates its pages; it does not replace the
+installed desktop app.
 
 ## Launch at login
 
