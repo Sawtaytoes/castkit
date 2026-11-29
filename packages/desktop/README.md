@@ -132,21 +132,23 @@ navigate, so reopening the app returns to the page you last used.
 ## Updating
 
 **Windows, installed with `Setup.exe`: CastKit updates itself.** A minute
-after it starts, and every four hours after that, it asks GitHub for the
-newest `desktop-v<version>` release. When that release is newer, Windows'
-built-in Squirrel updater downloads and installs it beside the running
-version. CastKit then restarts into the new version when nobody is using the
+after it starts (ten minutes after the first start following an install), and
+every four hours after that, it reads the list of `desktop-v<version>` releases
+from GitHub. When the newest one is newer, CastKit downloads that release's
+`RELEASES` file and full package, checks the package's size and SHA-1, and
+hands it to Windows' built-in Squirrel updater from a local folder. Squirrel
+installs it beside the running version. CastKit then restarts into the new version when nobody is using the
 computer: after 15 minutes with no keyboard or mouse input, or when the
 session is locked. While it is sending this computer's audio, it waits for 3
 hours with no input instead, so a film's sound is not cut. Quitting and
 starting CastKit yourself also starts the new version. Windows, zoom levels,
 and sign-in are kept.
 
-The check is one request to `api.github.com` with no account, cookie, or
-identifier. When there is an update, the download comes from the release on
-`github.com`, and Squirrel adds CastKit's package name, its current version,
-and the processor type to that request. Nothing else is sent, and no other
-service is involved.
+The release list is up to three anonymous requests to `api.github.com`, and
+the download is two plain requests to the release on `github.com`. None
+carries an account, a cookie, an identifier, or the installed version, and
+Squirrel itself sends nothing. No other service is involved. Once an update
+is installed, CastKit stops checking until it restarts.
 
 **Everywhere else, updates are manual.** Download the latest desktop release
 and install the newer Linux package, or replace the extracted app on macOS

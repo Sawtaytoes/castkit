@@ -286,9 +286,23 @@ jobs:
             echo "::error::Expected one RELEASES file and one full .nupkg for Windows updates."
             exit 1
           fi
-          named="$(awk '{print $2}' "${indexes[0]}" | tr -d '\r')"
-          if [ "$named" != "$(basename "${nupkgs[0]}")" ]; then
-            echo "::error::RELEASES names '$named', but the package is '$(basename "${nupkgs[0]}")'."
+          package="castkit-${VERSION}-full.nupkg"
+          if [ "$(basename "${nupkgs[0]}")" != "$package" ]; then
+            echo "::error::The package is '$(basename "${nupkgs[0]}")', not '$package'."
+            exit 1
+          fi
+          # An installed copy rejects a package whose size or SHA-1
+          # differs from RELEASES, so check them here and fail first.
+          line="$(sed '1s/^\xEF\xBB\xBF//' "${indexes[0]}" | tr -d '\r' | awk -v name="$package" '$2 == name')"
+          if [ -z "$line" ]; then
+            echo "::error::RELEASES does not list $package."
+            exit 1
+          fi
+          read -r statedSha1 _ statedSize <<<"$line"
+          actualSha1="$(sha1sum "${nupkgs[0]}" | awk '{print toupper($1)}')"
+          actualSize="$(stat -c %s "${nupkgs[0]}")"
+          if [ "${statedSha1^^}" != "$actualSha1" ] || [ "$statedSize" != "$actualSize" ]; then
+            echo "::error::RELEASES says $package is $statedSize bytes with SHA-1 $statedSha1; it is $actualSize bytes with SHA-1 $actualSha1."
             exit 1
           fi
           tag="desktop-v${VERSION}"

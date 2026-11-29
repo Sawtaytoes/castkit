@@ -396,14 +396,25 @@ const start = () => {
   // `desktop-v*` GitHub releases and restarts into the update when
   // nobody is using the computer. Elsewhere this fetches nothing; see
   // docs/decisions/2026-11-28-the-desktop-app-updates-itself-and-restarts-when-the-computer-is-idle.md.
+  //
+  // The session lock comes from Windows' lock and unlock notifications.
+  // `getSystemIdleState` also says "locked" while a screen saver runs,
+  // which a person may dismiss without signing in.
+  let isSessionLocked = false
+
+  powerMonitor.on("lock-screen", () => {
+    isSessionLocked = true
+  })
+  powerMonitor.on("unlock-screen", () => {
+    isSessionLocked = false
+  })
   startSelfUpdate({
     app,
     autoUpdater,
     getIsReadyToRestart: () =>
       getIsReadyToRestartForUpdate({
         idleSeconds: powerMonitor.getSystemIdleTime(),
-        isLocked:
-          powerMonitor.getSystemIdleState(1) === "locked",
+        isLocked: isSessionLocked,
         isSendingPcAudio: settings.pcAudio.isSending,
       }),
     log,

@@ -29,7 +29,10 @@ export const getIsReadyToRestartForUpdate = ({
 }: {
   /** `powerMonitor.getSystemIdleTime()`. */
   idleSeconds: number
-  /** `powerMonitor.getSystemIdleState(...) === "locked"`. */
+  /**
+   * The session is locked, from `powerMonitor`'s `lock-screen` and
+   * `unlock-screen` events. A running screen saver does not count.
+   */
   isLocked: boolean
   isSendingPcAudio: boolean
 }): boolean =>
