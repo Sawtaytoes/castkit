@@ -1,0 +1,90 @@
+name: Self-update check
+
+# Proves that an installed Windows copy updates itself: a clean Windows
+# runner installs the OLDER release with its Setup.exe, starts it, and
+# waits until Squirrel has installed the NEWER release beside it
+# (`app-<to>\CastKit.exe` exists and Squirrel's `packages\RELEASES` lists the
+# package). Run it by hand after publishing a release, naming the release
+# before it as `fromVersion`. Both releases must contain the updater.
+#
+# It is manual because it needs two published releases and installs real
+# software; nothing else depends on it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fromVersion:
+        description: "Installed version that should update itself, for example 0.5.0"
+        required: true
+      toVersion:
+        description: "Version it should update to, for example 0.5.1"
+        required: true
+
+jobs:
+  windows:
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      FROM_VERSION: ${{ inputs.fromVersion }}
+      TO_VERSION: ${{ inputs.toVersion }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Install the older release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($version in $env:FROM_VERSION, $env:TO_VERSION) {
+            if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "'$version' is not a version." }
+          }
+          gh release download "desktop-v$env:FROM_VERSION" --repo "$env:GITHUB_REPOSITORY" --pattern "*Setup.exe" --dir setup
+          $setup = Get-ChildItem setup -Filter "*Setup.exe" | Select-Object -First 1
+          Start-Process -FilePath $setup.FullName -ArgumentList "--silent" -Wait
+          # Setup.exe starts the app with --squirrel-firstrun, whose first
+          # check waits ten minutes. Stop it; the next start checks after one.
+          Start-Sleep -Seconds 20
+          Get-Process "CastKit" -ErrorAction SilentlyContinue | Stop-Process -Force
+          $root = Join-Path $env:LOCALAPPDATA "castkit"
+          if (-not (Test-Path (Join-Path $root "app-$env:FROM_VERSION\CastKit.exe"))) {
+            Get-ChildItem $root -Recurse -Depth 1 | Select-Object FullName
+            throw "Setup.exe did not install $env:FROM_VERSION."
+          }
+
+      - name: Start the older version
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA "castkit"
+          # Started from its own folder, not the stub, so its log is kept.
+          Start-Process -FilePath (Join-Path $root "app-$env:FROM_VERSION\CastKit.exe") `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\app.out.log" `
+            -RedirectStandardError "$env:RUNNER_TEMP\app.err.log"
+
+      - name: Wait for the newer version to be installed
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA "castkit"
+          $package = "castkit-$env:TO_VERSION-full.nupkg"
+          $deadline = (Get-Date).AddMinutes(20)
+          while ((Get-Date) -lt $deadline) {
+            $isExtracted = Test-Path (Join-Path $root "app-$env:TO_VERSION\CastKit.exe")
+            $index = Join-Path $root "packages\RELEASES"
+            $isRecorded = (Test-Path $index) -and (Select-String -Path $index -SimpleMatch $package -Quiet)
+            if ($isExtracted -and $isRecorded) {
+              "Installed ${env:TO_VERSION} beside ${env:FROM_VERSION}."
+              Get-ChildItem $root -Directory -Filter "app-*" | Select-Object Name
+              exit 0
+            }
+            Start-Sleep -Seconds 15
+          }
+          Write-Error "$env:FROM_VERSION did not install $env:TO_VERSION within 20 minutes."
+          exit 1
+
+      - name: Show the app's update log
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          foreach ($log in "$env:RUNNER_TEMP\app.out.log", "$env:RUNNER_TEMP\app.err.log") {
+            if (Test-Path $log) { "== $log"; Get-Content $log | Select-String "self-update" }
+          }
+          $squirrelLog = Join-Path $env:LOCALAPPDATA "SquirrelTemp\SquirrelSetup.log"
+          if (Test-Path $squirrelLog) { "== $squirrelLog"; Get-Content $squirrelLog -Tail 40 }

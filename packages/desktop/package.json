@@ -1,7 +1,7 @@
 {
   "name": "@castkit/desktop",
   "productName": "CastKit",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "description": "The CastKit desktop app: an Electron shell that shows CastKit pages in windows that remember their display, fullscreen state, and zoom.",
   "license": "MIT",
@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@charcuterie/logic": "^2.12.0",
+    "@charcuterie/server": "^0.10.0",
     "@charcuterie/tokens": "^1.10.2",
     "@charcuterie/ui": "^4.28.2",
     "@charcuterie/vite-config": "^1.2.0",

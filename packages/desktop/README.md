@@ -131,11 +131,33 @@ navigate, so reopening the app returns to the page you last used.
 
 ## Updating
 
-Desktop updates are manual. Download the latest desktop release and rerun its
-Windows installer, install the newer Linux package, or replace the extracted
-app on macOS and portable installations. Saved windows and sign-in stay in the
-user data folder. Updating the CastKit server updates its pages; it does not
-replace the installed desktop app.
+**Windows, installed with `Setup.exe`: CastKit updates itself.** A minute
+after it starts, and every four hours after that, it asks GitHub for the
+newest `desktop-v<version>` release. When that release is newer, Windows'
+built-in Squirrel updater downloads and installs it beside the running
+version. CastKit then restarts into the new version when nobody is using the
+computer: after 15 minutes with no keyboard or mouse input, or when the
+session is locked. While it is sending this computer's audio, it waits for 3
+hours with no input instead, so a film's sound is not cut. Quitting and
+starting CastKit yourself also starts the new version. Windows, zoom levels,
+and sign-in are kept.
+
+The check is one request to `api.github.com` with no account, cookie, or
+identifier. When there is an update, the download comes from the release on
+`github.com`, and Squirrel adds CastKit's package name, its current version,
+and the processor type to that request. Nothing else is sent, and no other
+service is involved.
+
+**Everywhere else, updates are manual.** Download the latest desktop release
+and install the newer Linux package, or replace the extracted app on macOS
+and on a Windows `.zip` copy. macOS installs an update only into an app
+signed with an Apple Developer ID, which CastKit is not; Electron has no
+updater on Linux; and Squirrel can update only a copy its `Setup.exe`
+installed. An installed copy older than 0.5.0 has no updater, so run the
+0.5.0 (or newer) `Setup.exe` once by hand.
+
+Updating the CastKit server updates its pages; it does not replace the
+installed desktop app.
 
 ## Launch at login
 
