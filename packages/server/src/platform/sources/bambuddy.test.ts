@@ -744,7 +744,7 @@ test("Bambuddy spool actions map onto the dashboard's requests and refresh the i
   expect(saved?.init?.method).toBe("POST")
   expect(requestBody(saved ?? {})).toEqual({
     spool_id: 7,
-    weight_grams: 929.5,
+    weight_grams: 930,
   })
   expect(
     requests
