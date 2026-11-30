@@ -288,6 +288,53 @@ describe("saving the weight", () => {
       ),
     )
   })
+  test("a new weighing time turns the button into Saved when the whole grams match", async () => {
+    const { server } = await mountSpoolScale(
+      buildMatchedSpools({
+        spools: INVENTORY.map((spool) =>
+          spool.id === ASH_GRAY_SPOOL.id
+            ? {
+                ...spool,
+                lastScaleGrams: 542,
+                lastWeighedAtMs: Date.parse(
+                  "2026-09-27T12:00:00Z",
+                ),
+              }
+            : spool,
+        ),
+      }),
+    )
+    const user = userEvent.setup()
+
+    await user.click(button("Save 292 g remaining"))
+    await waitUntil(() => server.commands.length > 0)
+
+    server.push({
+      type: "spools",
+      data: buildMatchedSpools({
+        spools: INVENTORY.map((spool) =>
+          spool.id === ASH_GRAY_SPOOL.id
+            ? {
+                ...spool,
+                lastScaleGrams: 542,
+                lastWeighedAtMs: Date.parse(
+                  "2026-09-28T12:00:00Z",
+                ),
+                remainingGrams: 292,
+              }
+            : spool,
+        ),
+      }),
+    })
+
+    await waitUntil(() =>
+      Boolean(
+        screen.queryByRole("button", {
+          name: "Saved 292 g remaining",
+        }),
+      ),
+    )
+  })
 })
 
 describe("assigning to a slot", () => {

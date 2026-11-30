@@ -1345,9 +1345,12 @@ export const createBambuddySource: SourceFactory = (
             verb: "save the weight",
             path: "/api/v1/spoolbuddy/scale/update-spool-weight",
             method: "POST",
+            // Bambuddy stores last_scale_weight as an integer
+            // and its spool list fails on a decimal one, so
+            // send whole grams, as Bambuddy's own screens do.
             body: {
               spool_id: spoolId,
-              weight_grams: grams,
+              weight_grams: Math.round(grams),
             },
           })
         }
