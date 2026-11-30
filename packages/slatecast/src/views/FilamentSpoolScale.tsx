@@ -86,6 +86,7 @@ const getScaleLoad = (
 type SaveState = {
   spoolId: string
   previousScaleGrams: number | undefined
+  previousWeighedAtMs: number | undefined
   isSaved: boolean
 }
 
@@ -450,23 +451,31 @@ export const FilamentSpoolScale = ({
 
   /*
    * The dashboard's own record is what confirms a save: the next push
-   * carries a new `lastScaleGrams` for the spool, and the button says
-   * `Saved` for a moment. Until then it is pending; after too long with no
+   * carries a new `lastScaleGrams` or `lastWeighedAtMs` for the spool,
+   * and the button says `Saved` for a moment. The time matters because
+   * the weight is saved in whole grams and can match the old one. Until then it is pending; after too long with no
    * answer it becomes live again rather than staying stuck.
    */
   const lastScaleGrams = matchedSpool?.lastScaleGrams
+  const lastWeighedAtMs = matchedSpool?.lastWeighedAtMs
   useEffect(() => {
     if (
       !saveState ||
       saveState.isSaved ||
       matchedSpool?.id !== saveState.spoolId ||
-      lastScaleGrams === saveState.previousScaleGrams
+      (lastScaleGrams === saveState.previousScaleGrams &&
+        lastWeighedAtMs === saveState.previousWeighedAtMs)
     ) {
       return undefined
     }
     setSaveState({ ...saveState, isSaved: true })
     return undefined
-  }, [saveState, matchedSpool?.id, lastScaleGrams])
+  }, [
+    saveState,
+    matchedSpool?.id,
+    lastScaleGrams,
+    lastWeighedAtMs,
+  ])
 
   useEffect(() => {
     if (!saveState) {
@@ -645,6 +654,8 @@ export const FilamentSpoolScale = ({
               spoolId: matchedSpool.id,
               previousScaleGrams:
                 matchedSpool.lastScaleGrams,
+              previousWeighedAtMs:
+                matchedSpool.lastWeighedAtMs,
               isSaved: false,
             })
           }}
