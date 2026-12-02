@@ -48,7 +48,7 @@ Maintainer leaning toward keeping only the Dashboard design and renaming it
 Keep all three until he decides (see
 [decisions/2026-07-02-title-above-artist.md](decisions/2026-07-02-title-above-artist.md)).
 
-## LED-matrix panels as a third client mode (DDP sink) (2026-07-24)
+## LED-matrix panels as a DDP sink (2026-07-24)
 
 Maintainer owns addressable LED-matrix panels currently driven by **WLED**, and
 wants a possible future CastKit edition documented — not built. Someone linked
@@ -80,7 +80,7 @@ ePaper.
 2. **Static vs. motion is a fork.** Rendered static frames fit the existing
    pipeline. Full **video/YouTube** (continuous 30–60fps, ffmpeg + hardware
    decode) is a much bigger lift and squarely media-proxy's domain — treat as a
-   separate, later phase, not part of a first matrix mode.
+   separate, later phase, not part of the first matrix support.
 3. **Naming.** Display modes are not product brands; a display is described by
    its properties
    ([decision](decisions/2026-09-12-castkit-is-one-app-with-one-view-vocabulary-not-inkcast-plus-slatecast.md)).
@@ -89,7 +89,10 @@ ePaper.
 Open question to settle first: is this a new `delivery` value, or `pushed-frames`
 with a third transport (DDP over UDP)? The latter is less surface, and
 `pushed-frames` already has two transports
-([display properties](display-properties.md#delivery--who-draws-the-pixels)).
+([display properties](display-properties.md#delivery--who-draws-the-pixels)). Either way,
+the server's push path knows only `mqtt-image` and `http-pull` today (`imageDelivery` in
+`packages/core/src/devices/device.ts`; the WT32 path runs in a separate worker), so DDP
+still needs a new device setting and a server-side sender.
 
 ## Earlier deferrals
 
