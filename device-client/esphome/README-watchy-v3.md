@@ -105,6 +105,9 @@ wakes each minute, but Wi-Fi is enabled only on ten-minute boundaries. USB, manu
 sync, cold boot or an invalid clock bypass the cadence. Between scheduled connections
 it draws locally, waits for the panel to finish and a brief button interaction window, then sleeps. A timed-card watch should keep `1` for its
 scan response time. Use intervals that divide 60 for evenly spaced checks.
+`active_timer_sync_minutes` sets the cadence while a timer runs, so a watch can
+set `battery_sync_minutes: '2'` with `active_timer_sync_minutes: '1'` for slower
+idle scan checks and one-minute active-timer updates.
 
 After a failed connection, a one-minute watch retries after five minutes, then
 15 minutes on further failures. Slower calendar watches retry every 15 minutes.

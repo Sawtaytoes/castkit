@@ -1,4 +1,4 @@
-# Adding a device (display) to Inkcast
+# Adding a device (display) to CastKit
 
 ## How device registration works
 
@@ -6,7 +6,7 @@ Devices are **static** — they do **not** self-register. There is no
 device→server discovery, no `POST /api/devices`, no auto-provisioning. The
 server reads its full device list **once at boot** and publishes a fixed set of
 Home Assistant MQTT-discovery entities for each known device. (The "discovery"
-in Inkcast is the *server advertising entities to HA* — not displays announcing
+in CastKit is the *server advertising entities to HA* — not displays announcing
 themselves.)
 
 The device list comes from a JSON file pointed to by the **`INKCAST_DEVICES_FILE`**

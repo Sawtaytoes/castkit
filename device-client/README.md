@@ -1,14 +1,14 @@
-# Inkcast device client (Pi-side MQTT receiver)
+# CastKit device client (Pi-side MQTT receiver)
 
 A tiny resident Python client for a Raspberry Pi driving a Pimoroni **Inky**
-panel. It subscribes to the Inkcast server's per-device image topic and draws
+panel. It subscribes to the CastKit server's per-device image topic and draws
 each received PNG to the panel.
 
 > **Not a Pi?** A self-contained ESP32 touch-ePaper panel (M5Paper) joins the
 > fleet without a Pi — it pulls its render over HTTP and reports touch over the
 > ESPHome API. Its firmware lives in [`esphome/`](esphome/README.md).
 
-The Inkcast **server** does all the work — it renders the view, dithers and
+The CastKit **server** does all the work — it renders the view, dithers and
 sizes the image for the exact panel, and (for panels mounted upside-down)
 rotates it — then publishes the finished PNG to MQTT with `retain=true`, QoS 1.
 This receiver is a *dumb sink*: decode the bytes, `set_image()`, `show()`. No
@@ -50,7 +50,7 @@ ssh pi@<host> '~/inky-venv/bin/pip install paho-mqtt'
 ssh pi@<host> 'sudo mv /tmp/inkcast-receiver.service /etc/systemd/system/inkcast-receiver.service'
 
 # 4. Create the ROOT-OWNED, mode-600 credentials drop-in (NOT in git).
-#    Replace the placeholders with your broker host + Inkcast MQTT login.
+#    Replace the placeholders with your broker host + CastKit MQTT login.
 ssh pi@<host> 'sudo install -d -m 755 /etc/systemd/system/inkcast-receiver.service.d && \
   printf "%s\n" \
     "[Service]" \

@@ -63,6 +63,13 @@ assigned screen, or to its own view system: a browser display reloads its
 page, and an image display is sent a frame of its own view. Nothing is saved; a
 restart ends every temporary view.
 
+A controller can dismiss its own temporary view when the activity ends. Publish
+`{"viewId":"points"}` (not retained) to `<base>/<device-id>/override/clear`, or
+send the same body with `DELETE /api/manage/platform/devices/<device-id>/show`.
+This removes only that view's override. Other temporary views keep their
+priority and expiration; when none remain, the display returns to its normal
+view or assigned screen.
+
 The display sets the length. A temporary view is a value whose lifetime is the
 time it stays up, so the freshness rule applies to it: it lasts at least ten
 repaints. An `instant` or `fast` display keeps the requested time, a `slow`
