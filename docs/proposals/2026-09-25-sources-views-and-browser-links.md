@@ -20,6 +20,15 @@ flowchart LR
   admin[CastKit admin] --> adapter
   admin --> binding
   automation[Home Assistant automation] --> device
+
+  classDef service  fill:#dbe8f6,stroke:#3c6e9f,color:#1a1a1a
+  classDef device   fill:#e6dcf3,stroke:#6b4c9a,color:#1a1a1a
+  classDef data     fill:#f6e9b8,stroke:#9a7b1f,color:#1a1a1a
+  classDef external fill:#e8e8e8,stroke:#6b6b6b,color:#1a1a1a
+  class adapter,spec,browser,screen,admin service
+  class device device
+  class channel,binding data
+  class service,automation external
 ```
 
 1. **Source adapter:** A configured input and, where supported, action endpoint. MQTT topic input is a core adapter. Optional packages can add a Home Assistant state and service connection, HTTP/API polling, or an Immich connection. The adapter converts external data into a versioned CastKit contract. A source instance has a name, connection settings, health state, and any credentials. Credentials remain on the server. CastKit's core does not need to know Home Assistant's entity model.

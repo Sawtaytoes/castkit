@@ -190,7 +190,8 @@ non-trivial task. Highlights:
 A TypeScript monorepo (pnpm workspaces). The server renders a per-device HTML
 view with headless Chromium (or Satori), quantizes/dithers it to the panel's
 palette, and pushes it over MQTT; devices surface in Home Assistant via MQTT
-discovery. Architecture + phase plan are in the README and
+discovery. The MQTT data flow is in [docs/architecture.md](docs/architecture.md); the
+Phase 0 render and dither findings are in
 [docs/phase-0-findings.md](docs/phase-0-findings.md).
 
 ### Packages
@@ -199,9 +200,10 @@ discovery. Architecture + phase plan are in the README and
 | --- | --- |
 | `@castkit/sdk` | Framework-independent channel contracts, source adapters, view specifications, and plugin interfaces. |
 | `@castkit/core` | Panel/palette definitions, device registry, the supersample→downscale→dither pipeline. No HTTP/engine deps. |
-| `@castkit/views` | Static React view components rendered by BOTH engines (inline styles, flexbox subset). One component per file. |
+| `@castkit/views` | Static React view components rendered by BOTH engines (inline styles; grid and block layout allowed). One component per file. |
 | `@castkit/render` | Render engines: headless Chromium (Playwright) and Satori (SVG→resvg). Same view in, supersampled PNG out. |
 | `@castkit/web` | Vite browser dev-preview + the ePaper Storybook (every view × panel, live dithering, crop controls). |
+| `@castkit/admin` | The admin panel: the complete control surface for displays, screens, views, and settings. A `@charcuterie/ui` application. |
 | `@castkit/server` | Hono token API + MQTT publish/subscribe + idle/active state machine. |
 | `@castkit/shared` | Server↔Slatecast protocol, MQTT topic/discovery builders, view-data types. |
 | `@castkit/slatecast` | The tiny Preact SPA kiosk browsers load at `/d/<id>` (browser-mode devices). |
@@ -257,7 +259,7 @@ return a shared interface).
 
 ## Mirror the sibling app repos — don't regress their settled conventions
 
-Inkcast deliberately mirrors the maintainer's other TypeScript app repos (the
+CastKit deliberately mirrors the maintainer's other TypeScript app repos (the
 `mux-magic` family): pnpm 12.9.1, TS 6 NodeNext, Biome + ESLint, Vitest, esbuild-bundle
 prod, the code rules above. Those repos carry a `docs/decisions/` log of **locked**
 toolchain/convention decisions. Before changing any toolchain, build, lint, test,
@@ -267,7 +269,7 @@ decisions in this repo is the failure mode to avoid.
 
 ## Charcuterie — the shared token/logic library
 
-CastKit is the **second consumer** of [Charcuterie](../charcuterie/), the fleet's shared
+CastKit is the **second consumer** of [Charcuterie](https://github.com/Sawtaytoes/charcuterie), the fleet's shared
 token/logic/component library (milestone M5b, 2026-07-31). `@charcuterie/tokens` and
 `@charcuterie/logic` come from the **npm registry** as version ranges — never `portal:`
 paths into a sibling checkout, which is correct on one machine and un-buildable anywhere
@@ -298,7 +300,7 @@ Where it lands:
 **`@charcuterie/ui` is not used by Slatecast and cannot be** — it is React, and Slatecast is
 Preact under a 60 KB gz budget. Do not "fix" that with `preact/compat`; it is a known open
 question, written up in
-[the M5b handoff](../charcuterie/docs/2026-07-31-m5b-castkit-the-second-consumer.md),
+[the M5b handoff](https://github.com/Sawtaytoes/charcuterie/blob/master/docs/2026-07-31-m5b-castkit-the-second-consumer.md),
 which is the thing to read before touching any of this.
 
 ## Before every commit
@@ -341,7 +343,7 @@ which is the thing to read before touching any of this.
   `test.skip(...)` on `inject("viewport")` / `windowOf(testInfo)` (`e2e/windows.ts`),
   never pinned back to one window.
 
-### Touched a `.py` or a `.cpp`? Those are linted too, as of 2026-09-14
+### Touched a `.py` or a `.cpp`? Those are linted too
 
 `pnpm lint` reads TypeScript only. The Python under `device-client/` and the C++ in
 `device-client/esphome/components/` are gated by CI's `nativeLint` job, which imports
@@ -353,7 +355,7 @@ project on a Raspberry Pi has no way to install an npm package. Run the same che
 against a clone:
 
 ```sh
-CHARCUTERIE=/srv/repos/charcuterie
+CHARCUTERIE=../charcuterie   # a Charcuterie checkout
 
 ruff check  --config "$CHARCUTERIE/packages/ci/configs/ruff.toml" --fix device-client/
 ruff format --config "$CHARCUTERIE/packages/ci/configs/ruff.toml"       device-client/
@@ -402,20 +404,17 @@ uses is the workflow's `clangFormatVersion` default.
 >
 > ⚠️ **Never report the UI as untested because of it.** A run that passed under the override
 > is a passing run — say that you used the override.
->
-> Long version: `docs/runbooks/agent-sandbox-runtime.md` in the `agentic` workspace, and the
-> decision `docs/decisions/2026-08-24-a-playwright-browser-mismatch-is-an-environment-override-never-a-version-bump.md`.
 
 ### Two Storybooks
 
-There are **two**, composed side by side on `storybook.example.com`:
+There are **two**, composed side by side as refs in a shared Storybook host:
 
-- **ePaper** (`@castkit/web`, `pnpm storybook` / `pnpm build:storybook`) — the
+- **server-rendered frames** (`@castkit/web`, `pnpm storybook` / `pnpm build:storybook`) — the
   static React views, every one on every example panel, with **live in-browser
   dithering** (the shared quantizer in `@castkit/core/pipeline/quantize`, the same
   code the server dithers with) and crop-inset controls (the shared
   `@castkit/core/panels/safeArea`).
-- **browser** (`@castkit/slatecast`, `pnpm storybook:slatecast` /
+- **panel-rendered views** (`@castkit/slatecast`, `pnpm storybook:slatecast` /
   `pnpm build:storybook:slatecast`) — the Preact kiosk views. Separate because
   slatecast is Preact under a gz budget and lays out in `vw`/`vh`/`vmin`, which
   only resolve when the viewport *is* the panel; do **not** try to fold these into
@@ -485,8 +484,8 @@ gitignored). Keep the app portable so a third party can self-host.
 
 Env vars are for **deploy-time infrastructure only** (broker, HA URL/token,
 render engine, ports, Immich URL/key). **User-tunable settings do NOT belong in
-env** — they're HA/MQTT config entities (global default + per-device override);
-see the locked-decision rule above.
+env** — they belong in the admin panel, and earn a Home Assistant MQTT entity only
+when an automation would change them; see the locked-decision rule above.
 
 ## Independent adversarial review
 

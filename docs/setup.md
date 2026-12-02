@@ -2,8 +2,8 @@
 
 [← Back to the README](../README.md)
 
-CastKit runs one server for Inkcast image clients and Slatecast browser clients. Home
-Assistant and CastKit communicate through MQTT. CastKit does not need Home Assistant HTTP
+CastKit runs one server for displays that receive finished images and displays that render
+in a browser. Home Assistant and CastKit communicate through MQTT. CastKit does not need Home Assistant HTTP
 credentials.
 
 ## Requirements
@@ -27,7 +27,7 @@ value for any server that is not restricted to a trusted network.
 
 The remaining environment variables control deployment infrastructure. User settings such
 as the active view, rotation, dither profile, photo selection, and brightness live in the
-Web UI and retained MQTT state. They are not environment variables.
+admin panel at `/manage/` and in retained MQTT state. They are not environment variables.
 
 ## Configure displays
 
@@ -37,7 +37,7 @@ belong in the repository.
 
 See [Add a display](adding-a-device.md) for the device schema, Home Assistant entities, and
 receiver steps. CastKit reads this file at boot, so a device-list change requires a server
-restart. Display settings update live through the Web UI or MQTT.
+restart. Display settings update live through the admin panel or MQTT.
 
 ## Start the container
 
@@ -51,8 +51,8 @@ docker run --rm --env-file .env -p 8788:8788 \
 Open `http://localhost:8788/manage/`. Confirm that the configured displays appear. If MQTT is
 enabled, also confirm that Home Assistant Discovery creates one device for each entry.
 
-Browser-mode displays load `http://<server>:8788/d/<device-id>`. Image-mode receivers use
-the MQTT topics for their matching device ID.
+Browser displays (`delivery: live-browser`) load `http://<server>:8788/d/<device-id>`.
+Image displays use the MQTT topics for their matching device ID.
 
 ## Run from source
 
@@ -75,4 +75,4 @@ pnpm test
 
 The [architecture guide](architecture.md) explains the data flow. The
 [decision index](decisions/README.md) records the platform boundaries and the reasons for
-the two client modes.
+each delivery path.
