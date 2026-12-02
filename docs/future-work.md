@@ -58,7 +58,7 @@ prompt for the idea. That project is *not* a CastKit dependency and is unrelated
 to Chromecast/Cast despite the name; it's relevant only as a **reference DDP
 sender** (packet spreading, pacing, redundancy) and fit/crop/dither pipeline.
 
-**Why it fits cleanly.** An LED matrix is just another `image`-mode dumb sink —
+**Why it fits cleanly.** An LED matrix is just another `pushed-frames` sink —
 "who renders" is the server, exactly like the Pi receivers. The device model already
 covers it: a matrix is a small **full-color `rectangle`/`square`** panel declaring
 tiny `width`/`height` (e.g. 32x32) in the devices file. The render path also
@@ -70,9 +70,10 @@ chip, a weather glyph, an ambient palette) would push on data change just like
 ePaper.
 
 **What's genuinely new (the deferred work).**
-1. **Transport departs from the MQTT-only contract.** DDP is UDP sent directly
-   to the panel's IP, so the *pixel* path is no longer "MQTT and nothing else"
-   (data/commands/discovery would still be MQTT/HA). Needs a `@castkit/*` DDP
+1. **A new transport.** DDP is UDP sent directly to the panel's IP. Today
+   `pushed-frames` travels as a retained MQTT PNG or through the ESPHome native API's
+   `frame_chunk` action; DDP would be a third path for the pixels (data, commands, and
+   discovery would still be MQTT/HA). Needs a `@castkit/*` DDP
    sender package — media-proxy is the reference impl. WLED already accepts DDP
    realtime packets, so CastKit could become just another DDP source **without
    reflashing** the panels — WLED stays usable for its own effects.
@@ -85,10 +86,10 @@ ePaper.
    ([decision](decisions/2026-09-12-castkit-is-one-app-with-one-view-vocabulary-not-inkcast-plus-slatecast.md)).
    A matrix needs a property value, not a new product name.
 
-Open question to settle first: is this a new client `mode` alongside
-`image`/`browser`, or `image` mode with a pluggable transport (retained-PNG-MQTT
-vs. DDP-UDP)? The latter is less surface but breaks the current one-transport
-assumption in `@castkit/shared`.
+Open question to settle first: is this a new `delivery` value, or `pushed-frames`
+with a third transport (DDP over UDP)? The latter is less surface, and
+`pushed-frames` already has two transports
+([display properties](display-properties.md#delivery--who-draws-the-pixels)).
 
 ## Earlier deferrals
 
