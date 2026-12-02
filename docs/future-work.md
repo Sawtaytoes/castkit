@@ -59,7 +59,7 @@ to Chromecast/Cast despite the name; it's relevant only as a **reference DDP
 sender** (packet spreading, pacing, redundancy) and fit/crop/dither pipeline.
 
 **Why it fits cleanly.** An LED matrix is just another `image`-mode dumb sink —
-"who renders" is the server, exactly like Inkcast. The device model already
+"who renders" is the server, exactly like the Pi receivers. The device model already
 covers it: a matrix is a small **full-color `rectangle`/`square`** panel declaring
 tiny `width`/`height` (e.g. 32x32) in the devices file. The render path also
 largely exists — downscale a React view to the panel grid and emit RGB via the
@@ -80,18 +80,17 @@ ePaper.
    pipeline. Full **video/YouTube** (continuous 30–60fps, ffmpeg + hardware
    decode) is a much bigger lift and squarely media-proxy's domain — treat as a
    separate, later phase, not part of a first matrix mode.
-3. **Naming.** Modes are branded after products (Inkcast/Slatecast). A matrix
-   mode would want a sibling name in that scheme — leave to the maintainer, do
-   not coin one.
+3. **Naming.** Display modes are not product brands; a display is described by
+   its properties
+   ([decision](decisions/2026-09-12-castkit-is-one-app-with-one-view-vocabulary-not-inkcast-plus-slatecast.md)).
+   A matrix needs a property value, not a new product name.
 
 Open question to settle first: is this a new client `mode` alongside
 `image`/`browser`, or `image` mode with a pluggable transport (retained-PNG-MQTT
 vs. DDP-UDP)? The latter is less surface but breaks the current one-transport
 assumption in `@castkit/shared`.
 
-## Earlier deferrals (from HANDOFF)
+## Earlier deferrals
 
-- Web config UI (Jotai or Redux-Toolkit noted for the stores).
-- MQTT TLS on 8883.
 - Progress text ("2:14 / 4:05") on the Dashboard — NO animated progress bars
   (ePaper refresh constraints).

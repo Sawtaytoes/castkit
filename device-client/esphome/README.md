@@ -2,13 +2,13 @@
 
 The M5Paper is an ESP32 **touch ePaper** panel (960×540 @ 4.7", 16-level
 grayscale IT8951E controller, GT911 capacitive touch). It joins a CastKit fleet
-as an **image-mode (Inkcast) device** — the server renders + dithers its view to
+as a **`pulled-frames` device** — the server renders + dithers its view to
 a 16-level gray PNG — but it is self-contained (no Pi), pulls its render over **HTTP**,
 and additionally reports **touch** and can **fast-update** a region locally.
 
 Why it's different from the Pi receivers, and what "blurs the lines":
 
-| | Pi-Zero receiver | **M5Paper** | Slatecast (browser) |
+| | Pi-Zero receiver | **M5Paper** | Live browser display |
 | --- | --- | --- | --- |
 | Who renders | server | server | the device |
 | Transport | MQTT image push | **HTTP pull (token URL)** | WebSocket |
@@ -38,7 +38,7 @@ This is the concrete contract the CastKit server ships (`packages/server/src/app
 1. HA decides this panel should show a view and **mints a fresh render** by
    calling the server, token-gated:
 
-   ```
+   ```text
    POST /api/devices/m5paper/render      (Authorization: Bearer <INKCAST_API_TOKEN>)
    → 200  { "token": "<hex>", "url": "<CASTKIT_PUBLIC_URL>/render/<token>.png" }
    ```
@@ -58,10 +58,9 @@ owns all "which view / when / what a tap does" policy, consistent with
 view-switching-via-ha-automations.
 
 > **The token URL comes from `CASTKIT_PUBLIC_URL`.** The server builds `url` as
-> `${CASTKIT_PUBLIC_URL}/render/<token>.png`. Here that's the LAN host
-> `https://castkit.octen.dev` (internal cert), so the ESP32 fetches over https —
-> `m5paper.yaml` sets `http_request: verify_ssl: false` to skip cert
-> verification on-device.
+> `${CASTKIT_PUBLIC_URL}/render/<token>.png`. When that is an `https://` LAN host
+> with an internal certificate, the ESP32 cannot verify it, so `m5paper.yaml` sets
+> `http_request: verify_ssl: false` to skip cert verification on-device.
 
 ## Components: what's mainline vs external
 
@@ -79,16 +78,13 @@ are **mainline** ESPHome — do NOT pull them externally (that conflicts). Board
 
 ## First-flash checklist
 
-> ✅ **Status 2026-07-11: FLASHED, online, and painting.** Node `m5paper` is on
-> WiFi (`<iot-ssid>` → `<panel-ip>`, mDNS `m5paper.local`), native API port
-> 6053 + OTA 3232 open, and a pushed 540×960 image paints correctly. First flash
-> was done with **esptool over USB (<flash-host> <COMx>)**, updates now go **OTA**.
-> Full agent-driven procedure: [`RUNBOOK-agent-flash-and-push.md`](RUNBOOK-agent-flash-and-push.md).
+A flashed node joins WiFi as `m5paper` (mDNS `m5paper.local`) with the native
+API on port 6053 and OTA on 3232. The first flash goes over USB with esptool;
+updates go OTA.
 
-ESPHome runs as its **own TrueNAS app** at `esphome.octen.dev` (container
-`<esphome-container>`, config at `<esphome-config-dir>`)
-— **not** a Home Assistant add-on. Deploy `m5paper.yaml` + `components/` there,
-plus `api_encryption_key` in that app's `secrets.yaml`.
+These steps assume ESPHome runs in its own container (`<esphome-container>`),
+not as a Home Assistant add-on. Copy `m5paper.yaml` + `components/` into its
+config directory, plus `api_encryption_key` in its `secrets.yaml`.
 
 **Do NOT use the dashboard "Install → Plug into this computer" flow** — it is
 broken by an upstream bug (below). Flash with esptool instead:
@@ -99,7 +95,7 @@ broken by an upstream bug (below). Flash with esptool instead:
    `.esphome/build/m5paper/.pioenvs/m5paper/firmware.factory.bin` to the machine the
    board is cabled to and flash it:
    `python -m esptool --chip esp32 --port <COMx> --baud 460800 write_flash --flash_size detect 0x0 firmware.factory.bin`.
-   → *Hash of data verified.* (See the runbook for the exact copy/verify steps.)
+   → *Hash of data verified.*
 3. **Updates:** OTA, no cable —
    `docker exec <esphome-container> sh -c "cd /config && esphome upload m5paper.yaml --device <panel-ip>"`.
    ⚠️ OTA reboots the board, which re-runs `on_boot`’s `it8951e.clear` → the panel
@@ -107,7 +103,7 @@ broken by an upstream bug (below). Flash with esptool instead:
 4. **Adopt in Home Assistant** (optional). The ESPHome integration auto-discovers
    the node; the encryption key is the `api_encryption_key` secret. You get the
    button entities and the `set_image` action. (You can also drive `set_image`
-   directly with `aioesphomeapi` — see the runbook — no HA needed.)
+   directly with `aioesphomeapi` — no HA needed.)
 
 > ⚠️ **`Chip mismatch: ... device expects esp32c6` is an upstream dashboard bug —
 > flash with esptool/OTA, don't fight it.** The compiled build and this YAML are
@@ -123,6 +119,7 @@ broken by an upstream bug (below). Flash with esptool instead:
 > the esptool/OTA route is what's verified working.)
 
 ### After flashing
+
 - **Confirm orientation.** If the first pushed render is sideways or upside down,
   change **`rotation`** on the `it8951e` display in `m5paper.yaml`
   (`0` / `90` / `180` / `270`) and re-flash — rotate on the *device*, never
@@ -253,13 +250,3 @@ are included but **commented out** in `m5paper.yaml` — enable them only after
 confirming the external component exposes a partial/fast refresh (a full flash
 every second would strobe and wear the panel). This is the capability that lets a
 black-and-white ePaper panel behave a little like a live display.
-
-Watchy bottom-left: short presses select the local clock; hold for two seconds
-to request an immediate Wi-Fi synchronization. Short view presses stay offline
-on battery, including a wake from deep sleep. Scheduled checks remain unchanged.
-
-Watchy top-left Back returns to the configured clock and requests immediate sync,
-including a wake from sleep and when retry backoff is pending. An installation may
-set `battery_sync_minutes: '2'` with `active_timer_sync_minutes: '1'` for slower idle
-scan checks and one-minute active-timer updates. Calendar-only profiles keep their
-own longer interval. Clock, agenda and Points render cached data locally.

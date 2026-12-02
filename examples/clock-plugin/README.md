@@ -5,7 +5,7 @@ The renderer uses plain DOM APIs and the framework-independent CastKit SDK contr
 
 ## Build a runtime package
 
-From the CastKit checkout, with its Yarn dependencies installed:
+From the CastKit checkout, with its pnpm dependencies installed:
 
 ```sh
 node examples/clock-plugin/build.mjs
@@ -13,7 +13,7 @@ node examples/clock-plugin/build.mjs
 
 The build creates `castkit.manifest.json`, a bundled ESM server entry at
 `dist/server.js`, and the browser entry under `dist/browser`. Package the example
-with Yarn's `pack` command from a standalone copy of this package, or publish the
+with `pnpm pack` from a standalone copy of this package, or publish the
 built package to an npm registry. Upload the resulting `.tgz` through **Add plugin**,
 or enter the published npm package name and version. Review the package, then install.
 No application rebuild or restart is needed.

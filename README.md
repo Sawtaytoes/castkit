@@ -6,11 +6,14 @@ CastKit is a self-hostable home display platform. One server drives image and br
 displays over MQTT, while Home Assistant supplies view data, selects active views, and
 executes device commands.
 
-CastKit supports two client modes:
+A display's [`delivery`](docs/display-properties.md#delivery--who-draws-the-pixels) property
+decides who draws the pixels:
 
-- **Inkcast** (`image`) renders and dithers views on the server, then sends PNGs to small
-  ePaper receivers.
-- **Slatecast** (`browser`) serves a small Preact client for live and touch-capable displays.
+- **`live-browser`**: a kiosk browser loads `/d/<device-id>`, and a small Preact client
+  renders the view live over one WebSocket.
+- **`pushed-frames`** and **`pulled-frames`**: the server renders and dithers a finished frame
+  for the panel. The server pushes the frame over MQTT or the ESPHome native API, or it
+  publishes a single-use render URL that the panel fetches over HTTP.
 
 ## Run with Docker
 
@@ -85,16 +88,8 @@ server during development.
   are. Read the relevant one before proposing a change; a settled decision
   outranks a fresh instinct.
 - [Future work](docs/future-work.md)
-- [Handoff notes](docs/HANDOFF.md)
 
 ⚠️ CastKit carries **no household inventory**. The property model lives here;
 which panels a given deployment owns lives with that deployment.
 
 CastKit is available under the [MIT License](LICENSE).
-
-A controller can dismiss its own temporary physical-display view when the activity
-ends: publish `{"viewId":"points"}` (non-retained) to
-`castkit/<device-id>/override/clear`, or send the same body with
-`DELETE /api/manage/platform/devices/<device-id>/show`. This removes only that
-view's override. Other temporary views retain their priority and expiration;
-when none remain, the display returns to its normal view or assigned screen.
