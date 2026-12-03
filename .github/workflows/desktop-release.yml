@@ -100,6 +100,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --store-dir "$HOME/.cache/pnpm/store"
 
+      - name: Verify patched native header extraction
+        run: pnpm check:dependency-security
+
       # Electron 44 has no postinstall; its binary is fetched on request.
       - name: Install the Electron binary
         run: pnpm --filter @castkit/desktop exec install-electron
@@ -190,6 +193,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Verify patched native header extraction
+        run: pnpm check:dependency-security
 
       - name: Install the Electron binary
         run: pnpm --filter @castkit/desktop exec install-electron
