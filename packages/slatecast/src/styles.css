@@ -2829,6 +2829,179 @@ html[data-grayscale-text="true"] {
 }
 
 /*
+ * The large one-printer type and progress band need more height than a
+ * small round stage has. Keep the facts compact and centered, with the
+ * controls clear of the held view's 56 px hand-back edges.
+ */
+@container printer-status (max-width: 268px) {
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-card {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    padding-block: 0;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-plate {
+    flex: 1 1 0;
+    max-block-size: 30px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-body {
+    flex: 0 0 auto;
+    /* The view already pads each side by 26 px. */
+    inline-size: calc(100cqi - 2 * (56px - 26px));
+    margin-block: auto;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    :is(
+      .printer-index,
+      .printer-meta,
+      .printer-filament-details
+    ) {
+    display: none;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-head {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-name {
+    font-size: 14px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-state {
+    gap: 4px;
+    padding: 2px 5px;
+    font-size: 10px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-job {
+    margin-top: 3px;
+    font-size: 13px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-band {
+    height: 28px;
+    margin-top: 4px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-band-text {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-percent {
+    font-size: 20px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-band-remaining,
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-band-ended {
+    font-size: 11px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-metrics {
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-metric {
+    padding: 2px 5px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-metric
+    dt {
+    font-size: 9px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-metric
+    dd {
+    font-size: 12px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-metric.is-filament {
+    min-height: 44px;
+    margin-top: 0;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-filament-button {
+    min-height: 0;
+    padding: 0 5px 4px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-filament-count {
+    font-size: 10px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-metric
+    dd
+    .printer-filament-text
+    > span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-actions {
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-action {
+    height: 44px;
+    min-height: 44px;
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+}
+
+/*
  * FOUR printers: a 2×2 grid. On a wide panel each card puts the plate beside
  * the facts, so a quarter of the glass still carries a readable picture and
  * the full set of facts. On a narrower one the card keeps the column shape,
