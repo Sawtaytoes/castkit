@@ -24,6 +24,7 @@ from scroll_window import (
     SCROLL_STATE_SCRIPT,
     STITCH_BEGIN_SCRIPT,
     STITCH_END_SCRIPT,
+    STITCH_EVENTS,
     STITCH_STEP_SCRIPT,
     StitchRefusedError,
     band_offsets,
@@ -676,12 +677,33 @@ class BrowserScrollTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_change_beside_the_list_during_a_stitch_still_counts(self):
         """END resets the page's change count; only the stitch's own list scrolling may go."""
         await self.page.evaluate(
-            """() => { const side = document.createElement('div');
+            f"""() => {{ const side = document.createElement('div');
               side.id = 'side';
               side.style.cssText = 'position:absolute;left:0;top:0;width:20px;height:20px;overflow:auto;'
                 + 'opacity:1;transition:opacity 300ms linear';
               side.innerHTML = '<div style="height:200px"></div>';
-              document.body.append(side) }"""
+              document.body.append(side);
+
+              const events = [];
+              window.stitchTrace = {{events, checkpoints: {{}}}};
+              const record = (type, target) => {{
+                if (events.length === 32) events.shift();
+                events.push({{
+                  ms: performance.now(), type,
+                  target: target?.id || target?.dataset?.castkitTarget || target?.nodeName || null,
+                  isStitchActive: Boolean(window.__castkitStitch),
+                }});
+              }};
+              const onEvent = event => record(event.type, event.target);
+              for (const type of {STITCH_EVENTS}) document.addEventListener(type, onEvent, true);
+              addEventListener('resize', onEvent);
+              document.fonts?.addEventListener('loadingdone', onEvent);
+              new MutationObserver(records => {{
+                record(`mutation:${{records[0].type}} (${{records.length}})`, records[0].target);
+              }}).observe(document, {{
+                subtree: true, childList: true, attributes: true, characterData: true,
+              }});
+            }}"""
         )
         # Flush the fixture's initial layout/font events before counting only the
         # changes deliberately introduced by each stitch below.
@@ -693,19 +715,45 @@ class BrowserScrollTests(unittest.IsolatedAsyncioTestCase):
         )
         options = self.scroll.options(top=96, bottom=416)
 
+        # Keep each production script in its own evaluate call. The checkpoints
+        # bracket the gaps where a page event can escape the stitch's count.
+        page_state_script = f"""phase => {{
+          const {{changes}} = ({PAGE_STATE_SCRIPT})();
+          const trace = window.stitchTrace;
+          trace.checkpoints[phase] = {{ms: performance.now(), changes}};
+          return {{changes, trace: phase === 'after' ? trace : null}};
+        }}"""
+        begin_script = f"""options => {{
+          const {{checkpoints}} = window.stitchTrace;
+          checkpoints.beginEntry = {{ms: performance.now(), changes: window.__castkitPageChanges.count}};
+          const result = ({STITCH_BEGIN_SCRIPT})(options);
+          checkpoints.beginSnapshot = {{
+            ms: performance.now(), changes: window.__castkitStitch?.pageChanges,
+          }};
+          return result;
+        }}"""
+        end_script = f"""async () => {{
+          const result = await ({STITCH_END_SCRIPT})();
+          window.stitchTrace.checkpoints.endReturned = {{
+            ms: performance.now(), changes: window.__castkitPageChanges.count,
+          }};
+          return result;
+        }}"""
+
         async def stitch(during):
-            before = (await self.page.evaluate(PAGE_STATE_SCRIPT))["changes"]
-            await self.page.evaluate(STITCH_BEGIN_SCRIPT, options)
+            before = (await self.page.evaluate(page_state_script, "before"))["changes"]
+            await self.page.evaluate(begin_script, options)
             await self.page.evaluate(STITCH_STEP_SCRIPT, 40)
             await self.page.evaluate(during)
-            end = await self.page.evaluate(STITCH_END_SCRIPT)
-            after = (await self.page.evaluate(PAGE_STATE_SCRIPT))["changes"]
-            return after - before, end["changes"]
+            end = await self.page.evaluate(end_script)
+            after = await self.page.evaluate(page_state_script, "after")
+            return (after["changes"] - before, end["changes"]), after["trace"]
 
         # The list's own scrolling is taken back out of the count.
-        self.assertEqual(await stitch("() => {}"), (0, 0))
+        counts, trace = await stitch("() => {}")
+        self.assertEqual(counts, (0, 0), msg=f"Stitch trace: {trace}")
         # Another element scrolls during the stitch: no mutation, only a scroll event.
-        scrolled, changes = await stitch(
+        (scrolled, changes), _ = await stitch(
             """() => new Promise(resolve => {
               const side = document.getElementById('side');
               side.addEventListener('scroll', resolve, {once: true});
@@ -719,7 +767,7 @@ class BrowserScrollTests(unittest.IsolatedAsyncioTestCase):
               document.getElementById('side').style.opacity = '0.5';
               requestAnimationFrame(() => requestAnimationFrame(resolve)) })"""
         )
-        transitioned, changes = await stitch(
+        (transitioned, changes), _ = await stitch(
             """() => new Promise(resolve =>
               document.getElementById('side').addEventListener('transitionend', resolve, {once: true}))"""
         )
