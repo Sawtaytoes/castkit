@@ -327,7 +327,7 @@ describe("audio queue controls", () => {
   })
 })
 
-const queueResizeStageTimeoutMs = 5_000
+const queueResizeStageWarningMs = 5_000
 
 const queueResizeState = () =>
   `viewport=${window.innerWidth}x${window.innerHeight}, fonts=${document.fonts.status}`
@@ -343,20 +343,17 @@ const waitForQueueResizeStage = async ({
   const startedAt = performance.now()
   const elapsedMs = () =>
     Math.round(performance.now() - startedAt)
-  // Start and finish breadcrumbs can identify a pending stage even if the
-  // browser stops processing timers before the stage deadline.
+  // Keep awaiting viewport commands so a delayed resize cannot race
+  // teardown's viewport restore. Vitest owns the overall deadline.
   console.info(`${label} started (${queueResizeState()})`)
-  const deadline = Promise.withResolvers<never>()
   const timeout = window.setTimeout(() => {
-    deadline.reject(
-      new Error(
-        `${label} timed out after ${elapsedMs()} ms (${queueResizeState()})`,
-      ),
+    console.warn(
+      `${label} still pending after ${elapsedMs()} ms (${queueResizeState()})`,
     )
-  }, queueResizeStageTimeoutMs)
+  }, queueResizeStageWarningMs)
 
   try {
-    await Promise.race([run(), deadline.promise])
+    await run()
     console.info(
       `${label} finished after ${elapsedMs()} ms (${queueResizeState()})`,
     )
