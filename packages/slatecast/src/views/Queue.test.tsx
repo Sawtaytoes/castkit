@@ -327,9 +327,47 @@ describe("audio queue controls", () => {
   })
 })
 
+const queueResizeStageWarningMs = 5_000
+
+const queueResizeState = () =>
+  `viewport=${window.innerWidth}x${window.innerHeight}, fonts=${document.fonts.status}`
+
+const waitForQueueResizeStage = async ({
+  stage,
+  run,
+}: {
+  stage: string
+  run: () => PromiseLike<unknown>
+}) => {
+  const label = `Queue resize: ${stage}`
+  const startedAt = performance.now()
+  const elapsedMs = () =>
+    Math.round(performance.now() - startedAt)
+  // Keep awaiting viewport commands so a delayed resize cannot race
+  // teardown's viewport restore. Vitest owns the overall deadline.
+  console.info(`${label} started (${queueResizeState()})`)
+  const timeout = window.setTimeout(() => {
+    console.warn(
+      `${label} still pending after ${elapsedMs()} ms (${queueResizeState()})`,
+    )
+  }, queueResizeStageWarningMs)
+
+  try {
+    await run()
+    console.info(
+      `${label} finished after ${elapsedMs()} ms (${queueResizeState()})`,
+    )
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}
+
 test("a passive audio queue fills complete rows around the current track and refills when resized", async () => {
   const { page } = await import("vitest/browser")
-  await page.viewport(480, 480)
+  await waitForQueueResizeStage({
+    stage: "set initial viewport to 480x480",
+    run: () => page.viewport(480, 480),
+  })
   const items = Array.from(
     { length: 46 },
     (_unused, index) => ({
@@ -345,7 +383,10 @@ test("a passive audio queue fills complete rows around the current track and ref
     },
     false,
   )
-  await document.fonts.ready
+  await waitForQueueResizeStage({
+    stage: "wait for fonts after mounting the queue",
+    run: () => document.fonts.ready,
+  })
   await waitFor(() => expect(queueItems().length).toBe(7))
   expect(screen.getByText("Track 21")).toBeVisible()
   expect(
@@ -377,7 +418,10 @@ test("a passive audio queue fills complete rows around the current track and ref
     )
   }
   assertFit()
-  await page.viewport(480, 720)
+  await waitForQueueResizeStage({
+    stage: "resize viewport to 480x720",
+    run: () => page.viewport(480, 720),
+  })
   await waitFor(() =>
     expect(queueItems().length).toBeGreaterThan(7),
   )
