@@ -18,7 +18,7 @@
     "@castkit/views": "workspace:*",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "react-router": "^8.3.0"
+    "react-router": "^8.5.1"
   },
   "devDependencies": {
     "@castkit/render": "workspace:*",
