@@ -159,6 +159,9 @@ jobs:
         env:
           CASTKIT_IS_BROWSER_SKIPPED: "true"
         run: pnpm vitest run
+      - name: Verify patched native header extraction
+        if: ${{ matrix.part == 'node' }}
+        run: pnpm check:dependency-security
       - name: Run slatecast in the ${{ matrix.part }} window
         if: ${{ matrix.part != 'node' }}
         run: pnpm vitest run --project slatecast-${{ matrix.part }}
