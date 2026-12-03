@@ -327,9 +327,50 @@ describe("audio queue controls", () => {
   })
 })
 
+const queueResizeStageTimeoutMs = 5_000
+
+const queueResizeState = () =>
+  `viewport=${window.innerWidth}x${window.innerHeight}, fonts=${document.fonts.status}`
+
+const waitForQueueResizeStage = async ({
+  stage,
+  run,
+}: {
+  stage: string
+  run: () => PromiseLike<unknown>
+}) => {
+  const label = `Queue resize: ${stage}`
+  const startedAt = performance.now()
+  const elapsedMs = () =>
+    Math.round(performance.now() - startedAt)
+  // Start and finish breadcrumbs can identify a pending stage even if the
+  // browser stops processing timers before the stage deadline.
+  console.info(`${label} started (${queueResizeState()})`)
+  const deadline = Promise.withResolvers<never>()
+  const timeout = window.setTimeout(() => {
+    deadline.reject(
+      new Error(
+        `${label} timed out after ${elapsedMs()} ms (${queueResizeState()})`,
+      ),
+    )
+  }, queueResizeStageTimeoutMs)
+
+  try {
+    await Promise.race([run(), deadline.promise])
+    console.info(
+      `${label} finished after ${elapsedMs()} ms (${queueResizeState()})`,
+    )
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}
+
 test("a passive audio queue fills complete rows around the current track and refills when resized", async () => {
   const { page } = await import("vitest/browser")
-  await page.viewport(480, 480)
+  await waitForQueueResizeStage({
+    stage: "set initial viewport to 480x480",
+    run: () => page.viewport(480, 480),
+  })
   const items = Array.from(
     { length: 46 },
     (_unused, index) => ({
@@ -345,7 +386,10 @@ test("a passive audio queue fills complete rows around the current track and ref
     },
     false,
   )
-  await document.fonts.ready
+  await waitForQueueResizeStage({
+    stage: "wait for fonts after mounting the queue",
+    run: () => document.fonts.ready,
+  })
   await waitFor(() => expect(queueItems().length).toBe(7))
   expect(screen.getByText("Track 21")).toBeVisible()
   expect(
@@ -377,7 +421,10 @@ test("a passive audio queue fills complete rows around the current track and ref
     )
   }
   assertFit()
-  await page.viewport(480, 720)
+  await waitForQueueResizeStage({
+    stage: "resize viewport to 480x720",
+    run: () => page.viewport(480, 720),
+  })
   await waitFor(() =>
     expect(queueItems().length).toBeGreaterThan(7),
   )
