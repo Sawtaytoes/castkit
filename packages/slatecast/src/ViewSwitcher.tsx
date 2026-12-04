@@ -16,6 +16,20 @@ import { useDragScroll } from "./views/useDragScroll.ts"
 /** Travel from either screen edge that opens the view drawer. */
 export const EDGE_PULL_COMMIT_PIXELS = 48
 
+/*
+ * Layout top in the stage's own frame, before the drawer scrolls. The walk
+ * stops at the stage: its turn is not part of that frame.
+ */
+const layoutTopBeforeStage = (element: HTMLElement) => {
+  const parent = element.offsetParent
+  const parentTop =
+    parent instanceof HTMLElement &&
+    !parent.classList.contains("stage")
+      ? layoutTopBeforeStage(parent)
+      : 0
+  return element.offsetTop + parentTop
+}
+
 type Edge = "left" | "right"
 
 type EdgePull = {
@@ -45,6 +59,12 @@ export const ViewSwitcher = () => {
    * draws the drawer: that render removes the edge a key opened it from.
    */
   const openerRef = useRef<HTMLElement | null>(null)
+  /*
+   * The option a finger is on. Focus from that press must not scroll: the
+   * click lands on the words under the finger. Cleared after the press, so
+   * a later Tab still reveals.
+   */
+  const pressedOptionRef = useRef<Element | null>(null)
   const openDrawer = (edge: Edge) => {
     const activeElement = document.activeElement
     openerRef.current =
@@ -238,33 +258,77 @@ export const ViewSwitcher = () => {
     }
   }
 
+  const rememberOptionPress = (
+    event: TargetedPointerEvent<HTMLElement>,
+  ) => {
+    const { target } = event
+    pressedOptionRef.current =
+      target instanceof Element
+        ? target.closest(".view-drawer-option")
+        : null
+  }
+
+  // Focus from the press is delivered before this microtask runs.
+  const forgetOptionPress = () => {
+    const pressedOption = pressedOptionRef.current
+    queueMicrotask(() => {
+      if (pressedOptionRef.current === pressedOption) {
+        pressedOptionRef.current = null
+      }
+    })
+  }
+
   /*
    * An option taller than the drawer's padded band, as a long name on a
    * small round panel wraps, cannot lie wholly on the glass. Keyboard focus
-   * shows its start, the first words, from either direction, rather than
-   * its end. A press does not: the drawer must not move the option out from
-   * under the finger before its click.
+   * shows its start, the first words, from either direction, at the band's
+   * top inset. A press does not: the drawer must not move the option out
+   * from under the finger before its click.
+   *
+   * :focus-visible is not the signal. After a pointer anywhere in this
+   * document, a later Tab focuses the option without that pseudo, and the
+   * browser's own focus scroll then parks the start above the glass.
    */
   const revealOptionStart = (
     event: TargetedFocusEvent<HTMLElement>,
   ) => {
     const drawer = event.currentTarget
     const option = event.target
+    const pressedOption = pressedOptionRef.current
+    const isPressedOption =
+      option instanceof Element &&
+      pressedOption !== null &&
+      (pressedOption === option ||
+        pressedOption.contains(option))
     if (
+      isPressedOption ||
       !(option instanceof HTMLElement) ||
-      !option.classList.contains("view-drawer-option") ||
-      !option.matches(":focus-visible")
+      !option.classList.contains("view-drawer-option")
     ) {
       return
     }
-    const style = getComputedStyle(drawer)
+    const drawerStyle = getComputedStyle(drawer)
+    const paddingTop = Number.parseFloat(
+      drawerStyle.paddingTop,
+    )
+    const paddingBottom = Number.parseFloat(
+      drawerStyle.paddingBottom,
+    )
     const band =
-      drawer.clientHeight -
-      Number.parseFloat(style.paddingTop) -
-      Number.parseFloat(style.paddingBottom)
-    if (option.offsetHeight > band) {
-      option.scrollIntoView({ block: "start" })
+      drawer.clientHeight - paddingTop - paddingBottom
+    if (option.offsetHeight <= band) {
+      return
     }
+    const maximumScrollTop = Math.max(
+      0,
+      drawer.scrollHeight - drawer.clientHeight,
+    )
+    const alignedScrollTop =
+      layoutTopBeforeStage(option) - paddingTop
+    drawer.scrollTop = Math.min(
+      Math.max(0, alignedScrollTop),
+      maximumScrollTop,
+    )
   }
 
   const requestView = (clientId: string) => {
@@ -312,6 +376,18 @@ export const ViewSwitcher = () => {
             role="dialog"
             aria-label="Views"
             {...dragScroll}
+            onPointerDown={(event) => {
+              dragScroll.onPointerDown(event)
+              rememberOptionPress(event)
+            }}
+            onPointerUp={(event) => {
+              dragScroll.onPointerUp(event)
+              forgetOptionPress()
+            }}
+            onPointerCancel={(event) => {
+              dragScroll.onPointerCancel(event)
+              forgetOptionPress()
+            }}
             onFocusIn={revealOptionStart}
           >
             <header class="view-drawer-header">
