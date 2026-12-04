@@ -2714,6 +2714,84 @@ const useTestFont = (
   onTestFinished(() => style.remove())
 }
 
+describe("a single printer on a small round panel", () => {
+  test.each(
+    [240, 289].flatMap((size) =>
+      [false, true].flatMap((isViewHeld) =>
+        ([0, 90] as const).map((orientation) => ({
+          size,
+          isViewHeld,
+          orientation,
+        })),
+      ),
+    ),
+  )("keeps Filaments inside the circle at $size px, held $isViewHeld, turned $orientation°", async ({
+    size,
+    isViewHeld,
+    orientation,
+  }) => {
+    useTestFont("a wider font")
+    await mountOnPanel({
+      width: size,
+      height: size,
+      shape: "round",
+      orientation,
+      isViewHeld,
+      printers: [
+        buildPrinterJob({
+          id: "printer-1",
+          name: "Printer 1",
+          jobName: "Cup",
+          thumbnailPath: undefined,
+          percent: 12,
+          state: "printing",
+          currentLayer: 4,
+          totalLayers: 40,
+          remainingMinutes: 8,
+          filamentText: "PLA",
+          filamentColor: "#1c1c1c",
+          filaments: [
+            {
+              name: "PLA",
+              color: "#1c1c1c",
+              location: "slot 1",
+            },
+          ],
+        }),
+      ],
+    })
+
+    const button = page.getByRole("button", {
+      name: "PLA. Show 1 filament for this print",
+    })
+    await expect.element(button).toBeVisible()
+    const { left, right, top, bottom } = button
+      .element()
+      .getBoundingClientRect()
+    const radius = size / 2
+    const farthestX = Math.max(
+      Math.abs(left - radius),
+      Math.abs(right - radius),
+    )
+    const farthestY = Math.max(
+      Math.abs(top - radius),
+      Math.abs(bottom - radius),
+    )
+    // The farthest corner bounds the other three, with half a pixel of subpixel slack.
+    expect(
+      Math.hypot(farthestX, farthestY),
+    ).toBeLessThanOrEqual(radius + 0.5)
+    await button.click()
+    await expect
+      .element(
+        page.getByRole("dialog", {
+          name: "Filaments in this print",
+        }),
+      )
+      .toBeVisible()
+  })
+})
+
 /**
  * A job with the widest Layer and Finishes a row can be handed: a five-digit
  * layer count, and a finish late on a weekday, or on the 28th of next month,
