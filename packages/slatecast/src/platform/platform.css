@@ -365,9 +365,11 @@
   flex-direction: column;
   gap: 10px;
   min-block-size: 0;
+  overflow: clip;
+}
+.platform-rip-scroll[data-castkit-scroll] {
   overflow: auto;
   overscroll-behavior: contain;
-  /* Keep touch input with drag scrolling or the stage's swipe handlers. */
   touch-action: none;
 }
 .platform-rip-scroll > .platform-notice {
