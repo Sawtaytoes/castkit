@@ -13,7 +13,8 @@ default, give those jobs readable space before expanding AI Usage, following the
 [combined kiosk priorities](2026-10-01-combined-kiosks-share-space-by-nested-priority.md).
 Preserve the bay number, title, phase, and percentage in compact rows. Use
 additional columns when the available height is low and each column has enough
-width. Keep overflow jobs reachable by scrolling.
+width. Show current jobs before recent outcomes or longer tower notices. Keep
+additional rows and notices reachable by scrolling.
 
 ## Context
 

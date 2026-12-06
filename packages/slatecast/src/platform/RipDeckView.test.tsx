@@ -470,3 +470,62 @@ test("long titles and genuine errors leave the detail return outside scrolling c
     screen.queryByRole("button", { name: "Back" }),
   ).toBeNull()
 })
+
+test("regular rip rows keep both text lines inside the button at the wide height threshold", async () => {
+  await page.viewport(1024, 600)
+  const original = compositionFixture.channels.rips
+    ?.data as ContractData["rip-deck.v1"]
+  const bays = [1, 2].map((slotNumber) => ({
+    ...defined(original.bays[0]),
+    id: `disc-${slotNumber}`,
+    title: `Example disc ${slotNumber}`,
+    phase: "Copying file",
+  }))
+  const { container } = render(
+    <main
+      class="platform"
+      style={{
+        padding: 0,
+        inlineSize: "952px",
+        blockSize: "156px",
+      }}
+    >
+      <section
+        class="platform-panel"
+        style={{ flex: 1, padding: 0 }}
+      >
+        <RipDeckView
+          data={{ ...original, bays }}
+          isControlEnabled
+          onAction={vi.fn(async () => undefined)}
+        />
+      </section>
+    </main>,
+  )
+  await waitFor(() =>
+    expect(
+      container.querySelector(".platform-rip-rows"),
+    ).toHaveAttribute("data-density", "focus"),
+  )
+  for (const row of screen.getAllByRole("button", {
+    name: /Example disc/,
+  })) {
+    const bounds = row.getBoundingClientRect()
+    for (const text of [
+      defined(
+        row.querySelector(".platform-rip-title strong"),
+      ),
+      defined(
+        row.querySelector(".platform-rip-title span"),
+      ),
+    ]) {
+      const rectangle = text.getBoundingClientRect()
+      expect(rectangle.top).toBeGreaterThanOrEqual(
+        bounds.top,
+      )
+      expect(rectangle.bottom).toBeLessThanOrEqual(
+        bounds.bottom,
+      )
+    }
+  }
+})

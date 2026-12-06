@@ -241,3 +241,47 @@ test("spare height buys complete queue rows after normal usage and every child f
   ).toBeGreaterThanOrEqual(1)
   expect(layout?.cells.music?.display).not.toBe("none")
 })
+
+test("a short rail fits active rip status before expanding four lower-priority quota rows", () => {
+  const print = {
+    ...printer("print"),
+    minimumWidth: 180,
+    minimumHeight: 0,
+    insetWidth: 26,
+  }
+  const rip: CompositionItem = {
+    key: "rip",
+    priority: 2,
+    isPrinter: false,
+    ripCount: 2,
+    minimumWidth: 240,
+    minimumHeight: 180,
+    insetWidth: 22,
+    insetHeight: 50,
+  }
+  const usage = {
+    ...quotas([1, 1, 1, 1]),
+    minimumWidth: 160,
+    insetWidth: 22,
+    insetHeight: 22,
+  }
+  const layout = (items: CompositionItem[]) =>
+    chooseCompositionLayout({
+      width: 748,
+      height: 184,
+      gap: 12,
+      items,
+      mode: "rail",
+      measureFacts: () => 100,
+    })
+  expect(
+    layout([print, rip, usage])?.style.gridTemplateRows,
+  ).toBe("minmax(0, 94fr) minmax(0, 78fr)")
+  expect(
+    layout([
+      print,
+      { ...rip, priority: 1 },
+      { ...usage, priority: 2 },
+    ])?.style.gridTemplateRows,
+  ).toBe("minmax(0, 86fr) minmax(0, 86fr)")
+})

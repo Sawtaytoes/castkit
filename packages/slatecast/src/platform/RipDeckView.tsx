@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "preact/hooks"
+import { useDragScroll } from "../views/useDragScroll.ts"
 import { safeMediaUrl } from "./protocol.ts"
 import {
   chooseRipPosterLayout,
@@ -40,6 +41,7 @@ export const RipDeckView = ({
 }) => {
   const container = useRef<HTMLDivElement>(null)
   const scrollId = useId()
+  const dragScroll = useDragScroll()
   const [rowsSize, setRowsSize] = useState({
     width: 0,
     height: 0,
@@ -48,21 +50,9 @@ export const RipDeckView = ({
     const element = container.current
     if (!element) return
     const measure = () => {
-      const noticesHeight = Array.from(
-        element.querySelectorAll<HTMLElement>(
-          ".platform-notice",
-        ),
-      ).reduce(
-        (height, notice) =>
-          height + notice.offsetHeight + 10,
-        0,
-      )
       const next = {
         width: element.clientWidth,
-        height: Math.max(
-          0,
-          element.clientHeight - noticesHeight,
-        ),
+        height: element.clientHeight,
       }
       setRowsSize((current) =>
         current.width === next.width &&
@@ -75,7 +65,7 @@ export const RipDeckView = ({
     observer.observe(element)
     measure()
     return () => observer.disconnect()
-  }, [settings.presentation, data.alerts])
+  }, [])
   const [selectedId, setSelectedId] = useState("")
   const [cancelIdentity, setCancelIdentity] = useState<
     string | null
@@ -138,14 +128,26 @@ export const RipDeckView = ({
   const selected = data.bays.find(
     (bay) => bay.id === selectedId,
   )
-  const focused = data.bays.filter(
-    (bay) =>
-      isActive(bay) ||
-      (visibleUntil[bay.id] ?? 0) > Date.now(),
+  const active = data.bays.filter(isActive)
+  const focused = active.concat(
+    data.bays.filter(
+      (bay) =>
+        !isActive(bay) &&
+        (visibleUntil[bay.id] ?? 0) > Date.now(),
+    ),
   )
+  const notices = data.alerts.map((alert, index) => (
+    <p
+      key={`${alert.message}:${index}`}
+      class="platform-notice"
+      role="status"
+    >
+      {alert.message}
+    </p>
+  ))
   const posterLayout = chooseRipPosterLayout({
     ...rowsSize,
-    count: focused.length,
+    count: active.length || focused.length,
     isPosterRequested:
       settings.presentation === "posters" &&
       focused.some((bay) =>
@@ -156,18 +158,43 @@ export const RipDeckView = ({
     posterLayout?.id === "posters"
   const rowsLayout = chooseRipRowsLayout({
     ...rowsSize,
-    count: focused.length,
+    count: active.length || focused.length,
   })
   const hasPosters =
     isPosterPresentation ||
     (posterLayout?.id === "row-posters" &&
       !rowsLayout.isCompact)
-  const scrollViewportHeight = isPosterPresentation
-    ? undefined
-    : rowsLayout.scrollViewportHeight
   const columns = isPosterPresentation
     ? posterLayout.columns
     : rowsLayout.columns
+  const gap = isPosterPresentation ? 10 : rowsLayout.gap
+  const rowHeight = isPosterPresentation
+    ? 180
+    : rowsLayout.height
+  const trackCount = Math.ceil(focused.length / columns)
+  const jobsHeight =
+    trackCount * rowHeight +
+    Math.max(0, trackCount - 1) * gap
+  const hasOverflow = jobsHeight > rowsSize.height
+  const isScrollable = hasOverflow || notices.length > 0
+  const fittedTracks = Math.floor(
+    (rowsSize.height + gap) / (rowHeight + gap),
+  )
+  const scrollViewportHeight =
+    hasOverflow && fittedTracks > 0
+      ? fittedTracks * (rowHeight + gap) - gap
+      : undefined
+  // Match the title's two line heights, gap, padding, and border at the row floor.
+  const regularTextInsets = 8 + 2 * (12 + 1)
+  const titleAndPhaseLineHeight = 1.1 * (1 + 0.75)
+  const fontLimit =
+    (Math.max(
+      rowHeight,
+      (rowsSize.height - gap * (trackCount - 1)) /
+        Math.max(1, trackCount),
+    ) -
+      regularTextInsets) /
+    titleAndPhaseLineHeight
   const slotLabel = (bay: Bay) =>
     String(
       bay.slotNumber ??
@@ -196,15 +223,7 @@ export const RipDeckView = ({
         </h2>
       </header>
       <div class="platform-rip-detail-content">
-        {data.alerts.map((alert, index) => (
-          <p
-            key={`${alert.message}:${index}`}
-            class="platform-notice"
-            role="status"
-          >
-            {alert.message}
-          </p>
-        ))}
+        {notices}
         <div class="platform-rip-disc">
           {safeMediaUrl(bay.posterUrl) ? (
             <img
@@ -316,15 +335,9 @@ export const RipDeckView = ({
       }
     >
       {!selected &&
-        data.alerts.map((alert, index) => (
-          <p
-            key={`${alert.message}:${index}`}
-            class="platform-notice"
-            role="status"
-          >
-            {alert.message}
-          </p>
-        ))}
+      (!data.isPresent || focused.length === 0)
+        ? notices
+        : null}
       {selected ? (
         renderDetails(selected)
       ) : selectedId ? (
@@ -350,67 +363,75 @@ export const RipDeckView = ({
         </div>
       ) : (
         <div
-          class="platform-rip-rows"
-          data-castkit-scroll={
-            scrollViewportHeight && "true"
-          }
+          class="platform-rip-scroll"
+          {...(isScrollable ? dragScroll : {})}
           data-castkit-target={
-            scrollViewportHeight &&
-            `scroll:rips:${scrollId}`
+            isScrollable
+              ? `scroll:rips:${scrollId}`
+              : undefined
           }
-          style={{
-            maxBlockSize: scrollViewportHeight,
-            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-            ...(!isPosterPresentation && {
-              gridAutoRows: `minmax(${rowsLayout.height}px, 1fr)`,
-              gap: rowsLayout.gap,
-            }),
-          }}
-          data-density={
-            !isPosterPresentation && rowsLayout.isCompact
-              ? "compact"
-              : focused.length <= 3
-                ? "focus"
-                : "roomy"
-          }
+          style={{ maxBlockSize: scrollViewportHeight }}
         >
-          {focused.map((bay) => (
-            <button
-              type="button"
-              class="platform-rip-row"
-              data-castkit-target={`details:${identity(bay)}`}
-              key={bay.id}
-              data-warning={Boolean(
-                bay.problemText || bay.state === "stalled",
-              )}
-              onClick={() => setSelectedId(bay.id)}
-            >
-              {hasPosters && safeMediaUrl(bay.posterUrl) ? (
-                <span class="platform-rip-poster">
-                  <img
-                    src={safeMediaUrl(bay.posterUrl)}
-                    alt={`Poster for ${bay.title}`}
-                  />
+          <div
+            class="platform-rip-rows"
+            style={{
+              minBlockSize: jobsHeight,
+              gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+              ...(!isPosterPresentation && {
+                gridAutoRows: `minmax(${rowHeight}px, 1fr)`,
+                gap,
+                "--rip-row-font-limit": `${fontLimit}px`,
+              }),
+            }}
+            data-density={
+              !isPosterPresentation && rowsLayout.isCompact
+                ? "compact"
+                : (active.length || focused.length) <= 3
+                  ? "focus"
+                  : "roomy"
+            }
+          >
+            {focused.map((bay) => (
+              <button
+                type="button"
+                class="platform-rip-row"
+                data-castkit-target={`details:${identity(bay)}`}
+                key={bay.id}
+                data-warning={Boolean(
+                  bay.problemText ||
+                    bay.state === "stalled",
+                )}
+                onClick={() => setSelectedId(bay.id)}
+              >
+                {hasPosters &&
+                safeMediaUrl(bay.posterUrl) ? (
+                  <span class="platform-rip-poster">
+                    <img
+                      src={safeMediaUrl(bay.posterUrl)}
+                      alt={`Poster for ${bay.title}`}
+                    />
+                  </span>
+                ) : null}
+                <span
+                  class="platform-rip-fill"
+                  style={{ width: `${bay.percent}%` }}
+                />
+                <span class="platform-rip-number">
+                  {slotLabel(bay)}
                 </span>
-              ) : null}
-              <span
-                class="platform-rip-fill"
-                style={{ width: `${bay.percent}%` }}
-              />
-              <span class="platform-rip-number">
-                {slotLabel(bay)}
-              </span>
-              <span class="platform-rip-title">
-                <strong>{bay.title || "No disc"}</strong>
-                <span>
-                  {bay.problemText ??
-                    bay.phase ??
-                    bay.state}
+                <span class="platform-rip-title">
+                  <strong>{bay.title || "No disc"}</strong>
+                  <span>
+                    {bay.problemText ??
+                      bay.phase ??
+                      bay.state}
+                  </span>
                 </span>
-              </span>
-              <strong>{Math.round(bay.percent)}%</strong>
-            </button>
-          ))}
+                <strong>{Math.round(bay.percent)}%</strong>
+              </button>
+            ))}
+          </div>
+          {notices}
         </div>
       )}
     </div>

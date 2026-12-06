@@ -359,12 +359,25 @@
   flex: 1;
   min-block-size: 0;
 }
+.platform-rip-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.platform-rip-scroll[data-castkit-scroll] {
+  touch-action: none;
+}
+.platform-rip-scroll > .platform-notice {
+  flex: none;
+}
 .platform-rip-rows {
   display: grid;
   flex: 1;
   min-block-size: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 .platform button.platform-rip-row {
   display: flex;
@@ -405,6 +418,7 @@
   min-inline-size: 0;
   flex: 1;
   gap: 8px;
+  line-height: 1.1;
 }
 .platform-rip-title strong {
   overflow: hidden;
@@ -419,10 +433,16 @@
   font-size: 0.75em;
 }
 .platform-rip-rows[data-density="focus"] {
-  font-size: clamp(20px, 4cqi, 38px);
+  font-size: min(
+    clamp(20px, 4cqi, 38px),
+    var(--rip-row-font-limit, 38px)
+  );
 }
 .platform-rip-rows[data-density="roomy"] {
-  font-size: clamp(17px, 3cqi, 28px);
+  font-size: min(
+    clamp(17px, 3cqi, 28px),
+    var(--rip-row-font-limit, 28px)
+  );
 }
 .platform-rip-rows button {
   font-size: inherit;
