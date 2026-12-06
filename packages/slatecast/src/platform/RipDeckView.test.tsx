@@ -471,7 +471,22 @@ test("long titles and genuine errors leave the detail return outside scrolling c
   ).toBeNull()
 })
 
-test("regular rip rows keep both text lines inside the button at the wide height threshold", async () => {
+test.each([
+  { height: 156, alerts: [] },
+  {
+    height: 300,
+    alerts: [
+      {
+        message:
+          "A read error occurred on a drive. ".repeat(16),
+        driveIds: ["disc-1"],
+      },
+    ],
+  },
+])("wide rip rows fit both text lines in a $height px panel with or without a long notice", async ({
+  height,
+  alerts,
+}) => {
   await page.viewport(1024, 600)
   const original = compositionFixture.channels.rips
     ?.data as ContractData["rip-deck.v1"]
@@ -487,7 +502,7 @@ test("regular rip rows keep both text lines inside the button at the wide height
       style={{
         padding: 0,
         inlineSize: "952px",
-        blockSize: "156px",
+        blockSize: `${height}px`,
       }}
     >
       <section
@@ -495,7 +510,7 @@ test("regular rip rows keep both text lines inside the button at the wide height
         style={{ flex: 1, padding: 0 }}
       >
         <RipDeckView
-          data={{ ...original, bays }}
+          data={{ ...original, bays, alerts }}
           isControlEnabled
           onAction={vi.fn(async () => undefined)}
         />

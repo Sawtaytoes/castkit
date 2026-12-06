@@ -3,6 +3,7 @@ import { isRipBayActive as isActive } from "@castkit/sdk/ripActivity"
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "preact/hooks"
@@ -41,6 +42,7 @@ export const RipDeckView = ({
 }) => {
   const container = useRef<HTMLDivElement>(null)
   const scrollId = useId()
+  const scrollViewport = useRef<HTMLDivElement>(null)
   const dragScroll = useDragScroll()
   const [rowsSize, setRowsSize] = useState({
     width: 0,
@@ -129,6 +131,13 @@ export const RipDeckView = ({
     (bay) => bay.id === selectedId,
   )
   const active = data.bays.filter(isActive)
+  const activeBayIds = JSON.stringify(
+    active.map((bay) => bay.id),
+  )
+  useLayoutEffect(() => {
+    const viewport = scrollViewport.current
+    if (viewport) viewport.scrollTop = 0
+  }, [activeBayIds])
   const focused = active.concat(
     data.bays.filter(
       (bay) =>
@@ -184,17 +193,6 @@ export const RipDeckView = ({
     hasOverflow && fittedTracks > 0
       ? fittedTracks * (rowHeight + gap) - gap
       : undefined
-  // Match the title's two line heights, gap, padding, and border at the row floor.
-  const regularTextInsets = 8 + 2 * (12 + 1)
-  const titleAndPhaseLineHeight = 1.1 * (1 + 0.75)
-  const fontLimit =
-    (Math.max(
-      rowHeight,
-      (rowsSize.height - gap * (trackCount - 1)) /
-        Math.max(1, trackCount),
-    ) -
-      regularTextInsets) /
-    titleAndPhaseLineHeight
   const slotLabel = (bay: Bay) =>
     String(
       bay.slotNumber ??
@@ -363,6 +361,7 @@ export const RipDeckView = ({
         </div>
       ) : (
         <div
+          ref={scrollViewport}
           class="platform-rip-scroll"
           {...(isScrollable ? dragScroll : {})}
           data-castkit-target={
@@ -380,7 +379,6 @@ export const RipDeckView = ({
               ...(!isPosterPresentation && {
                 gridAutoRows: `minmax(${rowHeight}px, 1fr)`,
                 gap,
-                "--rip-row-font-limit": `${fontLimit}px`,
               }),
             }}
             data-density={

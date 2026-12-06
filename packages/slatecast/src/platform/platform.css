@@ -433,16 +433,10 @@
   font-size: 0.75em;
 }
 .platform-rip-rows[data-density="focus"] {
-  font-size: min(
-    clamp(20px, 4cqi, 38px),
-    var(--rip-row-font-limit, 38px)
-  );
+  font-size: clamp(20px, 4cqi, 38px);
 }
 .platform-rip-rows[data-density="roomy"] {
-  font-size: min(
-    clamp(17px, 3cqi, 28px),
-    var(--rip-row-font-limit, 28px)
-  );
+  font-size: clamp(17px, 3cqi, 28px);
 }
 .platform-rip-rows button {
   font-size: inherit;
@@ -2592,6 +2586,19 @@
     grid-row: 1;
     gap: 4px;
   }
+}
+.platform-rips[data-presentation="rows"]
+  .platform-rip-rows:not([data-density="compact"])
+  .platform-rip-row {
+  container-type: size;
+}
+/* Fit both title lines to the rendered row, leaving room for their 8px gap. */
+.platform-rips[data-presentation="rows"] .platform-rip-rows:not(
+    [data-density="compact"]
+  )
+  .platform-rip-row
+  > :is(.platform-rip-title, strong) {
+  font-size: min(1em, calc((100cqb - 8px) / 1.925));
 }
 /* Home dashboards retain a single scroll surface instead of clipping nested rows. */
 .platform-layout[data-home-dashboard="true"] {

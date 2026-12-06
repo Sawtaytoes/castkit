@@ -131,9 +131,9 @@ test("both active rip rows stay readable as the combined view rotates", async ({
   await expect(
     panel.getByRole("button", { name: "Back" }),
   ).toHaveCount(0)
-  await scroll.evaluate((element) => {
-    element.scrollTop = 0
-  })
+  expect(
+    await scroll.evaluate((element) => element.scrollTop),
+  ).toBeGreaterThan(0)
   await publishRips({
     bays: [
       {
