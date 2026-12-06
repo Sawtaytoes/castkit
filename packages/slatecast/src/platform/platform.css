@@ -361,9 +361,10 @@
 }
 .platform-rip-rows {
   display: grid;
-  grid-auto-rows: minmax(72px, 1fr);
-  gap: 10px;
   flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .platform button.platform-rip-row {
   display: flex;
@@ -411,6 +412,9 @@
   white-space: nowrap;
 }
 .platform-rip-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--fg-dim);
   font-size: 0.75em;
 }
@@ -422,6 +426,9 @@
 }
 .platform-rip-rows button {
   font-size: inherit;
+}
+.platform .platform-rip-row:focus-visible {
+  outline-offset: -3px;
 }
 .platform-rip-details {
   display: flex;
@@ -2483,23 +2490,23 @@
   min-block-size: 64px;
 }
 .platform-rip-rows[data-density="compact"] {
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 4px;
   font-size: 14px;
 }
-.platform-rip-rows[data-density="compact"]
+.platform
+  .platform-rip-rows[data-density="compact"]
   .platform-rip-row {
   gap: 6px;
-  padding: 4px;
+  padding: 3px 6px;
 }
 .platform-rip-rows[data-density="compact"]
   .platform-rip-number {
   padding: 2px 4px;
 }
-.platform-rip-rows[data-density="compact"]
-  .platform-rip-title
-  span {
-  display: none;
+.platform
+  .platform-rip-rows[data-density="compact"]
+  .platform-rip-title {
+  gap: 2px;
+  line-height: 1.2;
 }
 
 /* A narrow quota rail keeps percentages whole and trims secondary labels. */
@@ -2518,8 +2525,16 @@
 }
 
 .platform-layout[data-priority-layout="true"]
-  > .platform-panel[data-spec="ai-usage"] {
+  > .platform-panel:is(
+    [data-spec="ai-usage"],
+    [data-spec="rip-deck"]
+  ) {
   padding: 10px;
+}
+.platform-panel[data-spec="rip-deck"]
+  > .platform-panel-title {
+  margin-block-end: 6px;
+  line-height: 1.1;
 }
 
 /* Slot badges leave the rip title, phase and percentage readable in a rail. */

@@ -1,8 +1,16 @@
 import type { ContractData } from "@castkit/sdk/contracts"
 import { isRipBayActive as isActive } from "@castkit/sdk/ripActivity"
-import { useEffect, useRef, useState } from "preact/hooks"
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "preact/hooks"
 import { safeMediaUrl } from "./protocol.ts"
-import { chooseRipPosterLayout } from "./ripPosterLayout.ts"
+import {
+  chooseRipPosterLayout,
+  chooseRipRowsLayout,
+} from "./ripPosterLayout.ts"
 
 type RipData = ContractData["rip-deck.v1"]
 type Bay = RipData["bays"][number]
@@ -31,7 +39,8 @@ export const RipDeckView = ({
   ) => Promise<void>
 }) => {
   const container = useRef<HTMLDivElement>(null)
-  const [posterSize, setPosterSize] = useState({
+  const scrollId = useId()
+  const [rowsSize, setRowsSize] = useState({
     width: 0,
     height: 0,
   })
@@ -55,7 +64,7 @@ export const RipDeckView = ({
           element.clientHeight - noticesHeight,
         ),
       }
-      setPosterSize((current) =>
+      setRowsSize((current) =>
         current.width === next.width &&
         current.height === next.height
           ? current
@@ -135,7 +144,7 @@ export const RipDeckView = ({
       (visibleUntil[bay.id] ?? 0) > Date.now(),
   )
   const posterLayout = chooseRipPosterLayout({
-    ...posterSize,
+    ...rowsSize,
     count: focused.length,
     isPosterRequested:
       settings.presentation === "posters" &&
@@ -145,9 +154,20 @@ export const RipDeckView = ({
   })
   const isPosterPresentation =
     posterLayout?.id === "posters"
-  const hasPosters = posterLayout?.id !== "rows"
-  const posterColumns = posterLayout?.columns ?? 1
-  const shown = focused
+  const rowsLayout = chooseRipRowsLayout({
+    ...rowsSize,
+    count: focused.length,
+  })
+  const hasPosters =
+    isPosterPresentation ||
+    (posterLayout?.id === "row-posters" &&
+      !rowsLayout.isCompact)
+  const scrollHeight = isPosterPresentation
+    ? undefined
+    : rowsLayout.scrollHeight
+  const columns = isPosterPresentation
+    ? posterLayout.columns
+    : rowsLayout.columns
   const slotLabel = (bay: Bay) =>
     String(
       bay.slotNumber ??
@@ -331,22 +351,27 @@ export const RipDeckView = ({
       ) : (
         <div
           class="platform-rip-rows"
-          style={
-            isPosterPresentation
-              ? {
-                  gridTemplateColumns: `repeat(${Math.min(posterColumns, Math.max(1, shown.length))}, minmax(0, 1fr))`,
-                }
-              : undefined
+          data-castkit-scroll={scrollHeight && "true"}
+          data-castkit-target={
+            scrollHeight && `scroll:rips:${scrollId}`
           }
+          style={{
+            maxBlockSize: scrollHeight,
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+            ...(!isPosterPresentation && {
+              gridAutoRows: `minmax(${rowsLayout.height}px, 1fr)`,
+              gap: rowsLayout.gap,
+            }),
+          }}
           data-density={
-            focused.length <= 3
-              ? "focus"
-              : focused.length <= 6
-                ? "roomy"
-                : "compact"
+            !isPosterPresentation && rowsLayout.isCompact
+              ? "compact"
+              : focused.length <= 3
+                ? "focus"
+                : "roomy"
           }
         >
-          {shown.map((bay) => (
+          {focused.map((bay) => (
             <button
               type="button"
               class="platform-rip-row"

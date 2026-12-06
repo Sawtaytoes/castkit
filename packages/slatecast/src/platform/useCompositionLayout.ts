@@ -3,6 +3,7 @@ import type {
   ViewPanel,
 } from "@castkit/sdk/contracts"
 import { getRunningKids } from "@castkit/sdk/kidsPointsScan"
+import { isRipBayActive } from "@castkit/sdk/ripActivity"
 import {
   useLayoutEffect,
   useRef,
@@ -90,6 +91,14 @@ export const useCompositionLayout = ({
               now: Date.now(),
             }).length > 0
           : false
+        const ripDeck =
+          panel.specId === "rip-deck"
+            ? (data[key] as
+                | ContractData["rip-deck.v1"]
+                | undefined)
+            : undefined
+        const ripCount =
+          ripDeck?.bays.filter(isRipBayActive).length
         const usage =
           panel.specId === "ai-usage"
             ? (data[key] as
@@ -119,9 +128,21 @@ export const useCompositionLayout = ({
           pixels(childStyle?.paddingBottom) +
           pixels(childStyle?.borderTopWidth) +
           pixels(childStyle?.borderBottomWidth)
+        const ripHeading = ripCount
+          ? child?.querySelector<HTMLElement>(
+              ":scope > .platform-panel-title",
+            )
+          : undefined
+        const ripHeadingHeight = ripHeading
+          ? ripHeading.offsetHeight +
+            pixels(
+              getComputedStyle(ripHeading).marginBlockEnd,
+            )
+          : 0
         return {
           key,
           isPrinter,
+          ripCount,
           pointsCount:
             panel.settings.isPersistentSummary === true &&
             panel.settings.isCompactSummary !== true &&
@@ -183,12 +204,10 @@ export const useCompositionLayout = ({
                   image.naturalHeight
                 ? image.naturalWidth / image.naturalHeight
                 : 16 / 9
-            : panel.specId === "rip-deck"
-              ? 2 / 3
-              : undefined,
+            : undefined,
           usageRows,
           insetWidth,
-          insetHeight,
+          insetHeight: insetHeight + ripHeadingHeight,
           minimumWidth: isPrinter ? 180 : usage ? 160 : 240,
           minimumHeight: isPrinter
             ? 0
