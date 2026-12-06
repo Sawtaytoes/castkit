@@ -242,13 +242,18 @@ test("spare height buys complete queue rows after normal usage and every child f
   expect(layout?.cells.music?.display).not.toBe("none")
 })
 
-test("a short rail fits active rip status before expanding four lower-priority quota rows", () => {
-  const print = {
-    ...printer("print"),
-    minimumWidth: 180,
-    minimumHeight: 0,
-    insetWidth: 26,
-  }
+test.each([
+  1, 3,
+])("a short rail with %i printers fits active rips before lower-priority quotas", (printerCount) => {
+  const prints = Array.from(
+    { length: printerCount },
+    (_unused, index) => ({
+      ...printer(`print-${index}`),
+      minimumWidth: 180,
+      minimumHeight: 0,
+      insetWidth: 26,
+    }),
+  )
   const rip: CompositionItem = {
     key: "rip",
     priority: 2,
@@ -270,18 +275,28 @@ test("a short rail fits active rip status before expanding four lower-priority q
       width: 748,
       height: 184,
       gap: 12,
-      items,
+      items: [...prints, ...items],
       mode: "rail",
-      measureFacts: () => 100,
+      measureFacts: () => (printerCount === 1 ? 100 : 0),
     })
+  const prioritizeRips = layout([rip, usage])
+  const prioritizeUsage = layout([
+    { ...rip, priority: 1 },
+    { ...usage, priority: 2 },
+  ])
+  const fitHeights = (candidate: typeof prioritizeRips) =>
+    candidate?.sections
+      .filter((section) => section.idealArea === 0)
+      .map((section) => Math.round(section.height)) ?? []
+  expect(fitHeights(prioritizeRips).slice(-2)).toEqual([
+    94, 78,
+  ])
+  expect(fitHeights(prioritizeUsage).slice(-2)).toEqual([
+    86, 86,
+  ])
   expect(
-    layout([print, rip, usage])?.style.gridTemplateRows,
-  ).toBe("minmax(0, 94fr) minmax(0, 78fr)")
-  expect(
-    layout([
-      print,
-      { ...rip, priority: 1 },
-      { ...usage, priority: 2 },
-    ])?.style.gridTemplateRows,
-  ).toBe("minmax(0, 86fr) minmax(0, 86fr)")
+    fitHeights(prioritizeRips).slice(0, printerCount),
+  ).toEqual(
+    fitHeights(prioritizeUsage).slice(0, printerCount),
+  )
 })

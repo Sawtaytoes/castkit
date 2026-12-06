@@ -1,5 +1,6 @@
 import type { ContractData } from "@castkit/sdk/contracts"
 import {
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -10,6 +11,12 @@ import { page } from "vitest/browser"
 import "../styles.css"
 import "./platform.css"
 import { defined } from "@castkit/sdk/defined"
+import {
+  beginViewSwipe,
+  cancelViewSwipe,
+  isViewSwipe,
+  trackViewSwipe,
+} from "../viewSwipe.ts"
 import { compositionFixture } from "./fixtures.ts"
 import { RipDeckView } from "./RipDeckView.tsx"
 
@@ -472,13 +479,24 @@ test("long titles and genuine errors leave the detail return outside scrolling c
 })
 
 test.each([
-  { height: 156, alerts: [] },
+  { height: 156, alerts: [], isScrollable: false },
   {
     height: 300,
     alerts: [
       {
+        message: "A read error occurred.",
+        driveIds: ["disc-1"],
+      },
+    ],
+    isScrollable: false,
+  },
+  {
+    height: 300,
+    isScrollable: true,
+    alerts: [
+      {
         message:
-          "A read error occurred on a drive. ".repeat(16),
+          "A read error occurred on a drive. ".repeat(64),
         driveIds: ["disc-1"],
       },
     ],
@@ -486,6 +504,7 @@ test.each([
 ])("wide rip rows fit both text lines in a $height px panel with or without a long notice", async ({
   height,
   alerts,
+  isScrollable,
 }) => {
   await page.viewport(1024, 600)
   const original = compositionFixture.channels.rips
@@ -499,6 +518,8 @@ test.each([
   const { container } = render(
     <main
       class="platform"
+      onPointerDown={beginViewSwipe}
+      onPointerMove={trackViewSwipe}
       style={{
         padding: 0,
         inlineSize: "952px",
@@ -542,5 +563,33 @@ test.each([
         bounds.bottom,
       )
     }
+  }
+  const viewport = defined(
+    container.querySelector(".platform-rip-scroll"),
+  )
+  await waitFor(() => {
+    expect(
+      viewport.hasAttribute("data-castkit-scroll"),
+    ).toBe(isScrollable)
+  })
+  const target = screen.getAllByRole("button", {
+    name: /Example disc/,
+  })[0]
+  try {
+    fireEvent.pointerDown(defined(target), {
+      pointerId: 5,
+      pointerType: "touch",
+      isPrimary: true,
+      clientY: 100,
+    })
+    fireEvent.pointerMove(defined(target), {
+      pointerId: 5,
+      pointerType: "touch",
+      isPrimary: true,
+      clientY: 25,
+    })
+    expect(isViewSwipe.value).toBe(!isScrollable)
+  } finally {
+    cancelViewSwipe()
   }
 })

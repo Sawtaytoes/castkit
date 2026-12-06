@@ -384,6 +384,7 @@ const chooseMainCompositionLayout = ({
     candidate: Parameters<typeof makeCandidate>[0],
     firstSupportingRow: number,
     supportingWidth: number,
+    span = 1,
   ) => {
     const candidates = makeCandidate(candidate)
     const ripIndex = supporting.findIndex(
@@ -392,56 +393,81 @@ const chooseMainCompositionLayout = ({
     const rip = supporting[ripIndex]
     if (!rip) return candidates
 
-    const ripRow = firstSupportingRow + ripIndex
+    const startOf = (index: number) =>
+      firstSupportingRow + index * span
+    const ripRow = startOf(ripIndex)
     const rows = candidate.rows.slice()
+    const heightOf = (start: number) =>
+      rows
+        .slice(start, start + span)
+        .reduce(
+          (sum, value) => sum + value,
+          gap * (span - 1),
+        )
     const { minimum, preferred } = ripStatusHeight(
       rip,
       supportingWidth,
     )
     const donors = supporting
-      .map((item, index) => ({
-        item,
-        row: firstSupportingRow + index,
-      }))
-      .filter(({ item }) => item.priority < rip.priority)
+      .flatMap((item, index) => {
+        if (item.priority >= rip.priority) return []
+        const start = startOf(index)
+        const boundary = Math.max(start, ripRow)
+        // A rail boundary inside a printer span can move while all printer heights stay fixed.
+        if (
+          span > 1 &&
+          (Math.abs(index - ripIndex) !== 1 ||
+            boundary % supporting.length === 0)
+        )
+          return []
+        const from =
+          start > ripRow ? start : start + span - 1
+        const to =
+          start > ripRow ? ripRow + span - 1 : ripRow
+        return [{ item, start, from, to }]
+      })
       .sort(
         (left, right) =>
           left.item.priority - right.item.priority,
       )
     const transfer = (
-      row: number,
-      available: number,
+      donor: (typeof donors)[number],
+      minimumDonorHeight: number,
       target: number,
     ) => {
       const gained = Math.max(
         0,
-        Math.min(available, target - defined(rows[ripRow])),
+        Math.min(
+          heightOf(donor.start) - minimumDonorHeight,
+          defined(rows[donor.from]) - 1,
+          target - heightOf(ripRow),
+        ),
       )
-      rows[row] = defined(rows[row]) - gained
-      rows[ripRow] = defined(rows[ripRow]) + gained
+      rows[donor.from] = defined(rows[donor.from]) - gained
+      rows[donor.to] = defined(rows[donor.to]) + gained
     }
-    donors.forEach(({ item, row }) => {
+    donors.forEach((donor) => {
       transfer(
-        row,
-        defined(rows[row]) -
-          minimumItemHeight({
-            item,
-            width: supportingWidth,
-          }),
+        donor,
+        minimumItemHeight({
+          item: donor.item,
+          width: supportingWidth,
+        }),
         preferred,
       )
     })
     // If the readable minimums cannot all fit, the layout score decides
     // whether moving a shortfall to a lower-priority panel helps.
-    donors.forEach(({ item, row }) => {
+    donors.forEach((donor) => {
       transfer(
-        row,
-        defined(rows[row]) - (item.insetHeight ?? 0) - 44,
+        donor,
+        (donor.item.insetHeight ?? 0) + 44,
         minimum,
       )
     })
-    return defined(rows[ripRow]) >
-      defined(candidate.rows[ripRow])
+    return rows.some(
+      (row, index) => row !== candidate.rows[index],
+    )
       ? candidates.concat(
           makeCandidate({ ...candidate, rows }),
         )
@@ -687,13 +713,12 @@ const chooseMainCompositionLayout = ({
                 rows,
                 cells,
               }
-              return printerRows === 1
-                ? withPrioritizedRipRows(
-                    candidate,
-                    0,
-                    railWidth,
-                  )
-                : makeCandidate(candidate)
+              return withPrioritizedRipRows(
+                candidate,
+                0,
+                railWidth,
+                printerRows,
+              )
             })
           },
         )

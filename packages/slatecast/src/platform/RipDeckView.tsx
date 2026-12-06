@@ -185,7 +185,24 @@ export const RipDeckView = ({
     trackCount * rowHeight +
     Math.max(0, trackCount - 1) * gap
   const hasOverflow = jobsHeight > rowsSize.height
-  const isScrollable = hasOverflow || notices.length > 0
+  const [isScrollable, setIsScrollable] = useState(false)
+  const hasOverview =
+    !selectedId && data.isPresent && focused.length > 0
+  useLayoutEffect(() => {
+    const viewport = scrollViewport.current
+    if (!viewport) return
+    const measure = () => {
+      setIsScrollable(
+        viewport.scrollHeight > viewport.clientHeight,
+      )
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    for (const child of viewport.children)
+      observer.observe(child)
+    measure()
+    return () => observer.disconnect()
+  }, [hasOverview, data.alerts])
   const fittedTracks = Math.floor(
     (rowsSize.height + gap) / (rowHeight + gap),
   )
