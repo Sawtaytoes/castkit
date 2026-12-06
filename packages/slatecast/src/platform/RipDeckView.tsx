@@ -162,9 +162,9 @@ export const RipDeckView = ({
     isPosterPresentation ||
     (posterLayout?.id === "row-posters" &&
       !rowsLayout.isCompact)
-  const scrollHeight = isPosterPresentation
+  const scrollViewportHeight = isPosterPresentation
     ? undefined
-    : rowsLayout.scrollHeight
+    : rowsLayout.scrollViewportHeight
   const columns = isPosterPresentation
     ? posterLayout.columns
     : rowsLayout.columns
@@ -351,12 +351,15 @@ export const RipDeckView = ({
       ) : (
         <div
           class="platform-rip-rows"
-          data-castkit-scroll={scrollHeight && "true"}
+          data-castkit-scroll={
+            scrollViewportHeight && "true"
+          }
           data-castkit-target={
-            scrollHeight && `scroll:rips:${scrollId}`
+            scrollViewportHeight &&
+            `scroll:rips:${scrollId}`
           }
           style={{
-            maxBlockSize: scrollHeight,
+            maxBlockSize: scrollViewportHeight,
             gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
             ...(!isPosterPresentation && {
               gridAutoRows: `minmax(${rowsLayout.height}px, 1fr)`,

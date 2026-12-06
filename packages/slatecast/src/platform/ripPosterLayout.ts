@@ -51,7 +51,12 @@ export const chooseRipRowsLayout = ({
     count <= 6 &&
     height >= heightForRows(count, regularRows)
   )
-    return { columns: 1, isCompact: false, ...regularRows }
+    return {
+      columns: 1,
+      isCompact: false,
+      scrollViewportHeight: undefined,
+      ...regularRows,
+    }
 
   const rowsPerColumn = Math.max(
     1,
@@ -70,7 +75,7 @@ export const chooseRipRowsLayout = ({
   return {
     columns,
     isCompact: true,
-    scrollHeight: hasOverflow
+    scrollViewportHeight: hasOverflow
       ? heightForRows(rowsPerColumn, compactRows)
       : undefined,
     ...compactRows,
