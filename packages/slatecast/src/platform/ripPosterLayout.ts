@@ -1,5 +1,80 @@
 import { selectPriorityLayout } from "@charcuterie/logic/core"
 
+const regularRows = { height: 72, gap: 10 }
+const compactRows = { height: 44, gap: 4 }
+const minimumCompactColumnWidth = 180
+
+const heightForRows = (
+  count: number,
+  row: typeof regularRows,
+) => count * row.height + Math.max(0, count - 1) * row.gap
+
+const compactColumnCount = (width: number, count: number) =>
+  Math.max(
+    1,
+    Math.min(
+      count,
+      Math.floor(
+        (width + compactRows.gap) /
+          (minimumCompactColumnWidth + compactRows.gap),
+      ),
+    ),
+  )
+
+export const getRipStatusHeight = (
+  width: number,
+  count: number,
+) => {
+  const minimum = heightForRows(
+    Math.ceil(count / compactColumnCount(width, count)),
+    compactRows,
+  )
+  return {
+    minimum,
+    preferred:
+      count > 6
+        ? minimum
+        : heightForRows(count, regularRows),
+  }
+}
+
+export const chooseRipRowsLayout = ({
+  width,
+  height,
+  count,
+}: {
+  width: number
+  height: number
+  count: number
+}) => {
+  if (
+    count <= 6 &&
+    height >= heightForRows(count, regularRows)
+  )
+    return {
+      columns: 1,
+      isCompact: false,
+      ...regularRows,
+    }
+
+  const rowsPerColumn = Math.max(
+    1,
+    Math.floor(
+      (height + compactRows.gap) /
+        (compactRows.height + compactRows.gap),
+    ),
+  )
+  const columns = Math.min(
+    compactColumnCount(width, count),
+    Math.ceil(count / rowsPerColumn),
+  )
+  return {
+    columns,
+    isCompact: true,
+    ...compactRows,
+  }
+}
+
 /** Keep every active rip; posters disappear when their per-job reading area no longer fits. */
 export const chooseRipPosterLayout = ({
   width,
@@ -85,7 +160,7 @@ export const chooseRipPosterLayout = ({
           width,
           height: rowHeight,
           minimumWidth: 160,
-          minimumHeight: 28,
+          minimumHeight: compactRows.height,
         },
       ],
     },

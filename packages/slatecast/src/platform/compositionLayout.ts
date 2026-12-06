@@ -19,6 +19,7 @@ import {
   KIDS_POINTS_GAP,
 } from "./kidsPointsLayout.ts"
 import type { PrinterDetailLevel } from "./printerContentFit.ts"
+import { getRipStatusHeight } from "./ripPosterLayout.ts"
 
 export type CompositionItem = {
   key: string
@@ -26,6 +27,7 @@ export type CompositionItem = {
   isPrinter: boolean
   isOptional?: boolean
   queueRowCount?: number
+  ripCount?: number
   pointsCount?: number
   focusMinimumWidth?: number
   aspectRatio?: number
@@ -84,6 +86,21 @@ const usageHeight = (
   )
 }
 
+const ripStatusHeight = (
+  item: CompositionItem,
+  width: number,
+) => {
+  const inset = item.insetHeight ?? 0
+  const { minimum, preferred } = getRipStatusHeight(
+    width - (item.insetWidth ?? 0),
+    item.ripCount ?? 0,
+  )
+  return {
+    minimum: minimum + inset,
+    preferred: preferred + inset,
+  }
+}
+
 const minimumItemHeight = ({
   item,
   width,
@@ -92,6 +109,8 @@ const minimumItemHeight = ({
   width: number
 }) => {
   if (item.usageRows) return usageHeight(item, width)
+  if (item.ripCount)
+    return ripStatusHeight(item, width).minimum
   if (item.pointsCount) {
     const columns = Math.floor(
       (width - (item.insetWidth ?? 0) + KIDS_POINTS_GAP) /
@@ -233,7 +252,9 @@ const chooseMainCompositionLayout = ({
               priority: item.priority,
               width: usage
                 ? usage.scale * 100
-                : contentWidth,
+                : item.ripCount
+                  ? 1
+                  : contentWidth,
               height: usage
                 ? 1
                 : item.isOptional
@@ -282,11 +303,14 @@ const chooseMainCompositionLayout = ({
                     : 100
                 : item.isPrinter
                   ? undefined
-                  : item.isOptional
-                    ? 720 * COMPACT_MUSIC_HEIGHT
-                    : item.minimumWidth *
-                      item.minimumHeight *
-                      4,
+                  : item.ripCount
+                    ? ripStatusHeight(item, cellWidth)
+                        .preferred
+                    : item.isOptional
+                      ? 720 * COMPACT_MUSIC_HEIGHT
+                      : item.minimumWidth *
+                        item.minimumHeight *
+                        4,
             },
             {
               priority: 0,
@@ -354,6 +378,101 @@ const chooseMainCompositionLayout = ({
         ),
       }
     })
+  // Vertical stacks can give rips room that a lower-priority panel has
+  // above its readable minimum. Each supporting panel occupies one track.
+  const withPrioritizedRipRows = (
+    candidate: Parameters<typeof makeCandidate>[0],
+    firstSupportingRow: number,
+    supportingWidth: number,
+    span = 1,
+  ) => {
+    const candidates = makeCandidate(candidate)
+    const ripIndex = supporting.findIndex(
+      (item) => item.ripCount,
+    )
+    const rip = supporting[ripIndex]
+    if (!rip) return candidates
+
+    const startOf = (index: number) =>
+      firstSupportingRow + index * span
+    const ripRow = startOf(ripIndex)
+    const rows = candidate.rows.slice()
+    const heightOf = (start: number) =>
+      rows
+        .slice(start, start + span)
+        .reduce(
+          (sum, value) => sum + value,
+          gap * (span - 1),
+        )
+    const { minimum, preferred } = ripStatusHeight(
+      rip,
+      supportingWidth,
+    )
+    const donors = supporting
+      .flatMap((item, index) => {
+        if (item.priority >= rip.priority) return []
+        const start = startOf(index)
+        const boundary = Math.max(start, ripRow)
+        // A rail boundary inside a printer span can move while all printer heights stay fixed.
+        if (
+          span > 1 &&
+          (Math.abs(index - ripIndex) !== 1 ||
+            boundary % supporting.length === 0)
+        )
+          return []
+        const from =
+          start > ripRow ? start : start + span - 1
+        const to =
+          start > ripRow ? ripRow + span - 1 : ripRow
+        return [{ item, start, from, to }]
+      })
+      .sort(
+        (left, right) =>
+          left.item.priority - right.item.priority,
+      )
+    const transfer = (
+      donor: (typeof donors)[number],
+      minimumDonorHeight: number,
+      target: number,
+    ) => {
+      const gained = Math.max(
+        0,
+        Math.min(
+          heightOf(donor.start) - minimumDonorHeight,
+          defined(rows[donor.from]) - 1,
+          target - heightOf(ripRow),
+        ),
+      )
+      rows[donor.from] = defined(rows[donor.from]) - gained
+      rows[donor.to] = defined(rows[donor.to]) + gained
+    }
+    donors.forEach((donor) => {
+      transfer(
+        donor,
+        minimumItemHeight({
+          item: donor.item,
+          width: supportingWidth,
+        }),
+        preferred,
+      )
+    })
+    // If the readable minimums cannot all fit, the layout score decides
+    // whether moving a shortfall to a lower-priority panel helps.
+    donors.forEach((donor) => {
+      transfer(
+        donor,
+        (donor.item.insetHeight ?? 0) + 44,
+        minimum,
+      )
+    })
+    return rows.some(
+      (row, index) => row !== candidate.rows[index],
+    )
+      ? candidates.concat(
+          makeCandidate({ ...candidate, rows }),
+        )
+      : candidates
+  }
   const cardCandidates = Array.from(
     {
       length: Math.min(
@@ -380,9 +499,7 @@ const chooseMainCompositionLayout = ({
             : 1
         const cellWidth =
           columnWidth * span + gap * (span - 1)
-        return item.usageRows
-          ? usageHeight(item, cellWidth)
-          : item.minimumHeight
+        return minimumItemHeight({ item, width: cellWidth })
       }),
     )
     const fittedPrinterHeight = Math.max(
@@ -473,12 +590,19 @@ const chooseMainCompositionLayout = ({
             rowSpan: 1,
           })),
         )
-      return makeCandidate({
-        id: "cards",
+      const candidate = {
+        id: "cards" as const,
         columns,
         rows,
         cells,
-      })
+      }
+      return columnCount === 1
+        ? withPrioritizedRipRows(
+            candidate,
+            printerRows,
+            width,
+          )
+        : makeCandidate(candidate)
     })
   })
   // Unequal supporting rows preserve a full points board before music spends spare height.
@@ -583,12 +707,18 @@ const chooseMainCompositionLayout = ({
                     rowSpan: printerRows,
                   })),
                 )
-              return makeCandidate({
-                id: "rail",
+              const candidate = {
+                id: "rail" as const,
                 columns,
                 rows,
                 cells,
-              })
+              }
+              return withPrioritizedRipRows(
+                candidate,
+                0,
+                railWidth,
+                printerRows,
+              )
             })
           },
         )
