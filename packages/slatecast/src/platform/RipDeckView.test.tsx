@@ -1,24 +1,27 @@
 import type { ContractData } from "@castkit/sdk/contracts"
 import {
-  fireEvent,
   render,
   screen,
   waitFor,
 } from "@testing-library/preact"
 import userEvent from "@testing-library/user-event"
 import { expect, test, vi } from "vitest"
-import { page } from "vitest/browser"
+import { cdp, page } from "vitest/browser"
 import "../styles.css"
 import "./platform.css"
 import { defined } from "@castkit/sdk/defined"
+import { buildDeviceProfile } from "../__fixtures__/buildSnapshot.ts"
+import { device, sendCommand } from "../state.ts"
 import {
   beginViewSwipe,
   cancelViewSwipe,
-  isViewSwipe,
+  endViewSwipe,
   trackViewSwipe,
 } from "../viewSwipe.ts"
 import { compositionFixture } from "./fixtures.ts"
 import { RipDeckView } from "./RipDeckView.tsx"
+
+vi.mock("../state.ts", { spy: true })
 
 test("three rips retain their posters when every complete card fits", async () => {
   /*
@@ -520,6 +523,8 @@ test.each([
       class="platform"
       onPointerDown={beginViewSwipe}
       onPointerMove={trackViewSwipe}
+      onPointerUp={(event) => endViewSwipe(event, "clock")}
+      onPointerCancel={cancelViewSwipe}
       style={{
         padding: 0,
         inlineSize: "952px",
@@ -572,24 +577,43 @@ test.each([
       viewport.hasAttribute("data-castkit-scroll"),
     ).toBe(isScrollable)
   })
-  const target = screen.getAllByRole("button", {
-    name: /Example disc/,
-  })[0]
+  const row = defined(
+    screen.getAllByRole("button", {
+      name: /Example disc/,
+    })[0],
+  )
+  const bounds = row.getBoundingClientRect()
+  const frame = window.frameElement?.getBoundingClientRect()
+  const point = {
+    x: bounds.left + 30 + (frame?.left ?? 0),
+    y: bounds.top + 15 + (frame?.top ?? 0),
+    id: 0,
+  }
+  const originalDevice = device.value
+  device.value = buildDeviceProfile()
+  vi.mocked(sendCommand).mockClear()
   try {
-    fireEvent.pointerDown(defined(target), {
-      pointerId: 5,
-      pointerType: "touch",
-      isPrimary: true,
-      clientY: 100,
+    await cdp().send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point],
     })
-    fireEvent.pointerMove(defined(target), {
-      pointerId: 5,
-      pointerType: "touch",
-      isPrimary: true,
-      clientY: 25,
+    for (const distance of [20, 40, 60, 85]) {
+      await cdp().send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ ...point, y: point.y + distance }],
+      })
+    }
+    await cdp().send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
     })
-    expect(isViewSwipe.value).toBe(!isScrollable)
+    expect(vi.mocked(sendCommand).mock.calls).toEqual(
+      isScrollable
+        ? []
+        : [[{ action: "view", value: "now-playing" }]],
+    )
   } finally {
+    device.value = originalDevice
     cancelViewSwipe()
   }
 })

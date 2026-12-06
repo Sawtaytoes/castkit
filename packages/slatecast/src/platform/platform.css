@@ -367,8 +367,7 @@
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
-}
-.platform-rip-scroll[data-castkit-scroll] {
+  /* Keep touch input with drag scrolling or the stage's swipe handlers. */
   touch-action: none;
 }
 .platform-rip-scroll > .platform-notice {
