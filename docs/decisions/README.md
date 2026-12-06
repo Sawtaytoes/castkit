@@ -1,4 +1,5 @@
 # CastKit decision records
+- [2026-12-05: Rip status gets space before AI Usage expands](2026-12-05-rip-status-gets-space-before-ai-usage-expands.md)
 - [2026-11-28: The desktop app updates itself, and restarts when the computer is idle](2026-11-28-the-desktop-app-updates-itself-and-restarts-when-the-computer-is-idle.md)
 - [2026-11-22: Printer Status's four-plus layouts land and name the printers they hide](2026-11-22-printer-status-four-plus-layouts-land-and-name-the-printers-they-hide.md)
 - [2026-11-22: AI Usage marks and titles come from the producer](2026-11-22-ai-usage-marks-and-titles-come-from-the-producer.md)

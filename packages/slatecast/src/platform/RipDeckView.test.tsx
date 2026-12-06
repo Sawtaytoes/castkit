@@ -6,12 +6,18 @@ import {
 } from "@testing-library/preact"
 import userEvent from "@testing-library/user-event"
 import { expect, test, vi } from "vitest"
-import { page } from "vitest/browser"
+import { cdp, page } from "vitest/browser"
 import "../styles.css"
 import "./platform.css"
 import { defined } from "@castkit/sdk/defined"
+import { buildDeviceProfile } from "../__fixtures__/buildSnapshot.ts"
+import { DeviceViewNavigation } from "../DeviceViewNavigation.tsx"
+import { device, sendCommand } from "../state.ts"
+import { cancelViewSwipe } from "../viewSwipe.ts"
 import { compositionFixture } from "./fixtures.ts"
 import { RipDeckView } from "./RipDeckView.tsx"
+
+vi.mock("../state.ts", { spy: true })
 
 test("three rips retain their posters when every complete card fits", async () => {
   /*
@@ -469,4 +475,224 @@ test("long titles and genuine errors leave the detail return outside scrolling c
   expect(
     screen.queryByRole("button", { name: "Back" }),
   ).toBeNull()
+})
+
+test.each([
+  { height: 156, alerts: [], isScrollable: false },
+  {
+    height: 300,
+    alerts: [
+      {
+        message: "A read error occurred.",
+        driveIds: ["disc-1"],
+      },
+    ],
+    isScrollable: false,
+  },
+  {
+    height: 300,
+    isScrollable: true,
+    alerts: [
+      {
+        message:
+          "A read error occurred on a drive. ".repeat(64),
+        driveIds: ["disc-1"],
+      },
+    ],
+  },
+])("wide rip rows fit both text lines in a $height px panel with or without a long notice", async ({
+  height,
+  alerts,
+  isScrollable,
+}) => {
+  await page.viewport(1024, 600)
+  const original = compositionFixture.channels.rips
+    ?.data as ContractData["rip-deck.v1"]
+  const bays = [1, 2].map((slotNumber) => ({
+    ...defined(original.bays[0]),
+    id: `disc-${slotNumber}`,
+    title: `Example disc ${slotNumber}`,
+    phase: "Copying file",
+  }))
+  const { container } = render(
+    <main
+      class="platform"
+      style={{
+        padding: 0,
+        inlineSize: "952px",
+        blockSize: `${height}px`,
+      }}
+    >
+      <section
+        class="platform-panel"
+        style={{ flex: 1, padding: 0 }}
+      >
+        <RipDeckView
+          data={{ ...original, bays, alerts }}
+          isControlEnabled
+          onAction={vi.fn(async () => undefined)}
+        />
+      </section>
+    </main>,
+  )
+  await waitFor(() =>
+    expect(
+      container.querySelector(".platform-rip-rows"),
+    ).toHaveAttribute("data-density", "focus"),
+  )
+  for (const row of screen.getAllByRole("button", {
+    name: /Example disc/,
+  })) {
+    const bounds = row.getBoundingClientRect()
+    for (const text of [
+      defined(
+        row.querySelector(".platform-rip-title strong"),
+      ),
+      defined(
+        row.querySelector(".platform-rip-title span"),
+      ),
+    ]) {
+      const rectangle = text.getBoundingClientRect()
+      expect(rectangle.top).toBeGreaterThanOrEqual(
+        bounds.top,
+      )
+      expect(rectangle.bottom).toBeLessThanOrEqual(
+        bounds.bottom,
+      )
+    }
+  }
+  const viewport = defined(
+    container.querySelector(".platform-rip-scroll"),
+  )
+  await waitFor(() => {
+    expect(
+      viewport.hasAttribute("data-castkit-scroll"),
+    ).toBe(isScrollable)
+  })
+})
+
+test("a native touch can scroll the dashboard from a rip row and request a view from the device edge", async () => {
+  await page.viewport(480, 500)
+  const original = compositionFixture.channels.rips
+    ?.data as ContractData["rip-deck.v1"]
+  const previousDevice = device.value
+  const profile = buildDeviceProfile()
+  device.value = profile
+  vi.mocked(sendCommand).mockClear()
+  try {
+    const { container } = render(
+      <DeviceViewNavigation
+        deviceId={profile.id}
+        viewId="clock"
+      >
+        <main class="platform">
+          <div
+            class="platform-layout"
+            data-home-dashboard="true"
+          >
+            <div class="home-dashboard">
+              <div class="home-group">
+                <section
+                  class="platform-panel"
+                  style={{ blockSize: "180px" }}
+                >
+                  <RipDeckView
+                    data={{
+                      ...original,
+                      alerts: [
+                        {
+                          message: "A read error occurred.",
+                          driveIds: ["bay-one"],
+                        },
+                      ],
+                    }}
+                    isControlEnabled
+                    onAction={vi.fn(async () => undefined)}
+                  />
+                </section>
+                <section
+                  class="platform-panel"
+                  style={{ blockSize: "720px" }}
+                >
+                  More equipment
+                </section>
+              </div>
+            </div>
+          </div>
+        </main>
+      </DeviceViewNavigation>,
+    )
+    const dashboard = defined(
+      container.querySelector(".platform-layout"),
+    )
+    const row = screen.getByRole("button", {
+      name: /Sample movie/,
+    })
+    const viewport = defined(
+      container.querySelector(".platform-rip-scroll"),
+    )
+    await waitFor(() => {
+      expect(viewport.scrollHeight).toBe(
+        viewport.clientHeight,
+      )
+      expect(viewport.clientHeight).toBeGreaterThan(85)
+      expect(viewport).not.toHaveAttribute(
+        "data-castkit-scroll",
+      )
+    })
+
+    const frame =
+      window.frameElement?.getBoundingClientRect()
+    const swipe = async (
+      target: HTMLElement,
+      offset: number,
+      direction: number,
+    ) => {
+      const bounds = target.getBoundingClientRect()
+      const point = {
+        x:
+          bounds.left +
+          bounds.width / 2 +
+          (frame?.left ?? 0),
+        y: bounds.top + offset + (frame?.top ?? 0),
+        id: 0,
+      }
+      await cdp().send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [point],
+      })
+      for (const distance of [20, 40, 60, 85]) {
+        await cdp().send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [
+            { ...point, y: point.y + direction * distance },
+          ],
+        })
+      }
+      await cdp().send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      })
+    }
+    await swipe(row, 90, -1)
+    await expect
+      .poll(() => dashboard.scrollTop)
+      .toBeGreaterThan(0)
+    expect(sendCommand).not.toHaveBeenCalled()
+
+    await swipe(
+      screen.getByRole("button", {
+        name: "Pull inward from the top for audio",
+      }),
+      5,
+      1,
+    )
+    expect(sendCommand).toHaveBeenCalledWith({
+      action: "view",
+      value: "now-playing",
+    })
+  } finally {
+    device.value = previousDevice
+    cancelViewSwipe()
+  }
 })

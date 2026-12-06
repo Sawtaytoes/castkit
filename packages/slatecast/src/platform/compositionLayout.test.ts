@@ -241,3 +241,62 @@ test("spare height buys complete queue rows after normal usage and every child f
   ).toBeGreaterThanOrEqual(1)
   expect(layout?.cells.music?.display).not.toBe("none")
 })
+
+test.each([
+  1, 3,
+])("a short rail with %i printers fits active rips before lower-priority quotas", (printerCount) => {
+  const prints = Array.from(
+    { length: printerCount },
+    (_unused, index) => ({
+      ...printer(`print-${index}`),
+      minimumWidth: 180,
+      minimumHeight: 0,
+      insetWidth: 26,
+    }),
+  )
+  const rip: CompositionItem = {
+    key: "rip",
+    priority: 2,
+    isPrinter: false,
+    ripCount: 2,
+    minimumWidth: 240,
+    minimumHeight: 180,
+    insetWidth: 22,
+    insetHeight: 50,
+  }
+  const usage = {
+    ...quotas([1, 1, 1, 1]),
+    minimumWidth: 160,
+    insetWidth: 22,
+    insetHeight: 22,
+  }
+  const layout = (items: CompositionItem[]) =>
+    chooseCompositionLayout({
+      width: 748,
+      height: 184,
+      gap: 12,
+      items: [...prints, ...items],
+      mode: "rail",
+      measureFacts: () => (printerCount === 1 ? 100 : 0),
+    })
+  const prioritizeRips = layout([rip, usage])
+  const prioritizeUsage = layout([
+    { ...rip, priority: 1 },
+    { ...usage, priority: 2 },
+  ])
+  const fitHeights = (candidate: typeof prioritizeRips) =>
+    candidate?.sections
+      .filter((section) => section.idealArea === 0)
+      .map((section) => Math.round(section.height)) ?? []
+  expect(fitHeights(prioritizeRips).slice(-2)).toEqual([
+    94, 78,
+  ])
+  expect(fitHeights(prioritizeUsage).slice(-2)).toEqual([
+    86, 86,
+  ])
+  expect(
+    fitHeights(prioritizeRips).slice(0, printerCount),
+  ).toEqual(
+    fitHeights(prioritizeUsage).slice(0, printerCount),
+  )
+})
