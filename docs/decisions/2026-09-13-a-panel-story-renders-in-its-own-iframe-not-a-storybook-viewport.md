@@ -37,7 +37,7 @@ equivalent exists.
 
 ## Context
 
-`storybook.octen.dev` shows this Storybook as a **composed ref**. A composition
+`storybook.example.com` shows this Storybook as a **composed ref**. A composition
 has one manager — the host site's — and the host owns the toolbar. A ref's
 `parameters.viewport` never reaches it, so the preset silently did nothing
 there, while passing at localhost, where the ref is served at the root and is

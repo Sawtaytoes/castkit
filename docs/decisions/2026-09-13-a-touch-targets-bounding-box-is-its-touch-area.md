@@ -75,7 +75,7 @@ block.
 
 ## Evidence
 
-Measured on the deployed page (`https://castkit.octen.dev/d/slate-8f27fc`) in an
+Measured on the deployed page (`https://castkit.example.com/d/slate-8f27fc`) in an
 isolated 480×320 Chromium, 2026-09-13, before the fix:
 
 | Target | Recorded box | Real touch area | Rejected |

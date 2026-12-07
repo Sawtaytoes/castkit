@@ -47,7 +47,7 @@ const DARK_CANVAS = "#131822"
 
 /**
  * The canvas around the mat follows the composed site's Scheme toolbar, which
- * `storybook.octen.dev` shares with every ref as the `scheme` global (`dark` by
+ * `storybook.example.com` shares with every ref as the `scheme` global (`dark` by
  * default). Left alone the canvas was bright white beside a dark site. The mat
  * and the panel inside it do not change: the mat is what marks the panel edge,
  * and the panel is what the ePaper glass shows.

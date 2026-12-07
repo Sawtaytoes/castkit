@@ -21,7 +21,7 @@ import { STORY_EXPORT_BY_DEVICE_ID } from "./slatecastStory.tsx"
  * Storybook runtime, the Preact app, the fonts, the sample photos, and a 1 Hz
  * clock tick that runs for as long as the document lives. Seven views times
  * five panels was already 35 of them. Measured eagerly on 2026-09-13 against
- * storybook.octen.dev: 400 requests, 42 MiB, 35 live documents, and roughly 25
+ * storybook.example.com: 400 requests, 42 MiB, 35 live documents, and roughly 25
  * seconds before the grid settled, with the owner's machine pinned the whole
  * time. The grid now has nine views, so lazy cells boot only the ones scrolled
  * into view.

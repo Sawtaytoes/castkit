@@ -68,7 +68,7 @@ export const globalTypes = {
 /**
  * The canvas AROUND a panel follows the composed site's Scheme toolbar.
  *
- * `storybook.octen.dev` declares a `scheme` global (`dark` by default) and
+ * `storybook.example.com` declares a `scheme` global (`dark` by default) and
  * Storybook copies the host's globals into every composed ref. Nothing here
  * read it, so the outer document had no `data-scheme`, its `--bg` resolved to
  * the light surface, and every panel sat on a bright white canvas while the

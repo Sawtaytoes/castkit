@@ -9,7 +9,7 @@
 ## Decision
 
 CI runs a `vrt` job: Charcuterie's `shared-vrt.yml@workflows-v1`, compared by reg-suit
-against the baseline in this repo's bucket, report at `https://castkit.reg-suit.octen.dev`.
+against the baseline in this repo's bucket, report at `https://castkit.reg-suit.example.com`.
 It shoots three sources into one directory:
 
 1. **`web/`** — every story of the ePaper Storybook (`@castkit/web`): each static view on

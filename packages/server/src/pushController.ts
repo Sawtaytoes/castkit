@@ -124,7 +124,7 @@ export const createPushController = ({
    * panels (the same store the public `/render/<token>.png` endpoint serves).
    */
   renderTokenStore: RenderTokenStore
-  /** Public base URL a "http-pull" panel fetches, e.g. https://castkit.octen.dev. */
+  /** Public base URL a "http-pull" panel fetches, e.g. https://castkit.example.com. */
   publicUrl: string
   /**
    * The device's resolved full-color wire format (per-device override or

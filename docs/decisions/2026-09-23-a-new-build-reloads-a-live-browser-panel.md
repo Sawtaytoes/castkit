@@ -85,7 +85,7 @@ Measured the same date, before any change:
 - The retained `castkit/slate-617e01/printers/set` payload carried both
   printers, with progress, layers, plate pictures and filament.
 - `select.basement_3d_printers_workbench_display_view` read `Printer Status`.
-- `https://castkit.octen.dev/d/slate-617e01`, loaded in a fresh browser at
+- `https://castkit.example.com/d/slate-617e01`, loaded in a fresh browser at
   1280 x 720, rendered both cards correctly.
 - `grim` on the panel itself showed `Nothing playing`.
 - The panel's Chromium had been up since 2026-09-21;

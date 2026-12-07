@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks"
  *
  * Slatecast lays out in `vmin`/`vw`/`vh`, so a story is only faithful when the
  * DOCUMENT it renders in is the panel's size. Storybook's viewport preset was
- * doing that job and it silently does not work here: `storybook.octen.dev`
+ * doing that job and it silently does not work here: `storybook.example.com`
  * shows this Storybook as a COMPOSED REF, and a composition's toolbar belongs
  * to the host site, which knows nothing about a ref's `parameters.viewport`.
  * Every panel story therefore rendered at the host canvas size — measured

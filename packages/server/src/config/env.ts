@@ -32,7 +32,7 @@ const EnvSchema = z.object({
   CASTKIT_PLATFORM_FILE: z.optional(z.string()),
   CASTKIT_STREAM_WORKERS_FILE: z.optional(z.string()),
   // Public base URL browser-mode devices are told to load (the HA "URL"
-  // diagnostic sensor), e.g. https://castkit.octen.dev — empty in dev.
+  // diagnostic sensor), e.g. https://castkit.example.com — empty in dev.
   CASTKIT_PUBLIC_URL: z._default(z.string(), ""),
   MQTT_URL: z._default(z.string(), ""),
   MQTT_USERNAME: z._default(z.string(), ""),
@@ -358,7 +358,7 @@ export type InkcastConfig = {
   devicesFile: string | undefined
   streamWorkersFile?: string
   platformFile?: string
-  /** Public base URL browser devices load, e.g. https://castkit.octen.dev. */
+  /** Public base URL browser devices load, e.g. https://castkit.example.com. */
   publicUrl: string
   mqtt: MqttConfig
   immich: ImmichSettings

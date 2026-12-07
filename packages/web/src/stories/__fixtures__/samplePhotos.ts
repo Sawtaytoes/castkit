@@ -3,7 +3,7 @@
  * `sample-photos/`. Provenance and licenses are in
  * `assets/sample-photos/CREDITS.md`.
  *
- * The paths are RELATIVE (no leading slash) on purpose. `storybook.octen.dev`
+ * The paths are RELATIVE (no leading slash) on purpose. `storybook.example.com`
  * composes this Storybook as a ref under `/refs/castkit/`, and an absolute
  * `/sample-photos/…` would resolve to the composed site's origin root (404),
  * not the ref. A relative path resolves against the preview document
