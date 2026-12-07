@@ -2817,18 +2817,14 @@ html[data-grayscale-text="true"] {
 }
 
 /*
- * The filament button fills its box and stands its words on the bottom edge.
- * At this size the name and location are about 36 px tall, so the box grows
- * to keep them under the 12 px label instead of over it.
+ * The filament words stand on the tile's bottom edge, under its label. At the
+ * one-printer value size (22 px) they would rise into the label, so this tile
+ * keeps the 17 px of the two- and three-printer cards. The tile stays 62 px
+ * tall, so the controls below keep their room.
  */
-.printer-status[data-count="1"]
-.printer-metric.is-filament {
-  min-height: 80px;
-}
-
-.printer-status[data-count="1"] .printer-filament-button {
-  min-height: 80px;
-  padding: 0 13px 10px;
+.printer-status[data-count="1"] .printer-metric.is-filament
+  dd {
+  font-size: 17px;
 }
 
 .printer-status[data-count="1"] .printer-action {
@@ -3013,7 +3009,10 @@ html[data-grayscale-text="true"] {
  * ellipsis rather than wrapping up over the label; the filament list, a tap
  * away, gives it whole.
  */
-.printer-status[data-layout="quad"] .printer-metric
+.printer-status:is(
+    [data-layout="quad"],
+    [data-layout="columns"]
+  ) .printer-metric
   dd
   .printer-filament-text
   > span {
