@@ -70,6 +70,65 @@ test("Bambuddy printer normalization names the filament in the active tray and t
   expect(none?.nozzleText).toBeUndefined()
 })
 
+test("Bambuddy printer normalization states each printer problem in English, not as a code", () => {
+  const printer = normalizeBambuddyPrinter({
+    channelId: "printers",
+    data: {
+      id: 1,
+      connected: true,
+      state: "PAUSE",
+      hms_errors: [
+        {
+          code: "0x20002",
+          full_code: "0700200000020002",
+          description:
+            "AMS A Slot 1 is empty; please insert a new filament.",
+        },
+        {
+          code: "0x8006",
+          full_code: "07008006",
+          description:
+            "Unable to feed filament into the extruder",
+        },
+        {
+          code: "0x8006",
+          description:
+            "Unable to feed filament into the extruder.",
+        },
+        {
+          code: "0x20020",
+          description: "Tap \u201cContinue.\u201d",
+        },
+        { code: "0x20030", description: "Wait\u2026" },
+        { code: "0x1234" },
+        {
+          code: "0x20002",
+          full_code: "0300e40000020002",
+        },
+        {
+          code: "0x20002",
+          full_code: "0500070000020002",
+        },
+      ],
+    },
+  })
+  expect(printer?.problemText).toBe(
+    "AMS A Slot 1 is empty; please insert a new filament. Unable to feed filament into the extruder. Tap \u201cContinue.\u201d Wait\u2026 The printer reports error code 0x1234. The printer reports error code HMS_0300_E400_0002_0002. The printer reports error code HMS_0500_0700_0002_0002.",
+  )
+  expect(printer?.problemText).not.toContain("0x20002")
+  expect(
+    normalizeBambuddyPrinter({
+      channelId: "printers",
+      data: {
+        id: 1,
+        connected: true,
+        state: "RUNNING",
+        hms_errors: [],
+      },
+    })?.problemText,
+  ).toBeUndefined()
+})
+
 test("Bambuddy printer normalization drops an ordering prefix from the printer's name", () => {
   const printer = normalizeBambuddyPrinter({
     channelId: "printers",

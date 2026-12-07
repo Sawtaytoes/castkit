@@ -399,8 +399,10 @@ export const PrintersProblem: Story = {
                         ? {
                             ...printer,
                             state: "paused" as const,
+                            // Bambuddy's own words for HMS 0x20002 and 0x8006,
+                            // the longest pair seen on a paused printer.
                             problemText:
-                              "Printer reports: 0x20005",
+                              "AMS A Slot 1 is empty; please insert a new filament. Unable to feed filament into the extruder. This could be due to an entangled filament or a stuck spool. If not, please check if the AMS PTFE tube is connected.",
                           }
                         : printer,
                     ) ?? [],

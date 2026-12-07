@@ -622,6 +622,56 @@ export const normalizeBambuddyQueue = (
     })),
 })
 
+/** A sentence already ends when its last mark is `.`, `!`, `?` or `…`, even inside a closing quote. */
+const endsSentence = (text: string) =>
+  /[.!?\u2026]["'\u2019\u201D)\]]*$/.test(text)
+
+/**
+ * Bambuddy's short `code` drops the module, so two different faults can share
+ * one: 0300E40000020002 and 0500070000020002 both arrive as "0x20002". The
+ * 16-digit `full_code` names one fault, written the way Bambu's wiki prints it.
+ */
+const hmsCodeText = ({
+  code,
+  fullCode,
+}: {
+  code: string
+  fullCode: string
+}) =>
+  /^[0-9a-f]{16}$/i.test(fullCode)
+    ? `HMS_${fullCode.toUpperCase().match(/.{4}/g)?.join("_")}`
+    : fullCode || code
+
+/**
+ * A person reads the problem line, so it carries Bambuddy's own English
+ * `description` of each HMS error ("AMS A Slot 1 is empty; please insert a new
+ * filament."), never the bare code. A code appears only for an error Bambuddy
+ * has no words for.
+ */
+const bambuddyProblemText = (
+  errors: unknown,
+): string | undefined => {
+  const sentences = (Array.isArray(errors) ? errors : [])
+    .map((error) => {
+      const fields = record(error)
+      const words = textValue(fields.description).trim()
+      if (words) {
+        return endsSentence(words) ? words : `${words}.`
+      }
+      const codeText = hmsCodeText({
+        code: textValue(fields.code).trim(),
+        fullCode: textValue(fields.full_code).trim(),
+      })
+      return codeText
+        ? `The printer reports error code ${codeText}.`
+        : ""
+    })
+    .filter(Boolean)
+  return sentences.length
+    ? [...new Set(sentences)].join(" ")
+    : undefined
+}
+
 /** Bambuddy's printer state becomes the same contract as an MQTT printer source. */
 export const normalizeBambuddyPrinter = ({
   data,
@@ -658,13 +708,7 @@ export const normalizeBambuddyPrinter = ({
   const remainingMinutes = finiteNumber(
     status.remaining_time,
   )
-  const problems = (
-    Array.isArray(status.hms_errors)
-      ? status.hms_errors
-      : []
-  )
-    .map((error) => textValue(record(error).code))
-    .filter(Boolean)
+  const problemText = bambuddyProblemText(status.hms_errors)
   const filament = activeFilament(status)
   const nozzleText = activeNozzleText(status)
   const assignedFilaments = bambuddyPrinterFilaments(
@@ -736,11 +780,7 @@ export const normalizeBambuddyPrinter = ({
     ...(cameraFormat ? { cameraFormat } : {}),
     ...(filament ? filament : {}),
     ...(nozzleText ? { nozzleText } : {}),
-    ...(problems.length
-      ? {
-          problemText: `Printer reports: ${problems.join(", ")}`,
-        }
-      : {}),
+    ...(problemText ? { problemText } : {}),
   }
 }
 /** Direct Bambuddy source with selected printers, camera snapshots and guarded controls. */
