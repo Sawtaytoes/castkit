@@ -622,6 +622,33 @@ export const normalizeBambuddyQueue = (
     })),
 })
 
+/**
+ * A person reads the problem line, so it carries Bambuddy's own English
+ * `description` of each HMS error ("AMS A Slot 1 is empty; please insert a new
+ * filament."), never the bare code. A code appears only for an error Bambuddy
+ * has no words for.
+ */
+const bambuddyProblemText = (
+  errors: unknown,
+): string | undefined => {
+  const sentences = (Array.isArray(errors) ? errors : [])
+    .map((error) => {
+      const { description, code } = record(error)
+      const words = textValue(description).trim()
+      if (words) {
+        return /[.!?]$/.test(words) ? words : `${words}.`
+      }
+      const bareCode = textValue(code).trim()
+      return bareCode
+        ? `The printer reports error code ${bareCode}.`
+        : ""
+    })
+    .filter(Boolean)
+  return sentences.length
+    ? [...new Set(sentences)].join(" ")
+    : undefined
+}
+
 /** Bambuddy's printer state becomes the same contract as an MQTT printer source. */
 export const normalizeBambuddyPrinter = ({
   data,
@@ -658,13 +685,7 @@ export const normalizeBambuddyPrinter = ({
   const remainingMinutes = finiteNumber(
     status.remaining_time,
   )
-  const problems = (
-    Array.isArray(status.hms_errors)
-      ? status.hms_errors
-      : []
-  )
-    .map((error) => textValue(record(error).code))
-    .filter(Boolean)
+  const problemText = bambuddyProblemText(status.hms_errors)
   const filament = activeFilament(status)
   const nozzleText = activeNozzleText(status)
   const assignedFilaments = bambuddyPrinterFilaments(
@@ -736,11 +757,7 @@ export const normalizeBambuddyPrinter = ({
     ...(cameraFormat ? { cameraFormat } : {}),
     ...(filament ? filament : {}),
     ...(nozzleText ? { nozzleText } : {}),
-    ...(problems.length
-      ? {
-          problemText: `Printer reports: ${problems.join(", ")}`,
-        }
-      : {}),
+    ...(problemText ? { problemText } : {}),
   }
 }
 /** Direct Bambuddy source with selected printers, camera snapshots and guarded controls. */

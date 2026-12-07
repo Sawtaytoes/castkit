@@ -70,6 +70,52 @@ test("Bambuddy printer normalization names the filament in the active tray and t
   expect(none?.nozzleText).toBeUndefined()
 })
 
+test("Bambuddy printer normalization states each printer problem in English, not as a code", () => {
+  const printer = normalizeBambuddyPrinter({
+    channelId: "printers",
+    data: {
+      id: 1,
+      connected: true,
+      state: "PAUSE",
+      hms_errors: [
+        {
+          code: "0x20002",
+          full_code: "0700200000020002",
+          description:
+            "AMS A Slot 1 is empty; please insert a new filament.",
+        },
+        {
+          code: "0x8006",
+          full_code: "07008006",
+          description:
+            "Unable to feed filament into the extruder",
+        },
+        {
+          code: "0x8006",
+          description:
+            "Unable to feed filament into the extruder.",
+        },
+        { code: "0x1234" },
+      ],
+    },
+  })
+  expect(printer?.problemText).toBe(
+    "AMS A Slot 1 is empty; please insert a new filament. Unable to feed filament into the extruder. The printer reports error code 0x1234.",
+  )
+  expect(printer?.problemText).not.toContain("0x20002")
+  expect(
+    normalizeBambuddyPrinter({
+      channelId: "printers",
+      data: {
+        id: 1,
+        connected: true,
+        state: "RUNNING",
+        hms_errors: [],
+      },
+    })?.problemText,
+  ).toBeUndefined()
+})
+
 test("Bambuddy printer normalization drops an ordering prefix from the printer's name", () => {
   const printer = normalizeBambuddyPrinter({
     channelId: "printers",
