@@ -43,7 +43,7 @@ const VIEW_STORIES = [
   },
   {
     label: "Printer Status",
-    storyId: "views-printer-status",
+    storyId: "views-3d-printer-status",
   },
   {
     label: "Filament Spool Scale",
