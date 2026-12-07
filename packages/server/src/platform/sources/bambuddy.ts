@@ -622,6 +622,26 @@ export const normalizeBambuddyQueue = (
     })),
 })
 
+/** A sentence already ends when its last mark is `.`, `!`, `?` or `…`, even inside a closing quote. */
+const endsSentence = (text: string) =>
+  /[.!?\u2026]["'\u2019\u201D)\]]*$/.test(text)
+
+/**
+ * Bambuddy's short `code` drops the module, so two different faults can share
+ * one ("0x20002" is both an AMS slot and a nozzle fault). The 16-digit
+ * `full_code` names one fault, written the way Bambu's own wiki prints it.
+ */
+const hmsCodeText = ({
+  code,
+  fullCode,
+}: {
+  code: string
+  fullCode: string
+}) =>
+  /^[0-9a-f]{16}$/i.test(fullCode)
+    ? `HMS_${fullCode.toUpperCase().match(/.{4}/g)?.join("_")}`
+    : fullCode || code
+
 /**
  * A person reads the problem line, so it carries Bambuddy's own English
  * `description` of each HMS error ("AMS A Slot 1 is empty; please insert a new
@@ -633,14 +653,17 @@ const bambuddyProblemText = (
 ): string | undefined => {
   const sentences = (Array.isArray(errors) ? errors : [])
     .map((error) => {
-      const { description, code } = record(error)
-      const words = textValue(description).trim()
+      const fields = record(error)
+      const words = textValue(fields.description).trim()
       if (words) {
-        return /[.!?]$/.test(words) ? words : `${words}.`
+        return endsSentence(words) ? words : `${words}.`
       }
-      const bareCode = textValue(code).trim()
-      return bareCode
-        ? `The printer reports error code ${bareCode}.`
+      const codeText = hmsCodeText({
+        code: textValue(fields.code).trim(),
+        fullCode: textValue(fields.full_code).trim(),
+      })
+      return codeText
+        ? `The printer reports error code ${codeText}.`
         : ""
     })
     .filter(Boolean)
