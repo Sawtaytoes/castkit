@@ -218,6 +218,29 @@ export const Problem: Story = {
   name: "One reporting a problem",
 }
 
+/**
+ * One paused printer whose only filament slot has run empty, as Home
+ * Assistant reports it: the slot has no name or color, the active tray is
+ * unknown, and the problem line carries two sentences.
+ */
+export const PausedEmptySlot: Story = {
+  ...workbenchVariant([
+    buildPrinterJob({
+      problemText:
+        "AMS A Slot 1 is empty; please insert a new filament. Unable to feed filament into the extruder. This could be due to an entangled filament or a stuck spool. If not, please check if the AMS PTFE tube is connected.",
+      state: "paused",
+      percent: 0,
+      currentLayer: 0,
+      totalLayers: 12,
+      filamentText: undefined,
+      filamentColor: undefined,
+      filaments: [{ location: "AMS 1, slot 1" }],
+      thumbnailPath: PLATE_PHOTO,
+    }),
+  ]),
+  name: "One paused with an empty slot",
+}
+
 export const Preparing: Story = {
   ...workbenchVariant([
     buildPrinterJob({
