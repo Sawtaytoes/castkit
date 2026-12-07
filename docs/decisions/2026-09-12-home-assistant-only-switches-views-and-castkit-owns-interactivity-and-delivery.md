@@ -76,4 +76,4 @@ are visibly a temporary bridge rather than a design.
 
 The second quote is implemented as `script.control_castkit_display_view`, the one
 shared chooser every display calls; see the `home-assistant` repo's
-[2026-09-12 record](https://mkdocs.example.com/workspace/home-assistant/docs/decisions/2026-09-12-an-empty-day-shows-the-plain-clock-and-weather-view/).
+2026-09-12 record, `an-empty-day-shows-the-plain-clock-and-weather-view`.
