@@ -488,7 +488,7 @@ them carried a person's name in the model itself. A PNG is opaque to every
 search, so nobody finds that later.
 
 The canonical preview is this view's Storybook story, rendered from fixture
-data at the panel profile, like every other view here. `Views/Printer Status`
+data at the panel profile, like every other view here. `Views/3D Printer Status`
 carries one story per panel plus the states that change the layout: one, two and
 three printers, a paused card, a card reporting a problem, a preparing card, and
 the idle panel. Four through ten printers, and twelve, are on the 1280×720

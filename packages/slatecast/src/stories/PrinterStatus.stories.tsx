@@ -139,7 +139,7 @@ const pendingDecorator: Decorator = (Story, context) => {
 }
 
 const meta = {
-  title: "Views/Printer Status",
+  title: "Views/3D Printer Status",
   render: renderApp,
   decorators: [
     pendingDecorator,
