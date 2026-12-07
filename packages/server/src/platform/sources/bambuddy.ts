@@ -628,8 +628,8 @@ const endsSentence = (text: string) =>
 
 /**
  * Bambuddy's short `code` drops the module, so two different faults can share
- * one ("0x20002" is both an AMS slot and a nozzle fault). The 16-digit
- * `full_code` names one fault, written the way Bambu's own wiki prints it.
+ * one: 0300E40000020002 and 0500070000020002 both arrive as "0x20002". The
+ * 16-digit `full_code` names one fault, written the way Bambu's wiki prints it.
  */
 const hmsCodeText = ({
   code,
