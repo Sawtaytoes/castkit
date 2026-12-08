@@ -1,0 +1,21 @@
+diff --git a/rimraf.js b/rimraf.js
+index e80dd10693f8f6f9608eb9125d9cf41bdbb4bbd6..dd0accb554256860025fc5f192bc91f6f31e7570 100644
+--- a/rimraf.js
++++ b/rimraf.js
+@@ -4,7 +4,15 @@ rimraf.sync = rimrafSync
+ var assert = require("assert")
+ var path = require("path")
+ var fs = require("fs")
+-var glob = require("glob")
++// glob 14 is promise-based; adapt it to the callback, sync, and hasMagic calls below.
++var globModule = require("glob")
++var glob = function (pattern, options, cb) {
++  globModule.glob(pattern, options).then(function (results) {
++    cb(null, results)
++  }, cb)
++}
++glob.sync = globModule.globSync
++glob.hasMagic = globModule.hasMagic
+ var _0666 = parseInt('666', 8)
+ 
+ var defaultGlobOpts = {
