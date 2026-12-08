@@ -1,8 +1,14 @@
 diff --git a/src/installer.js b/src/installer.js
-index d4eb491c48afa6c5f388e89e531bae9f164603b8..10e4ac721ab1a7e133e35c4afe03d976e8afea24 100644
+index d4eb491c48afa6c5f388e89e531bae9f164603b8..39af3beeac25332b06fed3ee90156efa15ccefb9 100644
 --- a/src/installer.js
 +++ b/src/installer.js
-@@ -7,7 +7,7 @@ const debug = require('debug')('electron-installer-common:installer')
+@@ -1,13 +1,12 @@
+ 'use strict'
+ 
+-const { promisify } = require('util')
+ 
+ const _ = require('lodash')
+ const debug = require('debug')('electron-installer-common:installer')
  const desktop = require('./desktop')
  const error = require('./error')
  const fs = require('fs-extra')
@@ -12,10 +18,13 @@ index d4eb491c48afa6c5f388e89e531bae9f164603b8..10e4ac721ab1a7e133e35c4afe03d976
  const template = require('./template')
  const tmp = require('tmp-promise')
 diff --git a/src/readmetadata.js b/src/readmetadata.js
-index da1f0b1968e1b7c9444dcc7e9f66081f4c3344c0..8229f57b0f157485f5b6058686e912ca1f07d1f6 100644
+index da1f0b1968e1b7c9444dcc7e9f66081f4c3344c0..02b73a69a8e644c1be9104c767dccc5fa9d400a2 100644
 --- a/src/readmetadata.js
 +++ b/src/readmetadata.js
-@@ -4,7 +4,7 @@ const { promisify } = require('util')
+@@ -1,10 +1,9 @@
+ 'use strict'
+ 
+-const { promisify } = require('util')
  
  const asar = require('@electron/asar')
  const fs = require('fs-extra')

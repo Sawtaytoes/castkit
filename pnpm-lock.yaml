@@ -211,7 +211,9 @@ overrides:
   ws@>=8.0.0 <8.23.0: ^8.23.0
   ip-address@<10.7.4: ^10.7.4
   node-gyp@12.4.0>tar: 8.1.0
-  glob@<14.0.6: ^14.0.6
+  glob@>=9.0.0 <14.0.6: ^14.0.6
+  electron-installer-common@0.10.4>glob: ^14.0.6
+  rimraf@2.6.3>glob: ^14.0.6
   '@electron/asar@<4.0.0': ^4.3.1
   minimatch@>=7.0.0 <11.0.8: ^11.0.8
   undici@>=6.0.0 <6.29.1: ^6.29.1
@@ -222,7 +224,7 @@ overrides:
   '@scalar/types>zod': ^4.6.6
 
 patchedDependencies:
-  electron-installer-common@0.10.4: 41cfdf7400a54c5cde8cf6d31bb1ea8ef31214b845fd959897c1dd657672bd50
+  electron-installer-common@0.10.4: be9ade0a9af1ae0d5117b9e5b0b25530c330ae666e591a42f37cd64f7dd887dc
   node-gyp@12.4.0: 0eea73c22bbfbb53408f48152bf88350545d8563e9b5ff86f211a38733a00037
   rimraf@2.6.3: 0c608f3390f20bb92725e7e53a8be074850b7890f410deef23341df6f42d3148
   satori@0.56.1: 472b5b013f918e80977f6ffd344c8b82db0bcbb16517199e022d72f524982822
@@ -8090,7 +8092,7 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  electron-installer-common@0.10.4(patch_hash=41cfdf7400a54c5cde8cf6d31bb1ea8ef31214b845fd959897c1dd657672bd50)(supports-color@7.2.0):
+  electron-installer-common@0.10.4(patch_hash=be9ade0a9af1ae0d5117b9e5b0b25530c330ae666e591a42f37cd64f7dd887dc)(supports-color@7.2.0):
     dependencies:
       '@electron/asar': 4.3.1
       '@malept/cross-spawn-promise': 1.1.1
@@ -8110,7 +8112,7 @@ snapshots:
     dependencies:
       '@malept/cross-spawn-promise': 2.0.0
       debug: 4.4.3(supports-color@7.2.0)
-      electron-installer-common: 0.10.4(patch_hash=41cfdf7400a54c5cde8cf6d31bb1ea8ef31214b845fd959897c1dd657672bd50)(supports-color@7.2.0)
+      electron-installer-common: 0.10.4(patch_hash=be9ade0a9af1ae0d5117b9e5b0b25530c330ae666e591a42f37cd64f7dd887dc)(supports-color@7.2.0)
       parse-author: 2.0.0
       word-wrap: 1.2.5
       yargs: 18.2.0
