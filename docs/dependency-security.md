@@ -7,7 +7,9 @@ version without it.
 
 | Override | Advisory | Why it is needed | Remove when |
 | --- | --- | --- | --- |
-| `glob@>=9.0.0 <14.0.6` -> `^14.0.6` | GHSA-3g3m-2fjr-6pw4; GHSA-qxr8-q827-836c | The newer advisory requires glob 14.0.6. Storybook's docgen plugin and the root `rimraf` 6 declare glob 13, and `@electron/asar` 4 (through `@electron/packager` and `@electron/universal`) declares an older major. | All three parents declare glob 14. |
+| `glob@>=9.0.0 <14.0.6` -> `^14.0.6` | GHSA-3g3m-2fjr-6pw4; GHSA-qxr8-q827-836c; GHSA-c6wh-w8c3-cv3g | The newer advisories require glob 14.0.6. Storybook's docgen plugin and the root `rimraf` 6 declare glob 13, and `@electron/asar` 4 (through `@electron/packager` and `@electron/universal`) declares an older major. | All three parents declare glob 14. |
+| `electron-installer-common@0.10.4>glob` and `rimraf@2.6.3>glob` -> `^14.0.6` | GHSA-c6wh-w8c3-cv3g | This advisory also affects glob 7. The Debian maker's `electron-installer-common` 0.10.4 (latest) declares glob 7, and `temp` 0.9.4 (latest, used by `electron-winstaller`) pins `rimraf ~2.6.2`, which declares glob 7. Both callers are patched for glob 14's API (see below), so the overrides are scoped to exactly these versions. Any other glob 7 or 8 caller keeps its own version and gets its own alert, rather than silently receiving an API it cannot call. | Each parent declares glob 14.0.6 or later. |
+| `@electron/asar@<4.0.0` -> `^4.3.1` | Removes the last glob 7 parent | `@electron/asar` 3 declares glob 7 and calls `promisify(glob)`, so with glob 14 its `createPackage` would never finish. `electron-installer-common` and `electron-winstaller` use it only for `extractFile`, which asar 4 keeps with the same signature. Asar 4 is an ES module and needs Node 22.12 or later for `require()`; the packaging jobs use Node 24, and `@electron/packager` already loads asar 4 the same way. | Both parents declare `@electron/asar` 4. |
 | `minimatch@>=7.0.0 <11.0.8` -> `^11.0.8` | GHSA-g3hv-75wg-m249; GHSA-cf2h-pxjq-68xw and subsequent fixes | Keep the current security floor at minimatch 11.0.8. ESLint, `@eslint/config-array`, `typescript-eslint`, and `@electron/asar` declare minimatch 10. | Its parents declare minimatch 11. |
 | `undici@>=6.0.0 <6.29.1` -> `^6.29.1` | Several, fixed in 6.29.1 | node-gyp resolved 6.29.0. | node-gyp resolves 6.29.1 or later. |
 | `undici@>=7.0.0 <7.30.1` -> `^7.30.1` | Several, fixed in 7.30.1 | `@electron/get` resolved 7.30.0. | `@electron/get` resolves 7.30.1 or later. |
@@ -26,6 +28,21 @@ matching, and CI's desktop packaging jobs exercise `@electron/asar`.
 
 Charcuterie made the same glob, minimatch, source-map-js, and undici decisions in its
 [dependency security notes](https://github.com/Sawtaytoes/charcuterie/blob/master/docs/dependency-security.md).
+
+## Glob 7 callers patched for glob 14
+
+Glob 14 exports named functions and returns Promises; glob 7 was a callback function.
+Two tracked patches adapt its remaining glob 7 callers without changing their behavior:
+
+- `patches/electron-installer-common@0.10.4.patch` replaces `promisify(require('glob'))`
+  with glob 14's promise `glob`, and drops the unused `promisify` import, in `installer.js` (moving the built `.deb`) and
+  `readmetadata.js` (finding a macOS `Resources` folder).
+- `patches/rimraf@2.6.3.patch` wraps glob 14 in the callback, `sync`, and `hasMagic`
+  calls that `rimraf` 2.6 makes. `temp`, which `electron-winstaller` uses for its
+  working folders, depends on it.
+
+Remove each patch when its parent declares glob 14. CI's desktop packaging jobs build the
+`.deb` and Squirrel installers whenever `pnpm-lock.yaml` changes.
 
 ## Additional December security updates
 
