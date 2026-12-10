@@ -473,3 +473,24 @@ test("the room clock has no idle state when optional music is its only binding",
     }),
   ).toBeUndefined()
 })
+
+test("music announcements do not mark music or announcements channels active in active-only views", () => {
+  expect(
+    isChannelActive(
+      channel("music-player.v1", {
+        player: { state: "playing", isAnnouncing: true },
+      }),
+    ),
+  ).toBe(false)
+  expect(
+    isChannelActive(
+      channel("announcements.v1", {
+        current: {
+          id: "ann-1",
+          message: "Laundry is done.",
+          atMs: Date.now(),
+        },
+      }),
+    ),
+  ).toBe(false)
+})

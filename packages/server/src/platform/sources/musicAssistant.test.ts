@@ -2,8 +2,10 @@ import { expect, test, vi } from "vitest"
 import { sourceContext } from "./__fixtures__/sourceContext.ts"
 import {
   buildMusicAssistantSource,
+  buildMusicPlayerData,
   choosePlayerId,
   downsampleWaveform,
+  isPlayerAnnouncing,
   type MusicAssistantSocket,
   normalizeLyrics,
   normalizeQueueItem,
@@ -770,4 +772,164 @@ test("retries missing waveform analysis on playback ticks without repeatedly fet
     source.dispose?.()
     vi.useRealTimers()
   }
+})
+
+test("marks active announcement playback on a player or its group, ignores stale idle announcements, and avoids reporting idle queues as playing music", () => {
+  const announceGroup = {
+    player_id: "announce-group",
+    display_name: "All Speakers",
+    type: "group",
+    available: true,
+    playback_state: "playing",
+    current_media: {
+      uri: "http://example.invalid/announcement/clip.mp3",
+      media_type: "announcement",
+      title: "Announcement",
+    },
+    group_members: ["speaker-1"],
+  }
+  const speaker = {
+    player_id: "speaker-1",
+    display_name: "Desk Left",
+    type: "player",
+    available: true,
+    playback_state: "playing",
+    active_group: "announce-group",
+  }
+  const deskGroup = {
+    player_id: "group-1",
+    display_name: "Desk Speakers",
+    type: "group",
+    available: true,
+    playback_state: "playing",
+    group_members: ["speaker-1"],
+  }
+  const activePlayer = {
+    player_id: "speaker-2",
+    display_name: "Studio Speaker",
+    type: "player",
+    available: true,
+    playback_state: "playing",
+    current_media: {
+      uri: "library://track/42",
+      media_type: "track",
+      title: "Real Song",
+    },
+  }
+  const idleStaleAnnounce = {
+    player_id: "stale-speaker",
+    display_name: "Hallway Speaker",
+    type: "player",
+    available: true,
+    playback_state: "idle",
+    current_media: {
+      uri: "http://example.invalid/announcement/old.mp3",
+      media_type: "announcement",
+      title: "Announcement",
+    },
+  }
+  const groupWithIdleStaleMember = {
+    player_id: "group-2",
+    display_name: "Main Room Speakers",
+    type: "group",
+    available: true,
+    playback_state: "playing",
+    group_members: ["speaker-2"],
+    static_group_members: ["speaker-2", "stale-speaker"],
+  }
+  const speakerWithIdleStaleParent = {
+    player_id: "speaker-3",
+    display_name: "Study Speaker",
+    type: "player",
+    available: true,
+    playback_state: "playing",
+    active_group: "stale-speaker",
+    current_media: {
+      uri: "library://track/99",
+      media_type: "track",
+      title: "Another Song",
+    },
+  }
+  const players = new Map<string, Record<string, unknown>>([
+    ["announce-group", announceGroup],
+    ["speaker-1", speaker],
+    ["group-1", deskGroup],
+    ["speaker-2", activePlayer],
+    ["stale-speaker", idleStaleAnnounce],
+    ["group-2", groupWithIdleStaleMember],
+    ["speaker-3", speakerWithIdleStaleParent],
+  ])
+
+  expect(
+    isPlayerAnnouncing({ player: announceGroup, players }),
+  ).toBe(true)
+  expect(
+    isPlayerAnnouncing({ player: speaker, players }),
+  ).toBe(true)
+  expect(
+    isPlayerAnnouncing({ player: deskGroup, players }),
+  ).toBe(true)
+  expect(
+    isPlayerAnnouncing({ player: activePlayer, players }),
+  ).toBe(false)
+  // Stale announcement metadata on an idle player must never mark active music as announcing.
+  expect(
+    isPlayerAnnouncing({
+      player: idleStaleAnnounce,
+      players,
+    }),
+  ).toBe(false)
+  expect(
+    isPlayerAnnouncing({
+      player: groupWithIdleStaleMember,
+      players,
+    }),
+  ).toBe(false)
+  expect(
+    isPlayerAnnouncing({
+      player: speakerWithIdleStaleParent,
+      players,
+    }),
+  ).toBe(false)
+
+  // Automatic selection prefers an actual music player over an announcing player,
+  // but keeps the announcing player selected rather than flipping to an idle/paused fallback.
+  expect(
+    choosePlayerId({
+      playerIds: ["group-1", "speaker-2"],
+      players,
+      manualPlayerId: undefined,
+    }),
+  ).toBe("speaker-2")
+  expect(
+    choosePlayerId({
+      playerIds: ["group-1", "stale-speaker"],
+      players,
+      manualPlayerId: undefined,
+    }),
+  ).toBe("group-1")
+
+  const pausedSnapshot = buildMusicPlayerData({
+    playerIds: ["group-1"],
+    players,
+    manualPlayerId: undefined,
+    queue: { ...QUEUE, state: "paused" },
+    queueWindow: { offset: 12, items: [queueRow(12)] },
+    extras: undefined,
+    baseUrl: "http://music.example",
+  })
+  expect(pausedSnapshot.player?.isAnnouncing).toBe(true)
+  expect(pausedSnapshot.player?.state).toBe("paused")
+
+  const idleSnapshot = buildMusicPlayerData({
+    playerIds: ["group-1"],
+    players,
+    manualPlayerId: undefined,
+    queue: { ...QUEUE, state: "idle" },
+    queueWindow: { offset: 12, items: [queueRow(12)] },
+    extras: undefined,
+    baseUrl: "http://music.example",
+  })
+  expect(idleSnapshot.player?.isAnnouncing).toBe(true)
+  expect(idleSnapshot.player?.state).toBe("idle")
 })

@@ -97,11 +97,16 @@ export const isChannelActive = (
       ).cutters.some(
         (cutter) => cutter.currentJob !== undefined,
       )
-    case "music-player.v1":
+    case "music-player.v1": {
+      const player = (
+        channel.data as ContractData["music-player.v1"]
+      ).player
       return (
-        (channel.data as ContractData["music-player.v1"])
-          .player?.state === "playing"
+        player?.state === "playing" && !player.isAnnouncing
       )
+    }
+    case "announcements.v1":
+      return false
     case "queue.v1":
       return (
         (channel.data as ContractData["queue.v1"]).items

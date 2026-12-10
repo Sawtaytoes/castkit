@@ -40,6 +40,53 @@ export const normalizeMqttPayload = ({
       textValue(raw.entityId) || textValue(raw.entity_id)
     return { ...parsed, ...(entityId ? { entityId } : {}) }
   }
+  if (
+    type === "announcements.v1" &&
+    (typeof raw.message === "string" ||
+      typeof record(raw.current).message === "string")
+  ) {
+    const entry =
+      typeof record(raw.current).message === "string"
+        ? record(raw.current)
+        : raw
+    const message = textValue(entry.message).trim()
+    const atMs = finiteNumber(entry.atMs) ?? Date.now()
+    const id =
+      textValue(entry.id).trim() ||
+      `${Math.trunc(atMs)}:${message.slice(0, 60)}`
+    const title = textValue(entry.title).trim()
+    const target = textValue(entry.target).trim()
+    const targets = Array.isArray(entry.targets)
+      ? entry.targets
+          .map((value) =>
+            textValue(value).trim().slice(0, 200),
+          )
+          .filter(Boolean)
+          .slice(0, 50)
+      : []
+    const durationSeconds = finiteNumber(
+      entry.durationSeconds,
+    )
+    return {
+      current: {
+        id: id.slice(0, 200),
+        message: message.slice(0, 2000),
+        ...(title ? { title: title.slice(0, 200) } : {}),
+        ...(target ? { target: target.slice(0, 200) } : {}),
+        ...(targets.length ? { targets } : {}),
+        atMs,
+        ...(durationSeconds !== undefined &&
+        durationSeconds > 0
+          ? {
+              durationSeconds: Math.min(
+                30,
+                durationSeconds,
+              ),
+            }
+          : {}),
+      },
+    }
+  }
   const schema =
     builtinContractSchemas[
       type as keyof typeof builtinContractSchemas

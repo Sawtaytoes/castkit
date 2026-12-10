@@ -1,4 +1,5 @@
 import { createContext } from "preact"
+import { POST_ANNOUNCEMENT_GRACE_MILLISECONDS } from "./announcementSpotlight.ts"
 import type { MusicPlayerData } from "./musicPlayerModel.ts"
 
 /** Default hold duration in seconds for temporary fullscreen track focus. */
@@ -11,6 +12,7 @@ export const MAX_TRACK_FOCUS_SECONDS = 30
 export type TrackPlaybackObservation = {
   hasInitialized: boolean
   lastPlayedTrackKey?: string
+  lastAnnouncedAtMs?: number
 }
 
 /** Shared per-channel baseline map owned by the surrounding composition. */
@@ -53,28 +55,61 @@ export const getTrackSpotlightKey = (
  *
  * Initial ready snapshots establish a baseline without interrupting the view.
  * Pausing and resuming the same track keeps the baseline; stopping or going
- * idle clears it so the next song that starts playing gets focus.
+ * idle clears it so the next song that starts playing gets focus, except while
+ * an announcement is speaking or within its short post-announcement resume grace
+ * window so resuming the interrupted song does not re-trigger track focus.
  */
 export const observeTrackPlayback = ({
   previous,
   data,
   isChannelReady,
+  isAnnouncementActive = false,
+  lastAnnouncementAtMs,
+  nowMs = Date.now(),
 }: {
   previous: TrackPlaybackObservation
   data: MusicPlayerData | null | undefined
   isChannelReady: boolean
+  isAnnouncementActive?: boolean
+  lastAnnouncementAtMs?: number
+  nowMs?: number
 }) => {
   if (!isChannelReady) {
     return { next: previous, isNewPlayingTrack: false }
   }
   const state = data?.player?.state
   const trackKey = getTrackSpotlightKey(data)
+  const isAnnouncing = Boolean(
+    isAnnouncementActive || data?.player?.isAnnouncing,
+  )
+  const latestAnnouncedAtMs = isAnnouncing
+    ? nowMs
+    : lastAnnouncementAtMs !== undefined &&
+        (previous.lastAnnouncedAtMs === undefined ||
+          lastAnnouncementAtMs > previous.lastAnnouncedAtMs)
+      ? lastAnnouncementAtMs
+      : previous.lastAnnouncedAtMs
   if (!previous.hasInitialized) {
     return {
       next: {
         hasInitialized: true,
         lastPlayedTrackKey:
-          state === "playing" ? trackKey : undefined,
+          state === "playing" && !isAnnouncing
+            ? trackKey
+            : undefined,
+        ...(latestAnnouncedAtMs !== undefined
+          ? { lastAnnouncedAtMs: latestAnnouncedAtMs }
+          : {}),
+      },
+      isNewPlayingTrack: false,
+    }
+  }
+  if (isAnnouncing) {
+    return {
+      next: {
+        hasInitialized: true,
+        lastPlayedTrackKey: previous.lastPlayedTrackKey,
+        lastAnnouncedAtMs: latestAnnouncedAtMs,
       },
       isNewPlayingTrack: false,
     }
@@ -84,17 +119,31 @@ export const observeTrackPlayback = ({
     state === "unavailable" ||
     !trackKey
   ) {
+    const isWithinAnnouncementGrace =
+      latestAnnouncedAtMs !== undefined &&
+      nowMs - latestAnnouncedAtMs <
+        POST_ANNOUNCEMENT_GRACE_MILLISECONDS
     return {
       next: {
         hasInitialized: true,
-        lastPlayedTrackKey: undefined,
+        lastPlayedTrackKey: isWithinAnnouncementGrace
+          ? previous.lastPlayedTrackKey
+          : undefined,
+        ...(latestAnnouncedAtMs !== undefined
+          ? { lastAnnouncedAtMs: latestAnnouncedAtMs }
+          : {}),
       },
       isNewPlayingTrack: false,
     }
   }
   if (state === "paused") {
     return {
-      next: previous,
+      next: {
+        ...previous,
+        ...(latestAnnouncedAtMs !== undefined
+          ? { lastAnnouncedAtMs: latestAnnouncedAtMs }
+          : {}),
+      },
       isNewPlayingTrack: false,
     }
   }
@@ -104,6 +153,9 @@ export const observeTrackPlayback = ({
     next: {
       hasInitialized: true,
       lastPlayedTrackKey: trackKey,
+      ...(latestAnnouncedAtMs !== undefined
+        ? { lastAnnouncedAtMs: latestAnnouncedAtMs }
+        : {}),
     },
     isNewPlayingTrack,
   }

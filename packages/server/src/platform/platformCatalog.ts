@@ -892,6 +892,34 @@ const viewSpecs: ViewSpec[] = [
     ],
   },
   {
+    ...view({
+      id: "announcements",
+      name: "Announcements",
+      type: "announcements.v1",
+      description:
+        "Temporarily brings spoken or visual announcement text into fullscreen focus without shifting overview panels.",
+    }),
+    renderers: ["browser"],
+    minimumRepaint: "instant",
+    settings: [
+      {
+        key: "focusSeconds",
+        label: "Announcement focus (seconds)",
+        type: "number",
+        defaultValue: 8,
+        description:
+          "Seconds to hold an incoming announcement in fullscreen focus. Set to 0 to disable.",
+      },
+      {
+        key: "targets",
+        label: "Target filter (optional)",
+        type: "text",
+        description:
+          "Comma-separated speaker or room names/IDs to show; leave empty to show all announcements.",
+      },
+    ],
+  },
+  {
     ...view({ id: "touch-test", name: "Touch Test" }),
     renderers: ["browser"],
     minimumRepaint: "fast",
@@ -1595,7 +1623,13 @@ const viewGroups = [
   {
     id: "home-controls",
     name: "Home controls and history",
-    specs: ["entities", "timers", "map", "charts"],
+    specs: [
+      "entities",
+      "timers",
+      "announcements",
+      "map",
+      "charts",
+    ],
   },
   {
     id: "cameras",
