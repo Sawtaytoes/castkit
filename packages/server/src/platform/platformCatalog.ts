@@ -743,6 +743,12 @@ const viewSpecs: ViewSpec[] = [
         type: "boolean",
         defaultValue: true,
       },
+      {
+        key: "trackFocusSeconds",
+        label: "New track focus (seconds, optional music)",
+        type: "number",
+        defaultValue: 4,
+      },
     ],
   },
   {
@@ -876,6 +882,12 @@ const viewSpecs: ViewSpec[] = [
         label: "Played tracks to show",
         type: "number",
         defaultValue: 2,
+      },
+      {
+        key: "trackFocusSeconds",
+        label: "New track focus (seconds, compact view)",
+        type: "number",
+        defaultValue: 4,
       },
     ],
   },

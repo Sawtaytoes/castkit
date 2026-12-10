@@ -14,6 +14,7 @@ import { DisplayTest } from "../views/DisplayTest.tsx"
 import { FilamentSpoolScale } from "../views/FilamentSpoolScale.tsx"
 import { MusicPlayer } from "../views/MusicPlayer.tsx"
 import { TouchTest } from "../views/TouchTest.tsx"
+import { readTrackFocusSeconds } from "../views/trackSpotlight.ts"
 import { BuiltinView } from "./BuiltinView.tsx"
 import { useDisplayProperties } from "./displayProperties.ts"
 import { PluginView } from "./PluginView.tsx"
@@ -45,10 +46,8 @@ export const Panel = ({
   onAction: (action: PanelAction) => Promise<void>
 }) => {
   const properties = useDisplayProperties()
-  const MusicPlayerView =
+  const isCompactMusic =
     panel.settings.presentation === "compact"
-      ? CompactMusicPlayer
-      : MusicPlayer
   const source =
     channels[
       panel.bindings.data ??
@@ -185,6 +184,29 @@ export const Panel = ({
     !source ||
     source.data === null ||
     source.data === undefined
+  const musicPlayerProps = {
+    data:
+      (source?.data as
+        | ContractData["music-player.v1"]
+        | undefined) ?? null,
+    layout: (panel.settings.layout === "wide-waveform"
+      ? "wide-waveform"
+      : "side-by-side") as "side-by-side" | "wide-waveform",
+    isLyricsTabVisible:
+      panel.settings.isLyricsTabVisible !== false,
+    playedRowCount:
+      typeof panel.settings.playedRowCount === "number"
+        ? Math.min(
+            10,
+            Math.max(0, panel.settings.playedRowCount),
+          )
+        : 2,
+    isControlEnabled:
+      isControlEnabled &&
+      properties.isInteractive &&
+      isSourceReady,
+    onAction: requestAction,
+  }
   return (
     <section
       class="platform-panel"
@@ -320,39 +342,20 @@ export const Panel = ({
             settings={panel.settings}
           />
         ) : panel.specId === "music-player" ? (
-          <MusicPlayerView
-            data={
-              (source?.data as
-                | ContractData["music-player.v1"]
-                | undefined) ?? null
-            }
-            layout={
-              panel.settings.layout === "wide-waveform"
-                ? "wide-waveform"
-                : "side-by-side"
-            }
-            isLyricsTabVisible={
-              panel.settings.isLyricsTabVisible !== false
-            }
-            playedRowCount={
-              typeof panel.settings.playedRowCount ===
-              "number"
-                ? Math.min(
-                    10,
-                    Math.max(
-                      0,
-                      panel.settings.playedRowCount,
-                    ),
-                  )
-                : 2
-            }
-            isControlEnabled={
-              isControlEnabled &&
-              properties.isInteractive &&
-              isSourceReady
-            }
-            onAction={requestAction}
-          />
+          isCompactMusic ? (
+            <CompactMusicPlayer
+              {...musicPlayerProps}
+              trackFocusSeconds={readTrackFocusSeconds(
+                panel.settings.trackFocusSeconds,
+              )}
+              observationKey={
+                panel.bindings.data ?? panel.id
+              }
+              isSourceReady={isSourceReady}
+            />
+          ) : (
+            <MusicPlayer {...musicPlayerProps} />
+          )
         ) : panel.specId === "rip-deck" ? (
           <RipDeckView
             data={
@@ -392,6 +395,14 @@ export const Panel = ({
                     layout: "side-by-side",
                     isLyricsTabVisible: true,
                     playedRowCount: 2,
+                    trackFocusSeconds:
+                      readTrackFocusSeconds(
+                        panel.settings.trackFocusSeconds,
+                      ),
+                    observationKey: panel.bindings.music,
+                    isSourceReady:
+                      channels[panel.bindings.music]
+                        ?.status === "ready",
                     sourceNotice:
                       channels[panel.bindings.music]
                         ?.status === "ready"
