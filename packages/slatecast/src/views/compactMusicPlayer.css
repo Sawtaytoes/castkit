@@ -354,7 +354,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 .platform .compact-music-meta-button {
@@ -370,22 +370,18 @@
 }
 .compact-music[data-has-rich-controls="true"]
   .compact-music-meta {
-  gap: 3px;
+  gap: 2px;
 }
 .compact-music[data-has-rich-controls="true"]
   .compact-music-meta
   strong {
-  font-size: clamp(22px, 2vw, 32px);
-  line-height: 1.12;
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  font-size: clamp(20px, 1.9vw, 30px);
+  line-height: 1.15;
 }
 .compact-music[data-has-rich-controls="true"]
   .compact-music-meta
   > span {
-  font-size: 18px;
+  font-size: 17px;
   line-height: 22px;
 }
 .compact-music[data-has-rich-controls="true"]
@@ -395,10 +391,13 @@
   line-height: 18px;
 }
 .compact-music[data-has-rich-controls="true"] .music-seek {
-  padding-top: 6px;
+  padding-top: 4px;
 }
 .compact-music[data-has-rich-controls="true"] .music-wave {
-  height: 40px;
+  height: 36px;
+}
+.compact-music[data-has-rich-controls="true"] .music-times {
+  line-height: 16px;
 }
 .compact-music[data-has-rich-controls="true"]
   .music-transport {

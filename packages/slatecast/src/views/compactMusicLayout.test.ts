@@ -1,7 +1,9 @@
 import { expect, test } from "vitest"
 import {
   countVisibleQueueColumns,
+  FULL_CONTROLS_COMPACT_MUSIC_HEIGHT,
   getCompactMusicLayout,
+  RICH_COMPACT_MUSIC_HEIGHT,
 } from "./compactMusicLayout.ts"
 
 test("a wide desk card uses both queue columns rather than leaving its width empty", () => {
@@ -18,9 +20,16 @@ test("a wide desk card uses both queue columns rather than leaving its width emp
 })
 
 test("tall wide cards enlarge artwork and unlock waveform, transport, volume, and speaker controls", () => {
+  const belowRich = getCompactMusicLayout({
+    width: 1380,
+    height: RICH_COMPACT_MUSIC_HEIGHT - 1,
+  })
+  expect(belowRich.hasRichControls).toBe(false)
+  expect(belowRich.hasVolumeControls).toBe(false)
+
   const mediumTall = getCompactMusicLayout({
     width: 1380,
-    height: 280,
+    height: RICH_COMPACT_MUSIC_HEIGHT,
   })
   expect(mediumTall.isWide).toBe(true)
   expect(mediumTall.hasRichControls).toBe(true)
@@ -28,14 +37,21 @@ test("tall wide cards enlarge artwork and unlock waveform, transport, volume, an
   expect(mediumTall.artworkSize).toBeGreaterThan(200)
   expect(mediumTall.queueColumns).toBe(3)
 
+  const belowFull = getCompactMusicLayout({
+    width: 1380,
+    height: FULL_CONTROLS_COMPACT_MUSIC_HEIGHT - 1,
+  })
+  expect(belowFull.hasRichControls).toBe(true)
+  expect(belowFull.hasVolumeControls).toBe(false)
+
   const large = getCompactMusicLayout({
     width: 1860,
-    height: 430,
+    height: FULL_CONTROLS_COMPACT_MUSIC_HEIGHT,
   })
   expect(large.hasRichControls).toBe(true)
   expect(large.hasVolumeControls).toBe(true)
   expect(large.primaryWidth).toBe(744)
-  expect(large.artworkSize).toBeGreaterThanOrEqual(320)
+  expect(large.artworkSize).toBeGreaterThanOrEqual(290)
   expect(large.queueColumns).toBe(4)
 })
 

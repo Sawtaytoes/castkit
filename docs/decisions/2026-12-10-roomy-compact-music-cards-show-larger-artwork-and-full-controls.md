@@ -10,14 +10,16 @@
 
 When a wide compact Music Player card receives generous height (`260 px` and
 above), it promotes a full-height square album cover (scaling up to `340 px`,
-bounded by card height and player-column width) alongside the track metadata,
-live waveform seek bar, and full Favorite/Previous/Play-Pause/Next transport
-from the full Music Player. At `305 px` and above, it also adds the Volume
-slider and player/speaker-group picker chip.
+bounded by card height and player-column width) alongside single-line
+ellipsized track metadata, a live waveform seek bar, and full
+Favorite/Previous/Play-Pause/Next transport from the full Music Player. At
+`320 px` and above, it also adds the Volume slider and player/speaker-group
+picker chip.
 
-The primary player column keeps the same `40%` width share (capped at `760 px`)
-so existing queue-column budgets and higher-priority panels (AI Usage, 3D
-Printers, Rip Deck, and Points) keep their space. In the upcoming queue grid,
+In rich mode, the primary player column uses `40%` of the card width clamped to
+`480–760 px` (previously capped at `480 px`), and higher-priority panels (AI
+Usage, 3D Printers, Rip Deck, and Points) keep their composition space while the
+music queue adapts to the remaining card width. In the upcoming queue grid,
 column count is bounded by the columns the visible upcoming items actually fill,
 preventing empty trailing columns from truncating track titles when the queue
 is shorter than the maximum grid capacity. Selecting either the artwork or the

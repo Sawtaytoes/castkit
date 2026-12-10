@@ -11,6 +11,10 @@ import {
   buildQueueItem,
 } from "../__fixtures__/buildMusicPlayer.ts"
 import { CompactMusicPlayer } from "../views/CompactMusicPlayer.tsx"
+import {
+  FULL_CONTROLS_COMPACT_MUSIC_HEIGHT,
+  RICH_COMPACT_MUSIC_HEIGHT,
+} from "../views/compactMusicLayout.ts"
 import { pointsOverviewFixture } from "./__fixtures__/pointsOverview.ts"
 import { DisplayComposition } from "./PlatformApp.tsx"
 import "../styles.css"
@@ -553,4 +557,147 @@ test("a tall wide compact card enlarges artwork, exposes waveform, volume, and s
   expect(
     screen.queryByRole("slider", { name: "Seek" }),
   ).toBeNull()
+})
+
+test.each([
+  {
+    width: 720,
+    height: RICH_COMPACT_MUSIC_HEIGHT,
+    hasVolume: false,
+  },
+  {
+    width: 1440,
+    height: RICH_COMPACT_MUSIC_HEIGHT,
+    hasVolume: false,
+  },
+  {
+    width: 1920,
+    height: RICH_COMPACT_MUSIC_HEIGHT,
+    hasVolume: false,
+  },
+  {
+    width: 720,
+    height: FULL_CONTROLS_COMPACT_MUSIC_HEIGHT,
+    hasVolume: true,
+  },
+  {
+    width: 1440,
+    height: FULL_CONTROLS_COMPACT_MUSIC_HEIGHT,
+    hasVolume: true,
+  },
+  {
+    width: 1920,
+    height: FULL_CONTROLS_COMPACT_MUSIC_HEIGHT,
+    hasVolume: true,
+  },
+] as const)("threshold size $width×$height keeps long-title controls inside the compact card", async ({
+  width,
+  height,
+  hasVolume,
+}) => {
+  const base = buildMusicPlayer({ nowMs: Date.now() })
+  const data = {
+    ...base,
+    current: base.current
+      ? {
+          ...base.current,
+          title:
+            "A Very Long Song Title That Must Not Wrap And Push Transport Or Speaker Controls Below The Card Edge",
+          artist:
+            "Paper Kites Ensemble Featuring The Long Guest Orchestra Name",
+          album:
+            "Extended Deluxe Edition Soundtrack From The Long Album Name",
+        }
+      : undefined,
+  }
+  const mounted = render(
+    <main
+      class="platform"
+      style={{ width, height, padding: 0 }}
+    >
+      <CompactMusicPlayer
+        data={data}
+        layout="side-by-side"
+        isLyricsTabVisible
+        playedRowCount={2}
+        isControlEnabled
+        onAction={async () => undefined}
+      />
+    </main>,
+  )
+  const card = defined(
+    mounted.container.querySelector<HTMLElement>(
+      ".compact-music",
+    ),
+  )
+  await document.fonts.ready
+  await waitFor(() => {
+    expect(
+      card.getAttribute("data-has-rich-controls"),
+    ).toBe("true")
+    expect(
+      card.getAttribute("data-has-volume-controls"),
+    ).toBe(String(hasVolume))
+    expect(
+      Math.round(card.getBoundingClientRect().height),
+    ).toBe(height)
+  })
+  const cardBounds = card.getBoundingClientRect()
+  const controls = [
+    ...card.querySelectorAll<HTMLElement>(
+      ".music-wave, .music-transport button, .compact-music-footer input, .compact-music-footer button",
+    ),
+  ]
+  expect(controls.length).toBeGreaterThanOrEqual(
+    hasVolume ? 7 : 5,
+  )
+  controls.forEach((control) => {
+    const bounds = control.getBoundingClientRect()
+    expect(bounds.top).toBeGreaterThanOrEqual(
+      cardBounds.top,
+    )
+    expect(bounds.bottom).toBeLessThanOrEqual(
+      cardBounds.bottom,
+    )
+  })
+})
+
+test("compact card speaker menu dims offline speakers like the full player", async () => {
+  const data = buildMusicPlayer({ nowMs: Date.now() })
+  render(
+    <main
+      class="platform"
+      style={{
+        width: 1440,
+        height: FULL_CONTROLS_COMPACT_MUSIC_HEIGHT,
+        padding: 0,
+      }}
+    >
+      <CompactMusicPlayer
+        data={data}
+        layout="side-by-side"
+        isLyricsTabVisible
+        playedRowCount={2}
+        isControlEnabled
+        onAction={async () => undefined}
+      />
+    </main>,
+  )
+  await userEvent.click(
+    await screen.findByRole("button", {
+      name: /Desk Speakers/,
+    }),
+  )
+  const offlineSpeaker = await screen.findByRole(
+    "menuitemcheckbox",
+    {
+      name: /Porch Speaker/,
+    },
+  )
+  expect(offlineSpeaker).toBeDisabled()
+  expect(
+    Number.parseFloat(
+      getComputedStyle(offlineSpeaker).opacity,
+    ),
+  ).toBeCloseTo(0.55, 2)
 })

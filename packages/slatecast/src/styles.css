@@ -6549,10 +6549,12 @@ html[data-grayscale-text="true"] {
   font-size: 14px;
   text-align: left;
 }
-.music-player button.music-menu-item:hover:not(:disabled) {
+:is(.music-player, .compact-music)
+  button.music-menu-item:hover:not(:disabled) {
   background: var(--bg);
 }
-.music-player button.music-menu-item:disabled {
+:is(.music-player, .compact-music)
+  button.music-menu-item:disabled {
   cursor: default;
   opacity: 0.55;
 }

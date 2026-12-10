@@ -7,7 +7,7 @@ export const COMPACT_QUEUE_ROW_HEIGHT = 40
 /** Wide height threshold that promotes large side artwork, waveform, and full transport. */
 export const RICH_COMPACT_MUSIC_HEIGHT = 260
 /** Wide height threshold that also shows volume and speaker-group controls. */
-export const FULL_CONTROLS_COMPACT_MUSIC_HEIGHT = 305
+export const FULL_CONTROLS_COMPACT_MUSIC_HEIGHT = 320
 
 /** The rendered card and composition scorer use the same two-dimensional budget. */
 export const getCompactMusicLayout = ({
