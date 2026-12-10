@@ -3,6 +3,17 @@ import { selectPanelData } from "@castkit/sdk/panelSelection"
 import { getEffectiveRepaint } from "@castkit/shared/panels/repaint"
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
+import { AnnouncementSpotlight } from "../views/AnnouncementSpotlight.tsx"
+import {
+  AnnouncementCoordinationContext,
+  type AnnouncementEntry,
+  getAnnouncementRemainingMilliseconds,
+  matchesAnnouncementTargetFilter,
+  POST_ANNOUNCEMENT_GRACE_MILLISECONDS,
+  readAnnouncementFocusSeconds,
+  readAnnouncementTargetFilter,
+} from "../views/announcementSpotlight.ts"
+import type { SpotlightPhase } from "../views/TrackSpotlight.tsx"
 import {
   getTrackSpotlightKey,
   TrackObservationContext,
@@ -51,11 +62,24 @@ export const DisplayComposition = ({
   controlDisabledReason?: string
   onAction: (action: PanelAction) => Promise<void>
 }) => {
+  // Announcement panels render as fullscreen overlays without claiming grid cells
+  // whenever paired with other panels or in an active-only view.
+  const announcementPanels = snapshot.view.panels.filter(
+    (panel) => panel.specId === "announcements",
+  )
+  const nonAnnouncementPanels = snapshot.view.panels.filter(
+    (panel) => panel.specId !== "announcements",
+  )
+  const layoutPanels =
+    nonAnnouncementPanels.length === 0 &&
+    !snapshot.view.isActiveOnly
+      ? snapshot.view.panels
+      : nonAnnouncementPanels
   // An active-only view draws only the panels the server says have something
   // going on; a region with nothing to report gets out of the way and the
   // others take the room. A panel the server did not answer for is drawn.
   const panels = snapshot.view.isActiveOnly
-    ? snapshot.view.panels.filter(
+    ? layoutPanels.filter(
         (panel) =>
           snapshot.panelActivity?.[panel.id] !== false ||
           (panel.specId === "kids-points" &&
@@ -78,7 +102,7 @@ export const DisplayComposition = ({
                 )?.current,
             )),
       )
-    : snapshot.view.panels
+    : layoutPanels
   const isCombined = ["cards", "rail", "adaptive"].includes(
     snapshot.view.layout,
   )
@@ -165,6 +189,133 @@ export const DisplayComposition = ({
     ]
   })
   const isCompositionVisible = useCompositionVisibility()
+  const effectiveRepaint = getEffectiveRepaint({
+    repaint:
+      snapshot.displayProperties?.repaint ?? "instant",
+    power: snapshot.displayProperties?.power ?? "wired",
+  })
+  const seenAnnouncementIds = useRef(new Set<string>())
+  const [activeAnnouncement, setActiveAnnouncement] =
+    useState<
+      | {
+          announcement: AnnouncementEntry
+          holdMs: number
+          phase: SpotlightPhase
+        }
+      | undefined
+    >()
+  const [lastAnnouncementAtMs, setLastAnnouncementAtMs] =
+    useState<number | undefined>()
+  const isAnnouncementActive = Boolean(activeAnnouncement)
+  useEffect(() => {
+    if (!isCompositionVisible) {
+      seenAnnouncementIds.current.clear()
+      setActiveAnnouncement(undefined)
+      return
+    }
+    if (effectiveRepaint !== "instant") {
+      setActiveAnnouncement(undefined)
+      return
+    }
+    const now = Date.now()
+    const match = announcementPanels
+      .map((panel) => {
+        const channelId =
+          panel.bindings.data ??
+          Object.values(panel.bindings)[0]
+        const channel = channelId
+          ? snapshot.channels[channelId]
+          : undefined
+        if (channel?.status !== "ready") {
+          return undefined
+        }
+        const data = channel.data as
+          | ContractData["announcements.v1"]
+          | undefined
+        const current = data?.current
+        if (
+          !current ||
+          seenAnnouncementIds.current.has(current.id)
+        ) {
+          return undefined
+        }
+        const focusSeconds = readAnnouncementFocusSeconds(
+          panel.settings.focusSeconds,
+        )
+        const targets = readAnnouncementTargetFilter(
+          panel.settings.targets,
+        )
+        if (
+          focusSeconds <= 0 ||
+          !matchesAnnouncementTargetFilter({
+            announcement: current,
+            targets,
+          })
+        ) {
+          return undefined
+        }
+        const holdMs = getAnnouncementRemainingMilliseconds(
+          {
+            announcement: current,
+            focusSeconds,
+            now,
+          },
+        )
+        return holdMs > 0
+          ? { announcement: current, holdMs }
+          : undefined
+      })
+      .find((candidate) => candidate !== undefined)
+    if (!match) {
+      return
+    }
+    seenAnnouncementIds.current.add(match.announcement.id)
+    if (seenAnnouncementIds.current.size > 50) {
+      const oldest = seenAnnouncementIds.current
+        .values()
+        .next().value
+      if (oldest !== undefined) {
+        seenAnnouncementIds.current.delete(oldest)
+      }
+    }
+    setLastAnnouncementAtMs(now)
+    setActiveAnnouncement((current) => ({
+      announcement: match.announcement,
+      holdMs: match.holdMs,
+      phase:
+        current?.phase === "holding"
+          ? "holding"
+          : "entering",
+    }))
+  }, [
+    isCompositionVisible,
+    effectiveRepaint,
+    snapshot.channels,
+    snapshot.view.panels,
+  ])
+  useEffect(() => {
+    if (activeAnnouncement?.phase !== "holding") {
+      return undefined
+    }
+    const timer = window.setTimeout(() => {
+      setActiveAnnouncement((current) =>
+        current
+          ? { ...current, phase: "exiting" }
+          : undefined,
+      )
+    }, activeAnnouncement.holdMs)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [
+    activeAnnouncement?.phase,
+    activeAnnouncement?.announcement.id,
+    activeAnnouncement?.holdMs,
+  ])
+  const isAnnouncementAnimated =
+    effectiveRepaint === "instant" &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
   const musicObservations = useRef(
     new Map<string, TrackPlaybackObservation>(),
   )
@@ -173,6 +324,7 @@ export const DisplayComposition = ({
       musicObservations.current.clear()
       return
     }
+    const now = Date.now()
     Object.entries(snapshot.channels).forEach(
       ([channelId, channel]) => {
         if (
@@ -185,14 +337,39 @@ export const DisplayComposition = ({
           | ContractData["music-player.v1"]
           | undefined
         const state = music?.player?.state
+        const isAnnouncing = Boolean(
+          isAnnouncementActive ||
+            music?.player?.isAnnouncing,
+        )
         const trackKey = getTrackSpotlightKey(music)
         const existing =
           musicObservations.current.get(channelId)
+        const latestAnnouncedAtMs = isAnnouncing
+          ? now
+          : lastAnnouncementAtMs !== undefined &&
+              (existing?.lastAnnouncedAtMs === undefined ||
+                lastAnnouncementAtMs >
+                  existing.lastAnnouncedAtMs)
+            ? lastAnnouncementAtMs
+            : existing?.lastAnnouncedAtMs
         if (!existing) {
           musicObservations.current.set(channelId, {
             hasInitialized: true,
             lastPlayedTrackKey:
-              state === "playing" ? trackKey : undefined,
+              state === "playing" && !isAnnouncing
+                ? trackKey
+                : undefined,
+            ...(latestAnnouncedAtMs !== undefined
+              ? { lastAnnouncedAtMs: latestAnnouncedAtMs }
+              : {}),
+          })
+          return
+        }
+        if (isAnnouncing) {
+          musicObservations.current.set(channelId, {
+            hasInitialized: true,
+            lastPlayedTrackKey: existing.lastPlayedTrackKey,
+            lastAnnouncedAtMs: latestAnnouncedAtMs,
           })
           return
         }
@@ -202,14 +379,28 @@ export const DisplayComposition = ({
             state === "unavailable" ||
             !trackKey)
         ) {
+          const isWithinAnnouncementGrace =
+            latestAnnouncedAtMs !== undefined &&
+            now - latestAnnouncedAtMs <
+              POST_ANNOUNCEMENT_GRACE_MILLISECONDS
           musicObservations.current.set(channelId, {
             hasInitialized: true,
-            lastPlayedTrackKey: undefined,
+            lastPlayedTrackKey: isWithinAnnouncementGrace
+              ? existing.lastPlayedTrackKey
+              : undefined,
+            ...(latestAnnouncedAtMs !== undefined
+              ? { lastAnnouncedAtMs: latestAnnouncedAtMs }
+              : {}),
           })
         }
       },
     )
-  }, [isCompositionVisible, snapshot.channels])
+  }, [
+    isCompositionVisible,
+    snapshot.channels,
+    isAnnouncementActive,
+    lastAnnouncementAtMs,
+  ])
   const [focusedKey, setFocusedKey] = useState<string>()
   const [navigationRevision, setNavigationRevision] =
     useState(0)
@@ -335,44 +526,88 @@ export const DisplayComposition = ({
       value={snapshot.displayProperties}
     >
       <DisplayContext.Provider value={snapshot.target}>
-        <TrackObservationContext.Provider
-          value={musicObservations.current}
+        <AnnouncementCoordinationContext.Provider
+          value={{
+            isAnnouncementActive,
+            lastAnnouncementAtMs,
+          }}
         >
-          <div
-            class="platform-layout"
-            ref={combined.element}
-            style={{
-              ...viewAppearance(snapshot.view),
-              ...(isCombined || hasFocusedLayout
-                ? combined.layout?.style
-                : {}),
-            }}
-            data-layout={layout}
-            data-navigation-focus={
-              hasFocusedLayout ? focusedKey : undefined
-            }
-            data-home-dashboard={String(isHome)}
-            data-priority-layout={String(isCombined)}
+          <TrackObservationContext.Provider
+            value={musicObservations.current}
           >
-            {snapshot.view.isActiveOnly &&
-            panels.length === 0 ? (
-              <section
-                class="platform-panel platform-nothing-active"
-                aria-label="Nothing active"
-              >
-                <p role="status">Nothing active</p>
-              </section>
-            ) : null}
-            {isHome ? (
-              <DeferredHomeDashboard
-                panels={displayedPanels}
-                renderPanel={renderPanel}
-              />
-            ) : (
-              displayedPanels.map(renderPanel)
-            )}
-          </div>
-        </TrackObservationContext.Provider>
+            <div
+              class="platform-layout"
+              ref={combined.element}
+              style={{
+                ...viewAppearance(snapshot.view),
+                ...(isCombined || hasFocusedLayout
+                  ? combined.layout?.style
+                  : {}),
+              }}
+              data-layout={layout}
+              data-navigation-focus={
+                hasFocusedLayout ? focusedKey : undefined
+              }
+              data-home-dashboard={String(isHome)}
+              data-priority-layout={String(isCombined)}
+            >
+              {snapshot.view.isActiveOnly &&
+              panels.length === 0 ? (
+                <section
+                  class="platform-panel platform-nothing-active"
+                  aria-label="Nothing active"
+                >
+                  <p role="status">Nothing active</p>
+                </section>
+              ) : null}
+              {isHome ? (
+                <DeferredHomeDashboard
+                  panels={displayedPanels}
+                  renderPanel={renderPanel}
+                />
+              ) : (
+                displayedPanels.map(renderPanel)
+              )}
+              {activeAnnouncement ? (
+                <AnnouncementSpotlight
+                  announcement={
+                    activeAnnouncement.announcement
+                  }
+                  phase={activeAnnouncement.phase}
+                  isAnimated={isAnnouncementAnimated}
+                  onEnterComplete={() =>
+                    setActiveAnnouncement((current) =>
+                      current?.phase === "entering"
+                        ? { ...current, phase: "holding" }
+                        : current,
+                    )
+                  }
+                  onExitComplete={() => {
+                    const finishedId =
+                      activeAnnouncement.announcement.id
+                    setLastAnnouncementAtMs(Date.now())
+                    setActiveAnnouncement((current) =>
+                      current?.announcement.id ===
+                      finishedId
+                        ? undefined
+                        : current,
+                    )
+                  }}
+                  onDismiss={() => {
+                    setLastAnnouncementAtMs(Date.now())
+                    setActiveAnnouncement((current) =>
+                      current
+                        ? current.phase === "exiting"
+                          ? undefined
+                          : { ...current, phase: "exiting" }
+                        : undefined,
+                    )
+                  }}
+                />
+              ) : null}
+            </div>
+          </TrackObservationContext.Provider>
+        </AnnouncementCoordinationContext.Provider>
       </DisplayContext.Provider>
     </DisplayPropertiesContext.Provider>
   )

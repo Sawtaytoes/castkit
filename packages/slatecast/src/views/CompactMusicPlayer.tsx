@@ -11,6 +11,7 @@ import { CompositionNavigation } from "../platform/CompositionNavigation.ts"
 import { useCompositionVisibility } from "../platform/CompositionVisibility.ts"
 import { useDisplayProperties } from "../platform/displayProperties.ts"
 import { safeMediaUrl } from "../platform/protocol.ts"
+import { AnnouncementCoordinationContext } from "./announcementSpotlight.ts"
 import {
   countVisibleQueueColumns,
   getCompactMusicLayout,
@@ -67,6 +68,8 @@ export const CompactMusicPlayer = ({
   const observationStore = useContext(
     TrackObservationContext,
   )
+  const { isAnnouncementActive, lastAnnouncementAtMs } =
+    useContext(AnnouncementCoordinationContext)
   const isVisible = useCompositionVisibility()
   const { isInteractive, repaint } = useDisplayProperties()
   const focusSeconds = readTrackFocusSeconds(
@@ -192,6 +195,8 @@ export const CompactMusicPlayer = ({
         previous,
         data,
         isChannelReady: isSourceReady,
+        isAnnouncementActive,
+        lastAnnouncementAtMs,
       })
     localObservation.current = next
     if (observationStore && observationKey) {
@@ -218,6 +223,8 @@ export const CompactMusicPlayer = ({
       focusSeconds > 0 &&
       !isExpanded &&
       !navigation?.hasActiveDetailFocus &&
+      !isAnnouncementActive &&
+      !data?.player?.isAnnouncing &&
       data?.player?.state === "playing" &&
       Boolean(current) &&
       Boolean(trackKey) &&
@@ -259,6 +266,8 @@ export const CompactMusicPlayer = ({
     observationKey,
     observationStore,
     overlayHost,
+    isAnnouncementActive,
+    lastAnnouncementAtMs,
   ])
   useEffect(() => {
     if (
@@ -266,6 +275,8 @@ export const CompactMusicPlayer = ({
       (!isVisible ||
         isExpanded ||
         navigation?.hasActiveDetailFocus ||
+        isAnnouncementActive ||
+        data?.player?.isAnnouncing ||
         focusSeconds <= 0 ||
         repaint !== "instant" ||
         data?.player?.state !== "playing")
@@ -277,6 +288,8 @@ export const CompactMusicPlayer = ({
     isVisible,
     isExpanded,
     navigation?.hasActiveDetailFocus,
+    isAnnouncementActive,
+    data?.player?.isAnnouncing,
     focusSeconds,
     repaint,
     data?.player?.state,

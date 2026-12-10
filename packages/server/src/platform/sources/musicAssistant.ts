@@ -46,6 +46,79 @@ const readPlayerState = (player: RawRecord) =>
 const readIsGroup = (player: RawRecord) =>
   player.type === "group"
 
+const hasAnnouncementMedia = (
+  player: RawRecord | undefined,
+) => {
+  if (!player || readPlayerState(player) !== "playing") {
+    return false
+  }
+  const currentMedia = record(player.current_media)
+  return (
+    textValue(currentMedia.media_type) === "announcement" ||
+    textValue(currentMedia.uri).includes("/announcement/")
+  )
+}
+
+/** True when a player, its active group/sync leader, or a group member is speaking an announcement. */
+export const isPlayerAnnouncing = ({
+  player,
+  players,
+}: {
+  player: RawRecord
+  players: Map<string, RawRecord>
+}) => {
+  const hasAnnouncementOrParent = (
+    current: RawRecord | undefined,
+    visited: Set<string>,
+  ): boolean => {
+    if (!current) {
+      return false
+    }
+    if (hasAnnouncementMedia(current)) {
+      return true
+    }
+    const parentIds = [
+      textValue(current.active_group),
+      textValue(current.synced_to),
+    ].filter(
+      (parentId) => parentId && !visited.has(parentId),
+    )
+    return parentIds.some((parentId) => {
+      const nextVisited = new Set(visited)
+      nextVisited.add(parentId)
+      return hasAnnouncementOrParent(
+        players.get(parentId),
+        nextVisited,
+      )
+    })
+  }
+  const initialVisited = new Set(
+    textValue(player.player_id)
+      ? [textValue(player.player_id)]
+      : [],
+  )
+  if (hasAnnouncementOrParent(player, initialVisited)) {
+    return true
+  }
+  if (!readIsGroup(player)) {
+    return false
+  }
+  const memberIds = [
+    ...new Set([
+      ...stringList(player.group_members),
+      ...stringList(player.static_group_members),
+    ]),
+  ].filter((memberId) => !initialVisited.has(memberId))
+  return memberIds.some((memberId) => {
+    const memberVisited = new Set(initialVisited)
+    memberVisited.add(memberId)
+    return hasAnnouncementOrParent(
+      players.get(memberId),
+      memberVisited,
+    )
+  })
+}
+
 const readArtistText = (mediaItem: RawRecord) =>
   (Array.isArray(mediaItem.artists)
     ? mediaItem.artists
@@ -258,7 +331,15 @@ export const choosePlayerId = ({
         readPlayerState(players.get(playerId) ?? {}) ===
         state,
     )
+  const withPlayingMusic = known.find((playerId) => {
+    const entry = players.get(playerId) ?? {}
+    return (
+      readPlayerState(entry) === "playing" &&
+      !isPlayerAnnouncing({ player: entry, players })
+    )
+  })
   return (
+    withPlayingMusic ??
     withState("playing") ??
     withState("paused") ??
     known.find(
@@ -381,13 +462,29 @@ export const buildMusicPlayerData = ({
     queue?.elapsed_time_last_updated,
   )
   const repeat = textValue(queue?.repeat_mode)
+  const isAnnouncing = player
+    ? isPlayerAnnouncing({ player, players })
+    : false
+  const queueState = textValue(queue?.state)
+  const rawPlayerState = player
+    ? readPlayerState(player)
+    : ("idle" as const)
+  const playerState =
+    isAnnouncing &&
+    rawPlayerState === "playing" &&
+    queueState !== "playing"
+      ? queueState === "paused"
+        ? ("paused" as const)
+        : ("idle" as const)
+      : rawPlayerState
   return {
     ...(player
       ? {
           player: {
             id: textValue(player.player_id),
             name: readPlayerName(player),
-            state: readPlayerState(player),
+            state: playerState,
+            ...(isAnnouncing ? { isAnnouncing: true } : {}),
             ...(volume !== undefined
               ? {
                   volume: Math.min(

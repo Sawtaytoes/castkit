@@ -1,4 +1,5 @@
 # CastKit decision records
+- [2026-12-10: Announcements take fullscreen focus instead of song metadata](2026-12-10-announcements-take-fullscreen-focus-instead-of-song-metadata.md)
 - [2026-12-10: Printer Status tests cover real panel shapes and fit helpers instead of every pixel cutoff](2026-12-10-printer-status-tests-cover-real-panels-and-fit-helpers-not-every-pixel-cutoff.md)
 - [2026-12-10: Roomy compact music cards show larger artwork and full controls](2026-12-10-roomy-compact-music-cards-show-larger-artwork-and-full-controls.md)
 - [2026-12-10: New tracks take temporary fullscreen focus in compact music](2026-12-10-new-tracks-take-temporary-fullscreen-focus-in-compact-music.md)

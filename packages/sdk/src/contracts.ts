@@ -26,6 +26,7 @@ export const CONTRACT_TYPES = [
   "ams.v1",
   "cutters.v1",
   "music-player.v1",
+  "announcements.v1",
 ] as const
 /** An independently configured provider; secrets never belong in this DTO. */
 export type SourceDefinition = {
@@ -538,6 +539,7 @@ const musicPlayer = z.object({
       id: z.string().min(1),
       name: z.string(),
       state: musicPlayerState,
+      isAnnouncing: z.boolean().optional(),
       volume: finiteNumber.min(0).max(100).optional(),
       isMuted: z.boolean().optional(),
       isGroup: z.boolean(),
@@ -604,6 +606,28 @@ const musicPlayer = z.object({
     })
     .optional(),
 })
+/**
+ * A spoken or visual announcement that temporarily claims fullscreen focus on
+ * instant displays instead of surfacing music track metadata.
+ */
+const announcement = z.object({
+  id: z.string().min(1).max(200),
+  message: z.string().min(1).max(2000),
+  title: z.string().max(200).optional(),
+  target: z.string().max(200).optional(),
+  targets: z
+    .array(z.string().min(1).max(200))
+    .max(50)
+    .optional(),
+  atMs: finiteNumber,
+  durationSeconds: finiteNumber
+    .positive()
+    .max(30)
+    .optional(),
+})
+const announcements = z.object({
+  current: announcement.optional(),
+})
 export const builtinContractSchemas = {
   "recipe.v1": z.union([
     recipeDisplaySchema,
@@ -612,6 +636,7 @@ export const builtinContractSchemas = {
   "ams.v1": z.object({ printers: z.array(spoolsPrinter) }),
   "cutters.v1": z.object({ cutters: z.array(cutter) }),
   "music-player.v1": musicPlayer,
+  "announcements.v1": announcements,
   "now-playing.v1": nowPlaying,
   "queue.v1": z.object({
     items: z.array(

@@ -1,3 +1,4 @@
+import { defined } from "@castkit/sdk/defined"
 import { expect, test } from "vitest"
 import { buildMusicPlayer } from "../__fixtures__/buildMusicPlayer.ts"
 import {
@@ -142,6 +143,89 @@ test("observeTrackPlayback ignores pause/resume of the same track, triggers afte
     isChannelReady: true,
   })
   expect(restarted.isNewPlayingTrack).toBe(true)
+})
+
+test("observeTrackPlayback suppresses track spotlight during announcements and post-announcement resume of the same track", () => {
+  const baseTime = 1_700_000_000_000
+  const initial = observeTrackPlayback({
+    previous: { hasInitialized: false },
+    data: playingTrack(12),
+    isChannelReady: true,
+    nowMs: baseTime,
+  })
+
+  // Announcement starts while track 12 was playing.
+  const baseTrack = playingTrack(12, "playing")
+  const announcing = observeTrackPlayback({
+    previous: initial.next,
+    data: {
+      ...baseTrack,
+      player: {
+        ...defined(baseTrack.player),
+        isAnnouncing: true,
+      },
+    },
+    isChannelReady: true,
+    isAnnouncementActive: true,
+    nowMs: baseTime + 1_000,
+  })
+  expect(announcing.isNewPlayingTrack).toBe(false)
+  expect(announcing.next.lastPlayedTrackKey).toBe(
+    "desk-group:row-12",
+  )
+
+  // Music Assistant briefly goes idle right after the announcement ends.
+  const briefIdle = observeTrackPlayback({
+    previous: announcing.next,
+    data: {
+      ...playingTrack(12, "idle"),
+      current: undefined,
+    },
+    isChannelReady: true,
+    isAnnouncementActive: false,
+    lastAnnouncementAtMs: baseTime + 5_000,
+    nowMs: baseTime + 6_000,
+  })
+  expect(briefIdle.isNewPlayingTrack).toBe(false)
+  expect(briefIdle.next.lastPlayedTrackKey).toBe(
+    "desk-group:row-12",
+  )
+
+  // Resuming the same song inside the grace window does not re-trigger track spotlight.
+  const resumedSame = observeTrackPlayback({
+    previous: briefIdle.next,
+    data: playingTrack(12, "playing"),
+    isChannelReady: true,
+    isAnnouncementActive: false,
+    lastAnnouncementAtMs: baseTime + 5_000,
+    nowMs: baseTime + 7_000,
+  })
+  expect(resumedSame.isNewPlayingTrack).toBe(false)
+
+  // Switching to a genuinely new song after the announcement still triggers spotlight.
+  const nextSong = observeTrackPlayback({
+    previous: resumedSame.next,
+    data: playingTrack(13, "playing"),
+    isChannelReady: true,
+    isAnnouncementActive: false,
+    lastAnnouncementAtMs: baseTime + 5_000,
+    nowMs: baseTime + 8_000,
+  })
+  expect(nextSong.isNewPlayingTrack).toBe(true)
+
+  // Idle after the grace window clears the baseline normally.
+  const laterIdle = observeTrackPlayback({
+    previous: nextSong.next,
+    data: {
+      ...playingTrack(13, "idle"),
+      current: undefined,
+    },
+    isChannelReady: true,
+    isAnnouncementActive: false,
+    lastAnnouncementAtMs: baseTime + 5_000,
+    nowMs: baseTime + 30_000,
+  })
+  expect(laterIdle.next.lastPlayedTrackKey).toBeUndefined()
 })
 
 test("computeSpotlightClipInset and computeArtworkFlipTransform calculate exact landing geometry", () => {

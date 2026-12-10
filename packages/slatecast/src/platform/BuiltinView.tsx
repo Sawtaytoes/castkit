@@ -430,6 +430,25 @@ export const BuiltinView = ({
           onAction={onAction}
         />
       )
+    case "announcements": {
+      const announcements =
+        data as ContractData["announcements.v1"]
+      const current = announcements.current
+      return (
+        <div class="announcement-standalone">
+          <strong>
+            {current?.title || "Announcements"}
+          </strong>
+          <p>
+            {current?.message ||
+              "Listening for announcements"}
+          </p>
+          {current?.target ? (
+            <small>{current.target}</small>
+          ) : null}
+        </div>
+      )
+    }
     case "timers":
       return (
         <TimersView

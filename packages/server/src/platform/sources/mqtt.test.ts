@@ -132,3 +132,50 @@ test("Now Playing MQTT roundtrips its selected media entity", () => {
   ).not.toHaveProperty("entityId")
   adapter.dispose()
 })
+
+test("announcements MQTT normalizes both flat and wrapped payloads", () => {
+  const flat = normalizeMqttPayload({
+    type: "announcements.v1",
+    data: {
+      id: "ann-1",
+      message: "Dinner is ready.",
+      target: "All Speakers",
+      targets: ["media_player.all_speakers"],
+      atMs: 1_700_000_000_000,
+      durationSeconds: 10,
+    },
+  })
+  expect(
+    builtinContractSchemas["announcements.v1"].parse(flat),
+  ).toEqual({
+    current: {
+      id: "ann-1",
+      message: "Dinner is ready.",
+      target: "All Speakers",
+      targets: ["media_player.all_speakers"],
+      atMs: 1_700_000_000_000,
+      durationSeconds: 10,
+    },
+  })
+
+  const wrapped = normalizeMqttPayload({
+    type: "announcements.v1",
+    data: {
+      current: {
+        message: "The 3D print is finished.",
+        title: "Workshop",
+      },
+    },
+  })
+  const parsedWrapped =
+    builtinContractSchemas["announcements.v1"].parse(
+      wrapped,
+    )
+  expect(parsedWrapped.current?.message).toBe(
+    "The 3D print is finished.",
+  )
+  expect(parsedWrapped.current?.title).toBe("Workshop")
+  expect(parsedWrapped.current?.id.length).toBeGreaterThan(
+    0,
+  )
+})
