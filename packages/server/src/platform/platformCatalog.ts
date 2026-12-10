@@ -877,6 +877,12 @@ const viewSpecs: ViewSpec[] = [
         type: "number",
         defaultValue: 2,
       },
+      {
+        key: "trackFocusSeconds",
+        label: "New track focus (seconds, compact view)",
+        type: "number",
+        defaultValue: 4,
+      },
     ],
   },
   {

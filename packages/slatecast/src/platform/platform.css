@@ -3373,8 +3373,10 @@ html[data-repaint="instant"]
   .kids-points-open:active {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
-/* A child opened from the summary strip covers the whole composition. */
-.platform-layout:has(> .kids-points-overlay) {
+/* A child opened from the summary strip or a track spotlight covers the whole composition. */
+.platform-layout:has(
+  > :is(.kids-points-overlay, .music-track-spotlight)
+) {
   position: relative;
 }
 .kids-points-overlay {

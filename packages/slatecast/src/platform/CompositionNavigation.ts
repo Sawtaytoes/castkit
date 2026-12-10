@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from "preact/hooks"
 export const CompositionNavigation = createContext<
   | {
       isDetailFocused?: boolean
+      hasActiveDetailFocus?: boolean
       navigate: (
         update: () => void,
         isDetailOpen: boolean,

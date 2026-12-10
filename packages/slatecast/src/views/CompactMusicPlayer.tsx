@@ -1,6 +1,7 @@
 import type { ComponentProps } from "preact"
 import {
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,6 +14,19 @@ import { safeMediaUrl } from "../platform/protocol.ts"
 import { getCompactMusicLayout } from "./compactMusicLayout.ts"
 import { MusicPlayer } from "./MusicPlayer.tsx"
 import { splitQueue } from "./musicPlayerModel.ts"
+import {
+  type SpotlightPhase,
+  type SpotlightTrack,
+  TrackSpotlight,
+} from "./TrackSpotlight.tsx"
+import {
+  DEFAULT_TRACK_FOCUS_SECONDS,
+  getTrackSpotlightKey,
+  observeTrackPlayback,
+  readTrackFocusSeconds,
+  TrackObservationContext,
+  type TrackPlaybackObservation,
+} from "./trackSpotlight.ts"
 import { useTrackAccent } from "./useTrackAccent.ts"
 import "./compactMusicPlayer.css"
 
@@ -24,15 +38,27 @@ export const CompactMusicPlayer = ({
   isExpanded: isControlledExpanded,
   onExpandedChange,
   sourceNotice,
+  trackFocusSeconds = DEFAULT_TRACK_FOCUS_SECONDS,
+  observationKey,
+  isSourceReady = true,
   ...playerOptions
 }: ComponentProps<typeof MusicPlayer> & {
   isExpanded?: boolean
   onExpandedChange?: (isExpanded: boolean) => void
   sourceNotice?: string
+  trackFocusSeconds?: number
+  observationKey?: string
+  isSourceReady?: boolean
 }) => {
   const navigation = useContext(CompositionNavigation)
+  const observationStore = useContext(
+    TrackObservationContext,
+  )
   const isVisible = useCompositionVisibility()
-  const { isInteractive } = useDisplayProperties()
+  const { isInteractive, repaint } = useDisplayProperties()
+  const focusSeconds = readTrackFocusSeconds(
+    trackFocusSeconds,
+  )
   const [isInternallyExpanded, setExpanded] =
     useState(false)
   const isExpanded =
@@ -41,6 +67,21 @@ export const CompactMusicPlayer = ({
     getCompactMusicLayout({ width: 0, height: 0 }),
   )
   const element = useRef<HTMLElement>(null)
+  const [overlayHost, setOverlayHost] = useState<
+    HTMLElement | undefined
+  >()
+  const localObservation = useRef<TrackPlaybackObservation>(
+    { hasInitialized: false },
+  )
+  const hasMeasuredVisibleCard = useRef(false)
+  const [spotlight, setSpotlight] = useState<
+    | {
+        track: SpotlightTrack
+        phase: SpotlightPhase
+        hasVisibleCardBefore: boolean
+      }
+    | undefined
+  >()
   const release = useRef(navigation?.release)
   release.current = navigation?.release
   const expandedAtUnmount = useRef(isExpanded)
@@ -113,6 +154,155 @@ export const CompactMusicPlayer = ({
       observer.disconnect()
     }
   }, [isVisible, isExpanded])
+  useLayoutEffect(() => {
+    setOverlayHost(
+      element.current?.closest<HTMLElement>(
+        ".platform-layout",
+      ) ?? undefined,
+    )
+  }, [isExpanded])
+  useEffect(() => {
+    if (!isVisible) {
+      localObservation.current = { hasInitialized: false }
+      hasMeasuredVisibleCard.current = false
+      setSpotlight(undefined)
+      return
+    }
+    const previous =
+      observationStore && observationKey
+        ? (observationStore.get(observationKey) ?? {
+            hasInitialized: false,
+          })
+        : localObservation.current
+    const { next, isNewPlayingTrack } =
+      observeTrackPlayback({
+        previous,
+        data,
+        isChannelReady: isSourceReady,
+      })
+    localObservation.current = next
+    if (observationStore && observationKey) {
+      observationStore.set(observationKey, next)
+    }
+    const container = element.current
+    const targetCard =
+      container?.closest<HTMLElement>(
+        ".platform-panel[data-spec='music-player'], .idle-dashboard-music",
+      ) ?? container
+    const targetBounds = targetCard?.getBoundingClientRect()
+    const isCardLaidOut = Boolean(
+      targetBounds &&
+        targetBounds.width > 0 &&
+        targetBounds.height > 0,
+    )
+    const hasVisibleCardBefore =
+      hasMeasuredVisibleCard.current
+    hasMeasuredVisibleCard.current = isCardLaidOut
+    const current = data?.current
+    const trackKey = getTrackSpotlightKey(data)
+    const isSpotlightEligible =
+      repaint === "instant" &&
+      focusSeconds > 0 &&
+      !isExpanded &&
+      !navigation?.hasActiveDetailFocus &&
+      data?.player?.state === "playing" &&
+      Boolean(current) &&
+      Boolean(trackKey) &&
+      isCardLaidOut &&
+      Boolean(
+        overlayHost ??
+          container?.closest<HTMLElement>(
+            ".platform-layout",
+          ),
+      )
+    if (
+      !isNewPlayingTrack ||
+      !isSpotlightEligible ||
+      !current ||
+      !trackKey
+    ) {
+      return
+    }
+    const nextTrack: SpotlightTrack = {
+      key: trackKey,
+      title: current.title || "Now playing",
+      artist: current.artist,
+      album: current.album,
+      artworkPath: current.artworkPath,
+    }
+    setSpotlight((active) => ({
+      track: nextTrack,
+      phase: active ? "holding" : "entering",
+      hasVisibleCardBefore,
+    }))
+  }, [
+    data,
+    isVisible,
+    isSourceReady,
+    isExpanded,
+    navigation?.hasActiveDetailFocus,
+    repaint,
+    focusSeconds,
+    observationKey,
+    observationStore,
+    overlayHost,
+  ])
+  useEffect(() => {
+    if (
+      spotlight &&
+      (!isVisible ||
+        isExpanded ||
+        navigation?.hasActiveDetailFocus ||
+        focusSeconds <= 0 ||
+        repaint !== "instant" ||
+        data?.player?.state !== "playing")
+    ) {
+      setSpotlight(undefined)
+    }
+  }, [
+    spotlight,
+    isVisible,
+    isExpanded,
+    navigation?.hasActiveDetailFocus,
+    focusSeconds,
+    repaint,
+    data?.player?.state,
+  ])
+  useEffect(() => {
+    if (spotlight?.phase !== "holding") {
+      return undefined
+    }
+    const timer = window.setTimeout(() => {
+      setSpotlight((current) =>
+        current
+          ? { ...current, phase: "exiting" }
+          : undefined,
+      )
+    }, focusSeconds * 1000)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [spotlight?.phase, spotlight?.track.key, focusSeconds])
+  const isSpotlightAnimated =
+    repaint === "instant" &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
+  const getSpotlightTargets = () => {
+    const container = element.current
+    const cardElement =
+      container?.closest<HTMLElement>(
+        ".platform-panel[data-spec='music-player'], .idle-dashboard-music",
+      ) ?? container
+    const artworkElement =
+      container?.querySelector<HTMLElement>(
+        ".compact-music-open img, .compact-music-art",
+      ) ?? null
+    const metadataElement =
+      container?.querySelector<HTMLElement>(
+        ".compact-music-meta",
+      ) ?? null
+    return { cardElement, artworkElement, metadataElement }
+  }
   const accent = useTrackAccent({
     trackKey: data?.current?.queueItemId ?? "",
     artworkPath: data?.current?.artworkPath,
@@ -275,6 +465,36 @@ export const CompactMusicPlayer = ({
             ))}
           </div>
         </section>
+      ) : null}
+      {spotlight && overlayHost ? (
+        <TrackSpotlight
+          track={spotlight.track}
+          accent={accent}
+          phase={spotlight.phase}
+          hasVisibleCardBefore={
+            spotlight.hasVisibleCardBefore
+          }
+          isAnimated={isSpotlightAnimated}
+          overlayHost={overlayHost}
+          getTargetElements={getSpotlightTargets}
+          onEnterComplete={() =>
+            setSpotlight((current) =>
+              current?.phase === "entering"
+                ? { ...current, phase: "holding" }
+                : current,
+            )
+          }
+          onExitComplete={() => setSpotlight(undefined)}
+          onDismiss={() =>
+            setSpotlight((current) =>
+              current
+                ? current.phase === "exiting"
+                  ? undefined
+                  : { ...current, phase: "exiting" }
+                : undefined,
+            )
+          }
+        />
       ) : null}
     </section>
   )

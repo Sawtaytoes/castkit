@@ -2,13 +2,19 @@ import type { ContractData } from "@castkit/sdk/contracts"
 import { selectPanelData } from "@castkit/sdk/panelSelection"
 import { getEffectiveRepaint } from "@castkit/shared/panels/repaint"
 import type { JSX } from "preact"
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useRef, useState } from "preact/hooks"
+import {
+  getTrackSpotlightKey,
+  TrackObservationContext,
+  type TrackPlaybackObservation,
+} from "../views/trackSpotlight.ts"
 import { viewAppearance } from "./appearance.ts"
 import { CompositionDeck } from "./CompositionDeck.tsx"
 import {
   CompositionNavigation,
   useCompositionTransition,
 } from "./CompositionNavigation.ts"
+import { useCompositionVisibility } from "./CompositionVisibility.ts"
 import { DeferredHomeDashboard } from "./DeferredHomeDashboard.tsx"
 import { DisplayContext } from "./DisplayContext.ts"
 import {
@@ -158,6 +164,52 @@ export const DisplayComposition = ({
       },
     ]
   })
+  const isCompositionVisible = useCompositionVisibility()
+  const musicObservations = useRef(
+    new Map<string, TrackPlaybackObservation>(),
+  )
+  useEffect(() => {
+    if (!isCompositionVisible) {
+      musicObservations.current.clear()
+      return
+    }
+    Object.entries(snapshot.channels).forEach(
+      ([channelId, channel]) => {
+        if (
+          channel.type !== "music-player.v1" ||
+          channel.status !== "ready"
+        ) {
+          return
+        }
+        const music = channel.data as
+          | ContractData["music-player.v1"]
+          | undefined
+        const state = music?.player?.state
+        const trackKey = getTrackSpotlightKey(music)
+        const existing =
+          musicObservations.current.get(channelId)
+        if (!existing) {
+          musicObservations.current.set(channelId, {
+            hasInitialized: true,
+            lastPlayedTrackKey:
+              state === "playing" ? trackKey : undefined,
+          })
+          return
+        }
+        if (
+          existing.lastPlayedTrackKey !== undefined &&
+          (state === "idle" ||
+            state === "unavailable" ||
+            !trackKey)
+        ) {
+          musicObservations.current.set(channelId, {
+            hasInitialized: true,
+            lastPlayedTrackKey: undefined,
+          })
+        }
+      },
+    )
+  }, [isCompositionVisible, snapshot.channels])
   const [focusedKey, setFocusedKey] = useState<string>()
   const [navigationRevision, setNavigationRevision] =
     useState(0)
@@ -201,6 +253,7 @@ export const DisplayComposition = ({
       key={key}
       value={{
         isDetailFocused: focusedKey === key,
+        hasActiveDetailFocus: hasFocusedLayout,
         navigate: (update, isDetailOpen) => {
           captureNavigation()
           update()
@@ -282,40 +335,44 @@ export const DisplayComposition = ({
       value={snapshot.displayProperties}
     >
       <DisplayContext.Provider value={snapshot.target}>
-        <div
-          class="platform-layout"
-          ref={combined.element}
-          style={{
-            ...viewAppearance(snapshot.view),
-            ...(isCombined || hasFocusedLayout
-              ? combined.layout?.style
-              : {}),
-          }}
-          data-layout={layout}
-          data-navigation-focus={
-            hasFocusedLayout ? focusedKey : undefined
-          }
-          data-home-dashboard={String(isHome)}
-          data-priority-layout={String(isCombined)}
+        <TrackObservationContext.Provider
+          value={musicObservations.current}
         >
-          {snapshot.view.isActiveOnly &&
-          panels.length === 0 ? (
-            <section
-              class="platform-panel platform-nothing-active"
-              aria-label="Nothing active"
-            >
-              <p role="status">Nothing active</p>
-            </section>
-          ) : null}
-          {isHome ? (
-            <DeferredHomeDashboard
-              panels={displayedPanels}
-              renderPanel={renderPanel}
-            />
-          ) : (
-            displayedPanels.map(renderPanel)
-          )}
-        </div>
+          <div
+            class="platform-layout"
+            ref={combined.element}
+            style={{
+              ...viewAppearance(snapshot.view),
+              ...(isCombined || hasFocusedLayout
+                ? combined.layout?.style
+                : {}),
+            }}
+            data-layout={layout}
+            data-navigation-focus={
+              hasFocusedLayout ? focusedKey : undefined
+            }
+            data-home-dashboard={String(isHome)}
+            data-priority-layout={String(isCombined)}
+          >
+            {snapshot.view.isActiveOnly &&
+            panels.length === 0 ? (
+              <section
+                class="platform-panel platform-nothing-active"
+                aria-label="Nothing active"
+              >
+                <p role="status">Nothing active</p>
+              </section>
+            ) : null}
+            {isHome ? (
+              <DeferredHomeDashboard
+                panels={displayedPanels}
+                renderPanel={renderPanel}
+              />
+            ) : (
+              displayedPanels.map(renderPanel)
+            )}
+          </div>
+        </TrackObservationContext.Provider>
       </DisplayContext.Provider>
     </DisplayPropertiesContext.Provider>
   )
