@@ -1,5 +1,8 @@
 import { expect, test } from "vitest"
-import { getCompactMusicLayout } from "./compactMusicLayout.ts"
+import {
+  countVisibleQueueColumns,
+  getCompactMusicLayout,
+} from "./compactMusicLayout.ts"
 
 test("a wide desk card uses both queue columns rather than leaving its width empty", () => {
   const fit = getCompactMusicLayout({
@@ -7,9 +10,57 @@ test("a wide desk card uses both queue columns rather than leaving its width emp
     height: 219,
   })
   expect(fit.isWide).toBe(true)
+  expect(fit.hasRichControls).toBe(false)
+  expect(fit.hasVolumeControls).toBe(false)
   expect(fit.artworkSize).toBe(144)
   expect(fit.queueColumns).toBe(2)
   expect(fit.queueCount).toBe(6)
+})
+
+test("tall wide cards enlarge artwork and unlock waveform, transport, volume, and speaker controls", () => {
+  const mediumTall = getCompactMusicLayout({
+    width: 1380,
+    height: 280,
+  })
+  expect(mediumTall.isWide).toBe(true)
+  expect(mediumTall.hasRichControls).toBe(true)
+  expect(mediumTall.hasVolumeControls).toBe(false)
+  expect(mediumTall.artworkSize).toBeGreaterThan(200)
+  expect(mediumTall.queueColumns).toBe(3)
+
+  const large = getCompactMusicLayout({
+    width: 1860,
+    height: 430,
+  })
+  expect(large.hasRichControls).toBe(true)
+  expect(large.hasVolumeControls).toBe(true)
+  expect(large.primaryWidth).toBe(744)
+  expect(large.artworkSize).toBeGreaterThanOrEqual(320)
+  expect(large.queueColumns).toBe(4)
+})
+
+test("countVisibleQueueColumns avoids empty trailing columns when fewer upcoming tracks exist", () => {
+  expect(
+    countVisibleQueueColumns({
+      maxColumns: 5,
+      rowCount: 6,
+      itemCount: 12,
+    }),
+  ).toBe(2)
+  expect(
+    countVisibleQueueColumns({
+      maxColumns: 4,
+      rowCount: 6,
+      itemCount: 30,
+    }),
+  ).toBe(4)
+  expect(
+    countVisibleQueueColumns({
+      maxColumns: 3,
+      rowCount: 5,
+      itemCount: 0,
+    }),
+  ).toBe(1)
 })
 
 test("printer competition narrows the player and leaves only complete spare rows", () => {

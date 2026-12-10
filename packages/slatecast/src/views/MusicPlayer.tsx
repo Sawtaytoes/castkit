@@ -33,7 +33,7 @@ type MusicAction = (
 ) => Promise<void>
 
 /** Re-render on a timer while `isActive`, for a position that moves by itself. */
-const useNowMs = ({
+export const useNowMs = ({
   isActive,
   intervalMs,
 }: {
@@ -147,7 +147,7 @@ const IconButton = ({
  * Music Assistant plays a player that has no queue yet through the player's
  * own command. The rest act on the queue, so they wait for one.
  */
-const Transport = ({
+export const Transport = ({
   data,
   isControlEnabled,
   onAction,
@@ -210,7 +210,7 @@ const Transport = ({
  * point seeks there; dragging moves the position and the time label with
  * the pointer and seeks once, on release.
  */
-const SeekBar = ({
+export const SeekBar = ({
   data,
   positionSeconds,
   isControlEnabled,
@@ -446,7 +446,8 @@ const SeekBar = ({
   )
 }
 
-const Volume = ({
+/** Volume slider with mute glyph and numeric readout. */
+export const Volume = ({
   data,
   isControlEnabled,
   onAction,
@@ -503,7 +504,7 @@ const Volume = ({
  * speakers with it. Sync is offered only where Music Assistant can group
  * the player; otherwise its members are listed as status.
  */
-const PlayerChip = ({
+export const PlayerChip = ({
   data,
   isControlEnabled,
   onAction,

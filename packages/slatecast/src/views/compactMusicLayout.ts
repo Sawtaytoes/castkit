@@ -4,6 +4,10 @@ export const COMPACT_MUSIC_HEIGHT = 112
 export const COMPACT_QUEUE_HEADING_HEIGHT = 26
 /** Only complete queue rows may consume the remaining card height. */
 export const COMPACT_QUEUE_ROW_HEIGHT = 40
+/** Wide height threshold that promotes large side artwork, waveform, and full transport. */
+export const RICH_COMPACT_MUSIC_HEIGHT = 260
+/** Wide height threshold that also shows volume and speaker-group controls. */
+export const FULL_CONTROLS_COMPACT_MUSIC_HEIGHT = 305
 
 /** The rendered card and composition scorer use the same two-dimensional budget. */
 export const getCompactMusicLayout = ({
@@ -15,7 +19,13 @@ export const getCompactMusicLayout = ({
 }) => {
   const isWide = width >= 720
   const isRoomy = height >= 170
-  const primaryWidth = Math.min(480, width * 0.4)
+  const hasRichControls =
+    isWide && height >= RICH_COMPACT_MUSIC_HEIGHT
+  const hasVolumeControls =
+    isWide && height >= FULL_CONTROLS_COMPACT_MUSIC_HEIGHT
+  const primaryWidth = hasRichControls
+    ? Math.min(760, Math.max(480, Math.round(width * 0.4)))
+    : Math.min(480, width * 0.4)
   const queueColumns = isWide
     ? Math.max(
         1,
@@ -34,21 +44,54 @@ export const getCompactMusicLayout = ({
         ),
       )
     : countCompactQueueRows(height)
+  const artworkSize = !isWide
+    ? 64
+    : hasRichControls
+      ? Math.max(
+          180,
+          Math.min(
+            340,
+            height - 20,
+            Math.floor(primaryWidth * 0.44),
+          ),
+        )
+      : height > 220
+        ? Math.max(144, Math.min(196, height - 52))
+        : Math.max(
+            64,
+            Math.min(144, height - (isRoomy ? 52 : 44)),
+          )
   return {
     isWide,
     isRoomy,
+    hasRichControls,
+    hasVolumeControls,
     primaryWidth,
-    artworkSize: isWide
-      ? Math.max(
-          64,
-          Math.min(144, height - (isRoomy ? 52 : 44)),
-        )
-      : 64,
+    artworkSize,
     queueColumns,
     queueRowHeight,
     queueRows,
     queueCount: queueRows * queueColumns,
   }
+}
+
+/** Use only the columns the visible upcoming items actually fill. */
+export const countVisibleQueueColumns = ({
+  maxColumns,
+  rowCount,
+  itemCount,
+}: {
+  maxColumns: number
+  rowCount: number
+  itemCount: number
+}) => {
+  if (itemCount <= 0 || rowCount <= 0) {
+    return 1
+  }
+  return Math.max(
+    1,
+    Math.min(maxColumns, Math.ceil(itemCount / rowCount)),
+  )
 }
 
 /** Count the complete upcoming rows that fit after required player content. */

@@ -6,7 +6,10 @@ import {
 import userEvent from "@testing-library/user-event"
 import { expect, onTestFinished, test, vi } from "vitest"
 import { page } from "vitest/browser"
-import { buildMusicPlayer } from "../__fixtures__/buildMusicPlayer.ts"
+import {
+  buildMusicPlayer,
+  buildQueueItem,
+} from "../__fixtures__/buildMusicPlayer.ts"
 import { CompactMusicPlayer } from "../views/CompactMusicPlayer.tsx"
 import { pointsOverviewFixture } from "./__fixtures__/pointsOverview.ts"
 import { DisplayComposition } from "./PlatformApp.tsx"
@@ -457,4 +460,97 @@ test("expanded playback draws a waveform that arrives after opening, and keeps s
       ),
     ).toBe(true)
   })
+})
+
+test("a tall wide compact card enlarges artwork, exposes waveform, volume, and speaker controls, and drops empty queue columns", async () => {
+  const onAction = vi.fn(async () => undefined)
+  const items = Array.from({ length: 16 }, (_, offset) =>
+    buildQueueItem(9 + offset),
+  )
+  const data = buildMusicPlayer({
+    nowMs: Date.now(),
+    currentIndex: 12,
+    overrides: {
+      queue: {
+        id: "desk-group",
+        itemCount: 25,
+        currentIndex: 12,
+        isShuffled: false,
+        repeat: "all",
+        items,
+      },
+    },
+  })
+  const content = (width: number, height: number) => (
+    <main
+      class="platform"
+      style={{ width, height, padding: 0 }}
+    >
+      <CompactMusicPlayer
+        data={data}
+        layout="side-by-side"
+        isLyricsTabVisible
+        playedRowCount={2}
+        isControlEnabled
+        onAction={onAction}
+      />
+    </main>
+  )
+  const mounted = render(content(1860, 420))
+  const card = defined(
+    mounted.container.querySelector<HTMLElement>(
+      ".compact-music",
+    ),
+  )
+  await waitFor(() => {
+    expect(
+      card.getAttribute("data-has-rich-controls"),
+    ).toBe("true")
+    expect(
+      card.getAttribute("data-has-volume-controls"),
+    ).toBe("true")
+  })
+  expect(
+    card.querySelector("img")?.getBoundingClientRect()
+      .width,
+  ).toBeGreaterThanOrEqual(320)
+  expect(
+    card.style.getPropertyValue("--compact-queue-columns"),
+  ).toBe("2")
+  expect(
+    screen.getByRole("slider", { name: "Seek" }),
+  ).toBeVisible()
+  expect(
+    screen.getByRole("slider", { name: "Volume" }),
+  ).toBeVisible()
+  expect(
+    screen.getByRole("button", { name: /Desk Speakers/ }),
+  ).toBeVisible()
+  const cardBounds = card.getBoundingClientRect()
+  Array.from(
+    card.querySelectorAll(
+      ".music-transport button, .compact-music-footer button",
+    ),
+  ).forEach((button) => {
+    expect(
+      button.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(cardBounds.bottom)
+  })
+  await userEvent.click(
+    screen.getByRole("button", {
+      name: "Remove from favorites",
+    }),
+  )
+  expect(onAction).toHaveBeenCalledWith("favorite", {
+    isFavorite: false,
+  })
+  mounted.rerender(content(969, 219))
+  await waitFor(() =>
+    expect(
+      card.getAttribute("data-has-rich-controls"),
+    ).toBe("false"),
+  )
+  expect(
+    screen.queryByRole("slider", { name: "Seek" }),
+  ).toBeNull()
 })
