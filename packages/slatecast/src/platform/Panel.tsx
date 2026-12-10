@@ -184,6 +184,29 @@ export const Panel = ({
     !source ||
     source.data === null ||
     source.data === undefined
+  const musicPlayerProps = {
+    data:
+      (source?.data as
+        | ContractData["music-player.v1"]
+        | undefined) ?? null,
+    layout: (panel.settings.layout === "wide-waveform"
+      ? "wide-waveform"
+      : "side-by-side") as "side-by-side" | "wide-waveform",
+    isLyricsTabVisible:
+      panel.settings.isLyricsTabVisible !== false,
+    playedRowCount:
+      typeof panel.settings.playedRowCount === "number"
+        ? Math.min(
+            10,
+            Math.max(0, panel.settings.playedRowCount),
+          )
+        : 2,
+    isControlEnabled:
+      isControlEnabled &&
+      properties.isInteractive &&
+      isSourceReady,
+    onAction: requestAction,
+  }
   return (
     <section
       class="platform-panel"
@@ -321,31 +344,7 @@ export const Panel = ({
         ) : panel.specId === "music-player" ? (
           isCompactMusic ? (
             <CompactMusicPlayer
-              data={
-                (source?.data as
-                  | ContractData["music-player.v1"]
-                  | undefined) ?? null
-              }
-              layout={
-                panel.settings.layout === "wide-waveform"
-                  ? "wide-waveform"
-                  : "side-by-side"
-              }
-              isLyricsTabVisible={
-                panel.settings.isLyricsTabVisible !== false
-              }
-              playedRowCount={
-                typeof panel.settings.playedRowCount ===
-                "number"
-                  ? Math.min(
-                      10,
-                      Math.max(
-                        0,
-                        panel.settings.playedRowCount,
-                      ),
-                    )
-                  : 2
-              }
+              {...musicPlayerProps}
               trackFocusSeconds={readTrackFocusSeconds(
                 panel.settings.trackFocusSeconds,
               )}
@@ -353,47 +352,9 @@ export const Panel = ({
                 panel.bindings.data ?? panel.id
               }
               isSourceReady={isSourceReady}
-              isControlEnabled={
-                isControlEnabled &&
-                properties.isInteractive &&
-                isSourceReady
-              }
-              onAction={requestAction}
             />
           ) : (
-            <MusicPlayer
-              data={
-                (source?.data as
-                  | ContractData["music-player.v1"]
-                  | undefined) ?? null
-              }
-              layout={
-                panel.settings.layout === "wide-waveform"
-                  ? "wide-waveform"
-                  : "side-by-side"
-              }
-              isLyricsTabVisible={
-                panel.settings.isLyricsTabVisible !== false
-              }
-              playedRowCount={
-                typeof panel.settings.playedRowCount ===
-                "number"
-                  ? Math.min(
-                      10,
-                      Math.max(
-                        0,
-                        panel.settings.playedRowCount,
-                      ),
-                    )
-                  : 2
-              }
-              isControlEnabled={
-                isControlEnabled &&
-                properties.isInteractive &&
-                isSourceReady
-              }
-              onAction={requestAction}
-            />
+            <MusicPlayer {...musicPlayerProps} />
           )
         ) : panel.specId === "rip-deck" ? (
           <RipDeckView
@@ -434,6 +395,10 @@ export const Panel = ({
                     layout: "side-by-side",
                     isLyricsTabVisible: true,
                     playedRowCount: 2,
+                    trackFocusSeconds:
+                      readTrackFocusSeconds(
+                        panel.settings.trackFocusSeconds,
+                      ),
                     observationKey: panel.bindings.music,
                     isSourceReady:
                       channels[panel.bindings.music]

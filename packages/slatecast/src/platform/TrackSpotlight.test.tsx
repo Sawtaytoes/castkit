@@ -461,3 +461,97 @@ test("open detail navigation suppresses temporary track focus", async () => {
     ),
   ).toBeNull()
 })
+
+test("idle dashboard respects trackFocusSeconds and dismisses on Escape", async () => {
+  const original = {
+    width: window.innerWidth,
+    height: window.innerHeight,
+  }
+  onTestFinished(() =>
+    page.viewport(original.width, original.height),
+  )
+  await page.viewport(1024, 600)
+  const buildIdleSnapshot = (
+    currentIndex: number,
+    trackFocusSeconds: number,
+  ): DisplaySnapshot => {
+    const base = overviewSnapshot({ currentIndex })
+    return {
+      ...base,
+      view: {
+        ...base.view,
+        layout: "single",
+        isActiveOnly: false,
+        panels: [
+          {
+            id: "room",
+            specId: "idle-dashboard",
+            bindings: {
+              data: "agenda",
+              points: "points",
+              music: "music",
+            },
+            settings: {
+              hour12: true,
+              timeZone: "America/Chicago",
+              trackFocusSeconds,
+            },
+          },
+        ],
+      },
+      panelActivity: { room: true },
+      channels: {
+        ...base.channels,
+        agenda: {
+          id: "agenda",
+          type: "agenda.v1",
+          status: "ready",
+          data: { events: [] },
+        },
+      },
+    }
+  }
+  const disabled = render(
+    renderComposition(buildIdleSnapshot(12, 0)),
+  )
+  await document.fonts.ready
+  await screen.findByRole("button", {
+    name: "Open full music player and queue",
+  })
+  disabled.rerender(
+    renderComposition(buildIdleSnapshot(13, 0)),
+  )
+  expect(
+    disabled.container.querySelector(
+      ".music-track-spotlight",
+    ),
+  ).toBeNull()
+  disabled.unmount()
+
+  const enabled = render(
+    renderComposition(buildIdleSnapshot(12, 5)),
+  )
+  await screen.findByRole("button", {
+    name: "Open full music player and queue",
+  })
+  enabled.rerender(
+    renderComposition(buildIdleSnapshot(13, 5)),
+  )
+  await waitFor(() =>
+    expect(
+      enabled.container.querySelector(
+        ".music-track-spotlight",
+      ),
+    ).not.toBeNull(),
+  )
+  await userEvent.keyboard("{Escape}")
+  await waitFor(
+    () =>
+      expect(
+        enabled.container.querySelector(
+          ".music-track-spotlight",
+        ),
+      ).toBeNull(),
+    { timeout: 3000 },
+  )
+})
