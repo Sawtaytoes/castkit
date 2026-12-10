@@ -106,6 +106,7 @@ export const isChannelActive = (
       )
     }
     case "announcements.v1":
+    case "camera-alert.v1":
       return false
     case "queue.v1":
       return (
@@ -136,6 +137,13 @@ export const isPanelActive = ({
 }): boolean | undefined => {
   // Optional feeds cannot make a clock-bearing dashboard itself idle.
   if (panel.specId === "idle-dashboard") return undefined
+  // A camera-alert bound to an alert trigger renders as an overlay, never a grid panel.
+  if (
+    panel.specId === "camera-alert" &&
+    panel.bindings.alert
+  ) {
+    return false
+  }
   const channelId =
     panel.bindings.data ?? Object.values(panel.bindings)[0]
   return channelId === undefined

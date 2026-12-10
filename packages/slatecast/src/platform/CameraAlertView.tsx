@@ -1,5 +1,6 @@
 import type { ContractData } from "@castkit/sdk/contracts"
 import { useEffect, useState } from "preact/hooks"
+import { ICON_PATHS, Icon } from "../Icon.tsx"
 import { CameraImage } from "./CameraImage.tsx"
 import { CameraSnapshot } from "./CameraSnapshot.tsx"
 import { useDisplayProperties } from "./displayProperties.ts"
@@ -10,10 +11,12 @@ export const CameraAlertView = ({
   data,
   settings,
   snapshots,
+  onDismiss,
 }: {
   data: ContractData["cameras.v1"]
   settings: Record<string, unknown>
   snapshots?: ContractData["cameras.v1"]
+  onDismiss?: () => void
 }) => {
   const { repaint, properties } = useDisplayProperties()
   const camera = data.cameras[0]
@@ -49,9 +52,30 @@ export const CameraAlertView = ({
     >
       <header>
         <strong>{label}</strong>
-        <span>
-          {hasVideo && isVideoReady ? "Live" : "Snapshots"}
-        </span>
+        {onDismiss ? (
+          <div class="camera-alert-header-actions">
+            <span>
+              {hasVideo && isVideoReady
+                ? "Live"
+                : "Snapshots"}
+            </span>
+            <button
+              type="button"
+              class="camera-alert-dismiss"
+              aria-label={`Dismiss ${label}`}
+              onClick={onDismiss}
+            >
+              <Icon path={ICON_PATHS.close} size="16px" />
+              <span>Dismiss</span>
+            </button>
+          </div>
+        ) : (
+          <span>
+            {hasVideo && isVideoReady
+              ? "Live"
+              : "Snapshots"}
+          </span>
+        )}
       </header>
       <div class="camera-alert-media">
         {snapshotUrl && (!hasVideo || !isVideoReady) ? (

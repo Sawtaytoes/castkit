@@ -87,6 +87,35 @@ export const normalizeMqttPayload = ({
       },
     }
   }
+  if (
+    type === "camera-alert.v1" &&
+    typeof raw.isActive === "boolean"
+  ) {
+    const id = textValue(raw.id).trim().slice(0, 200)
+    const label = textValue(raw.label).trim().slice(0, 200)
+    const reason = textValue(raw.reason)
+      .trim()
+      .slice(0, 200)
+    const atMs = finiteNumber(raw.atMs)
+    const durationSeconds = finiteNumber(
+      raw.durationSeconds,
+    )
+    const expiresAtMs = finiteNumber(raw.expiresAtMs)
+    return {
+      isActive: raw.isActive,
+      ...(id ? { id } : {}),
+      ...(label ? { label } : {}),
+      ...(reason ? { reason } : {}),
+      ...(atMs !== undefined ? { atMs } : {}),
+      ...(durationSeconds !== undefined &&
+      durationSeconds > 0
+        ? {
+            durationSeconds: Math.min(300, durationSeconds),
+          }
+        : {}),
+      ...(expiresAtMs !== undefined ? { expiresAtMs } : {}),
+    }
+  }
   const schema =
     builtinContractSchemas[
       type as keyof typeof builtinContractSchemas

@@ -7,6 +7,7 @@ type Props = {
   settings: Record<string, unknown>
   isAlert?: boolean
   snapshots?: ContractData["cameras.v1"]
+  onDismiss?: () => void
 }
 /** Load the camera wall only when a camera panel is present on the display. */
 export const DeferredCamerasView = (props: Props) => {

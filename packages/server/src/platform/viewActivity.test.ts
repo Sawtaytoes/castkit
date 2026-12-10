@@ -493,4 +493,41 @@ test("music announcements do not mark music or announcements channels active in 
       }),
     ),
   ).toBe(false)
+  expect(
+    isChannelActive(
+      channel("camera-alert.v1", {
+        isActive: true,
+        id: "cam-1",
+        atMs: Date.now(),
+        durationSeconds: 30,
+      }),
+    ),
+  ).toBe(false)
+  const overlayView = view([{ id: "camera-alert" }])
+  defined(overlayView.panels[0]).bindings = {
+    data: "entrance-camera",
+    alert: "entrance-alert",
+  }
+  expect(
+    getPanelActivity({
+      view: overlayView,
+      channels: {
+        "entrance-camera": channel("cameras.v1", {
+          cameras: [
+            {
+              id: "camera.entrance",
+              name: "Entrance",
+              url: "/media/entrance",
+            },
+          ],
+        }),
+        "entrance-alert": channel("camera-alert.v1", {
+          isActive: true,
+          id: "cam-1",
+          atMs: Date.now(),
+          durationSeconds: 30,
+        }),
+      },
+    }),
+  ).toEqual({ "camera-alert": false })
 })

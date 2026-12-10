@@ -1,0 +1,52 @@
+/* Priority fullscreen camera alert overlay above announcements and track focus. */
+.camera-alert-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--bg, #0d1118);
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--accent) 44%,
+      var(--color-border-subtle)
+    );
+  box-shadow: 0 20px 56px rgb(0 0 0 / 50%);
+}
+.camera-alert-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.camera-alert-header-actions > span {
+  color: var(--fg-dim);
+  font-size: 0.75em;
+}
+.platform button.camera-alert-dismiss {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.platform button.camera-alert-dismiss:hover {
+  background: color-mix(
+    in srgb,
+    var(--accent) 22%,
+    var(--surface)
+  );
+}
+.platform button.camera-alert-dismiss:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
