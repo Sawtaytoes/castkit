@@ -1,10 +1,8 @@
 import type { PrinterJob } from "@castkit/shared/viewData/types"
-import { computed } from "@preact/signals"
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "preact/hooks"
@@ -46,7 +44,6 @@ import {
   type PrinterLayout,
 } from "./printerRowFit.ts"
 import { useDialogFocus } from "./useDialogFocus.ts"
-import { useKeepFocusByKey } from "./useKeepFocusByKey.ts"
 
 /**
  * Printer Status: one column per printer that Home Assistant calls active.
@@ -102,54 +99,15 @@ const PRINTER_STATUS_HORIZONTAL_PADDING = 52
 
 /**
  * A row drops its Layer, Finishes and Filament tiles at this width of the
- * view's content box or less. The view also drops them, at any width, when
- * a drawn row's state word would be cut: no fixed width holds the widest
- * facts in every font a panel may fall back to.
+ * view's content box or less.
  */
 export const PRINTER_ROW_FACTS_MIN_WIDTH = 1048
 
 /**
  * The width of the view's content box, the box its container queries see.
  * Computed sizes, not `clientWidth`: they keep the fraction of a pixel the
- * container queries see, so a 300.31 px view is not taken for a 300 px one,
- * and they ignore a turned stage's rotation.
+ * container queries see and ignore a turned stage's rotation.
  */
-/**
- * Whether an element's words run past its box, to the fraction of a pixel.
- * `scrollWidth` and `clientWidth` round, so a word 0.4 px too long reads as
- * whole while its last letters are an ellipsis. A turned stage turns both
- * boxes alike, so each is taken along its longer side, which for one line
- * of words is the line.
- */
-export const isTextCut = (element: HTMLElement) => {
-  const range = document.createRange()
-  range.selectNodeContents(element)
-  const text = range.getBoundingClientRect()
-  const box = element.getBoundingClientRect()
-  /*
-   * Chromium lays out in 1/64 px units. A word one unit over its box still
-   * draws whole ("Failed" at 37 px in 36.984 px); two units, 0.03 px, end
-   * in an ellipsis. So the line is drawn between them.
-   */
-  return (
-    Math.max(text.width, text.height) >
-    Math.max(box.width, box.height) + 0.02
-  )
-}
-
-/** A width the view measured, and the payload, height and fonts it held. */
-type MeasuredWidth = { width: number; key: object }
-
-/*
- * The clock's minute. A finish time can narrow as the clock moves ("Tue
- * 10:59p" becomes "10:59p" once it is today), so a width measured in one
- * minute is tried again in the next. The view reads the minute, not the
- * second, so the clock re-renders it once a minute.
- */
-const nowMinute = computed(() =>
-  Math.floor(nowMs.value / 60_000),
-)
-
 const getContentWidth = (view: HTMLElement) => {
   const viewStyle = getComputedStyle(view)
   return (
@@ -215,14 +173,11 @@ const PrinterConfirmDialog = ({
   detail,
   onCancel,
   onCommit,
-  returnFocusKey,
 }: {
   action: ConfirmedAction
   detail: string
   onCancel: () => void
   onCommit: () => void
-  /** The `data-focus-key` of the Pause or Stop that asked. */
-  returnFocusKey: string
 }) => {
   const dialog = useRef<HTMLDivElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
@@ -230,9 +185,6 @@ const PrinterConfirmDialog = ({
     dialogRef: dialog,
     initialFocusRef: cancelButton,
     onEscape: onCancel,
-    returnFocusKey,
-    // A printer's row can move into the strip, or leave, while it asks.
-    fallbackFocusKey: "printer-overflow",
   })
   return (
     <div
@@ -473,7 +425,6 @@ const PrinterCard = ({
   onClear,
   onToggleExpanded,
   onShowFilaments,
-  onStateCut,
   pendingAction,
   onRequest,
 }: {
@@ -485,23 +436,9 @@ const PrinterCard = ({
   onClear: () => void
   onToggleExpanded: () => void
   onShowFilaments: () => void
-  /** Called after any render that leaves the state word cut. */
-  onStateCut: () => void
   pendingAction: PendingAction | null
   onRequest: (action: ConfirmedAction) => void
 }) => {
-  /*
-   * After every render of this card, its own included: a clock tick that
-   * widens the finish time re-renders the card alone, and can cut the state
-   * word with no change to the view around it.
-   */
-  const stateLabelRef = useRef<HTMLSpanElement>(null)
-  useLayoutEffect(() => {
-    const label = stateLabelRef.current
-    if (label && isTextCut(label)) {
-      onStateCut()
-    }
-  })
   const clock = clockConfig.value
   const isPaused = job.state === "paused"
   const isSettled = isSettledPrinterJob(job)
@@ -581,10 +518,7 @@ const PrinterCard = ({
               class="printer-state-dot"
               aria-hidden="true"
             />
-            <span
-              ref={stateLabelRef}
-              class="printer-state-label"
-            >
+            <span class="printer-state-label">
               {STATE_LABELS[job.state]}
             </span>
           </div>
@@ -592,7 +526,6 @@ const PrinterCard = ({
         <button
           type="button"
           class="printer-job"
-          data-focus-key={`printer-job:${job.id}`}
           title={job.jobName}
           aria-haspopup={isCompact ? "dialog" : undefined}
           onClick={onToggleExpanded}
@@ -727,7 +660,6 @@ const PrinterCard = ({
                   {job.filamentText ||
                   job.filaments?.length ? (
                     <FilamentControl
-                      focusKey={`printer-filaments:${job.id}`}
                       color={job.filamentColor}
                       isExpanded={isFilamentDetailsOpen}
                       filaments={job.filaments}
@@ -757,7 +689,6 @@ const PrinterCard = ({
               <button
                 type="button"
                 class="printer-action is-pause"
-                data-focus-key={`printer-pause:${job.id}`}
                 data-castkit-target={`printer-${isPaused ? "resume" : "pause"}:${job.id}`}
                 data-is-pending={
                   pendingAction === "pause" ||
@@ -792,7 +723,6 @@ const PrinterCard = ({
               <button
                 type="button"
                 class="printer-action is-stop"
-                data-focus-key={`printer-stop:${job.id}`}
                 data-castkit-target={`printer-stop:${job.id}`}
                 data-is-pending={
                   pendingAction === "stop"
@@ -850,7 +780,6 @@ export const PrinterStatus = () => {
   }, [])
   const viewRef = useRef<HTMLDivElement>(null)
   const cardsRef = useRef<HTMLDivElement>(null)
-  useKeepFocusByKey(viewRef)
   /*
    * The card area's height, and the width of the view's content box: the box
    * the CSS container queries measure. The width is the view's, not the card
@@ -866,136 +795,6 @@ export const PrinterStatus = () => {
   }))
   const availableHeight = cardArea.height
   const hasJobs = jobs.length > 0
-  /*
-   * The widest view, so far, whose rows cut a state word with their facts
-   * drawn. The rows keep the facts folded at that width and narrower; a
-   * wider view, another height, a font that loads, or new facts tries them
-   * again.
-   */
-  const [crowded, setCrowded] =
-    useState<MeasuredWidth | null>(null)
-  /*
-   * The widest view, so far, whose rows cut a state word with their facts
-   * already folded: nothing is left to give way, so the view draws no rows
-   * there and the strip counts every printer, as a view under 188 px does.
-   * The same changes try the rows again.
-   */
-  const [rowless, setRowless] =
-    useState<MeasuredWidth | null>(null)
-  /*
-   * A font that finishes loading changes every word's width without a new
-   * size or payload, so it counts as a change too.
-   */
-  const [fontLoads, setFontLoads] = useState(0)
-  useEffect(() => {
-    const fonts = document.fonts
-    const handleLoadingDone = () => {
-      setFontLoads((count) => count + 1)
-    }
-    fonts.addEventListener("loadingdone", handleLoadingDone)
-    return () => {
-      fonts.removeEventListener(
-        "loadingdone",
-        handleLoadingDone,
-      )
-    }
-  }, [])
-  const printersPayload = printers.value
-  const cardAreaHeight = cardArea.height
-  /*
-   * New facts may fit where the old ones did not. So may another height (a
-   * row's height sizes its picture, which takes width from the rest) or
-   * another font. A width counts only under the key it was measured with,
-   * so no effect has to clear it, and a card that reports a cut in the same
-   * commit as a change keeps its report.
-   */
-  const minute = nowMinute.value
-  const measureKey = useMemo(() => {
-    void printersPayload
-    void cardAreaHeight
-    void fontLoads
-    void minute
-    return {}
-  }, [printersPayload, cardAreaHeight, fontLoads, minute])
-  const measureKeyRef = useRef(measureKey)
-  measureKeyRef.current = measureKey
-  const cardAreaWidthRef = useRef(cardArea.width)
-  cardAreaWidthRef.current = cardArea.width
-  const crowdedWidth =
-    crowded?.key === measureKey ? crowded.width : null
-  const rowlessWidth =
-    rowless?.key === measureKey ? rowless.width : null
-  /*
-   * A row whose state word is cut while the facts are drawn folds them; one
-   * cut with the facts folded draws no rows. Each card reports a cut after
-   * its own render. Each step only removes what is measured, so this cannot
-   * loop: only a wider view, another height or font, or a new payload tries
-   * the rows again.
-   */
-  const handleStateCut = useCallback(() => {
-    const view = viewRef.current
-    if (view?.dataset.layout !== "list") {
-      return
-    }
-    /*
-     * The width drawn, or the width the view lays out for if that is wider:
-     * the first render, and a turned stage, draw before the view's own
-     * measure catches up, and the record must cover the width in use or
-     * the cut stays and reports again.
-     */
-    const measured = {
-      width: Math.max(
-        getContentWidth(view),
-        cardAreaWidthRef.current,
-      ),
-      key: measureKeyRef.current,
-    }
-    // The same record again changes nothing, so a report renders no more.
-    const keepWider = (previous: MeasuredWidth | null) =>
-      previous?.key === measured.key &&
-      previous.width >= measured.width
-        ? previous
-        : measured
-    if (view.dataset.isFolded === "true") {
-      setRowless(keepWider)
-    } else {
-      setCrowded(keepWider)
-    }
-  }, [])
-  /*
-   * After every render: a strip whose first line would cut a chip's state
-   * draws no chips, only its count, as on a small round panel. A chip that
-   * says "Prepa…" names no state. The chips are drawn again first, so a
-   * wider strip or a narrower font brings them back; this is before paint,
-   * so the glass never shows the cut chip.
-   */
-  useLayoutEffect(() => {
-    const list =
-      viewRef.current?.querySelector<HTMLElement>(
-        ".printer-overflow-list",
-      )
-    if (!list) {
-      return
-    }
-    delete list.dataset.isCut
-    const isCut = Array.from(
-      list.querySelectorAll<HTMLElement>(
-        ".printer-overflow-item",
-      ),
-    ).some((item) => {
-      const state = item.querySelector<HTMLElement>(
-        ".printer-overflow-state",
-      )
-      return (
-        item.offsetTop < list.clientHeight &&
-        state !== null &&
-        isTextCut(state)
-      )
-    })
-    if (isCut) {
-      list.dataset.isCut = "true"
-    }
-  })
 
   /*
    * The card area's size decides the arrangement and how many rows finish on
@@ -1186,25 +985,17 @@ export const PrinterStatus = () => {
     availableWidth: cardArea.width,
     printerCount: jobs.length,
   })
-  const isRowless =
-    layout === "list" &&
-    rowlessWidth !== null &&
-    cardArea.width <= rowlessWidth
   const { visibleCount } =
     layout !== "list"
       ? { visibleCount: jobs.length }
-      : isRowless
-        ? { visibleCount: 0 }
-        : fitPrinterRows({
-            availableHeight,
-            availableWidth: cardArea.width,
-            printerCount: jobs.length,
-          })
+      : fitPrinterRows({
+          availableHeight,
+          availableWidth: cardArea.width,
+          printerCount: jobs.length,
+        })
   const isFolded =
     layout === "list" &&
-    (cardArea.width <= PRINTER_ROW_FACTS_MIN_WIDTH ||
-      (crowdedWidth !== null &&
-        cardArea.width <= crowdedWidth))
+    cardArea.width <= PRINTER_ROW_FACTS_MIN_WIDTH
   const visibleJobs = jobs.slice(0, visibleCount)
   const hiddenJobs = jobs.slice(visibleCount)
   const printerNoun =
@@ -1304,7 +1095,6 @@ export const PrinterStatus = () => {
             }
             job={job}
             layout={layout}
-            onStateCut={handleStateCut}
             pendingAction={pending[job.id] ?? null}
             onClear={() => {
               clear(job.id)
@@ -1338,7 +1128,6 @@ export const PrinterStatus = () => {
           <button
             type="button"
             class="printer-overflow"
-            data-focus-key="printer-overflow"
             aria-haspopup="dialog"
             onClick={() => {
               setDetails({ kind: "hidden" })
@@ -1347,11 +1136,8 @@ export const PrinterStatus = () => {
             <span class="printer-overflow-count">
               {visibleCount === 0 ? "" : "+"}
               {hiddenJobs.length}
-              <span class="printer-overflow-words">
-                {visibleCount === 0 ? " " : " more "}
-                {printerNoun}
-              </span>{" "}
-              ›
+              {visibleCount === 0 ? " " : " more "}
+              {printerNoun} ›
             </span>
             {/* The chips that fit are a glance; the rest wrap out of sight,
                 and the tap lists every one. */}
@@ -1391,8 +1177,6 @@ export const PrinterStatus = () => {
           }
           onClose={() => setFilamentDetailsId(null)}
           printerName={filamentDetailsJob.name}
-          returnFocusKey={`printer-filaments:${filamentDetailsJob.id}`}
-          fallbackFocusKey="printer-overflow"
           summary={filamentDetailsJob.filamentText}
           activeColor={filamentDetailsJob.filamentColor}
         />
@@ -1402,16 +1186,6 @@ export const PrinterStatus = () => {
           title={detailsTitle}
           printers={detailsEntries}
           onClose={closeDetails}
-          returnFocusKey={
-            details.kind === "hidden"
-              ? "printer-overflow"
-              : `printer-job:${details.printerId}`
-          }
-          fallbackFocusKey={
-            details.kind === "hidden"
-              ? undefined
-              : "printer-overflow"
-          }
         />
       ) : null}
       {confirmation && confirmedJob ? (
@@ -1423,11 +1197,6 @@ export const PrinterStatus = () => {
           }`}
           onCancel={() => setConfirmation(null)}
           onCommit={confirm}
-          returnFocusKey={`printer-${
-            confirmation.action === "stop"
-              ? "stop"
-              : "pause"
-          }:${confirmedJob.id}`}
         />
       ) : null}
     </div>
