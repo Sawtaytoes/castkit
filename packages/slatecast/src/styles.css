@@ -3523,27 +3523,6 @@ html[data-grayscale-text="true"] {
   }
 }
 
-/*
- * A strip in a view of 120 px or less, as a held view leaves on the
- * narrowest test windows, keeps only "+N ›": "more printers" goes to
- * assistive tech, as Pause and Stop's words do in a narrow row.
- */
-@container printer-status (max-width: 120px) {
-  .printer-status .printer-overflow-words {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* A first line that would cut a chip's state; see PrinterStatus.tsx. */
-.printer-overflow-list[data-is-cut="true"] {
-  display: none;
-}
-
 .printer-overflow-item[data-intent="warning"] {
   background: var(--color-intent-warning-surface);
 }
@@ -3739,8 +3718,7 @@ html[data-grayscale-text="true"] {
  * A narrower view drops the three facts first; the band, the plate and the
  * controls are what a person at the bench reads and touches. The view sets
  * `data-is-folded` at 1048 px of content or less (its width less its sides:
- * 26 px, or 32 px for four printers and up on a touch panel), and at any width where a drawn row would cut its state word: no
- * fixed width holds the widest facts in every fallback font. `:where` keeps
+ * 26 px, or 32 px for four printers and up on a touch panel). `:where` keeps
  * these rules no stronger than the narrower steps below. The details dialog
  * gives what a row drops.
  */

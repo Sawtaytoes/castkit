@@ -55,14 +55,8 @@ export const PrinterDetailsDialog = ({
   onClose,
   printers,
   title,
-  returnFocusKey,
-  fallbackFocusKey,
 }: {
   onClose: () => void
-  /** The `data-focus-key` of the control that opened the dialog. */
-  returnFocusKey?: string
-  /** The `data-focus-key` of the control that takes focus if the opener is gone. */
-  fallbackFocusKey?: string
   printers: readonly PrinterDetailsEntry[]
   title: string
 }) => {
@@ -105,48 +99,16 @@ export const PrinterDetailsDialog = ({
     }
   }, [isClosing, onClose])
 
-  /*
-   * Nothing left to list, such as every hidden printer now drawn: close. But
-   * only if the list is still empty two frames on. The view tries its rows
-   * again on a new payload or minute, drawing them all for one render before
-   * its check hides them again; the list keeps its last entries through that
-   * render and does not close. The frames read the latest list, not this
-   * render's, because an effect's cleanup runs only after the next paint.
-   */
-  const hasPrinters = printers.length > 0
-  const lastPrinters = useRef(printers)
-  const isEmptyNow = useRef(!hasPrinters)
-  isEmptyNow.current = !hasPrinters
-  if (hasPrinters) {
-    lastPrinters.current = printers
-  }
-  const shownPrinters = lastPrinters.current
-  const latestOnClose = useRef(onClose)
-  latestOnClose.current = onClose
   useEffect(() => {
-    if (hasPrinters) {
-      return undefined
+    if (printers.length === 0) {
+      onClose()
     }
-    const frameIds = { first: 0, second: 0 }
-    frameIds.first = requestAnimationFrame(() => {
-      frameIds.second = requestAnimationFrame(() => {
-        if (isEmptyNow.current) {
-          latestOnClose.current()
-        }
-      })
-    })
-    return () => {
-      cancelAnimationFrame(frameIds.first)
-      cancelAnimationFrame(frameIds.second)
-    }
-  }, [hasPrinters])
+  }, [printers.length, onClose])
 
   useDialogFocus({
     dialogRef: dialogBox,
     initialFocusRef: closeButton,
     onEscape: requestClose,
-    returnFocusKey,
-    fallbackFocusKey,
   })
 
   useBackdropClose({
@@ -154,7 +116,7 @@ export const PrinterDetailsDialog = ({
     onClose: requestClose,
   })
 
-  if (shownPrinters.length === 0) {
+  if (printers.length === 0) {
     return null
   }
 
@@ -185,7 +147,7 @@ export const PrinterDetailsDialog = ({
           <h2 id="printer-details-title">{title}</h2>
         </header>
         <ul class="filament-details-list printer-details-list">
-          {shownPrinters.map((printer) => (
+          {printers.map((printer) => (
             <li
               key={printer.id}
               class="printer-details-item"

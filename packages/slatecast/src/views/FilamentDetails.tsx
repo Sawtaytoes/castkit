@@ -9,15 +9,12 @@ import { useDragScroll } from "./useDragScroll.ts"
 /** A compact summary that opens the per-slot details for an active print. */
 export const FilamentControl = ({
   color,
-  focusKey,
   isExpanded,
   filaments,
   onClick,
   text,
 }: {
   color?: string
-  /** Names the button so focus can return to its replacement. */
-  focusKey?: string
   isExpanded: boolean
   filaments?: readonly PrinterFilamentAssignment[]
   onClick: () => void
@@ -70,7 +67,6 @@ export const FilamentControl = ({
     <button
       type="button"
       class="printer-filament-button"
-      data-focus-key={focusKey}
       aria-haspopup="dialog"
       aria-expanded={isExpanded}
       aria-controls="printer-filament-details"
@@ -288,18 +284,12 @@ export const FilamentDetailsDialog = ({
   onClose,
   printerName,
   summary,
-  returnFocusKey,
-  fallbackFocusKey,
 }: {
   /** The feed's active color, for a slot that says the summary but has none. */
   activeColor?: string
   filaments?: readonly PrinterFilamentAssignment[]
   jobName: string
   onClose: () => void
-  /** The `data-focus-key` of the control that opened the dialog. */
-  returnFocusKey?: string
-  /** The `data-focus-key` of the control that takes focus if the opener is gone. */
-  fallbackFocusKey?: string
   printerName: string
   /**
    * The feed's one-line filament text. A tile may cut it short, so the
@@ -326,8 +316,6 @@ export const FilamentDetailsDialog = ({
     dialogRef: dialogBox,
     initialFocusRef: closeButton,
     onEscape: onClose,
-    returnFocusKey,
-    fallbackFocusKey,
   })
 
   useBackdropClose({

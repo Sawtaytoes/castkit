@@ -319,13 +319,7 @@ Approved by the owner on 2026-09-28 and built on 2026-11-22
    whole or absent. In a chip the name gives way first, down to three
    letters, so a hidden `Failed` still reads in words; a tap on the strip lists every hidden printer with its
    state, job name and fault. A view of 300 px or less draws only the count,
-   because no chip fits beside it. So does a strip whose first line would
-   cut a chip's state, as a wide fallback font can on a small panel: a
-   chip that says `Prepa…` names no state. The view checks after every
-   render, chips drawn, so a wider strip or a narrower font brings them back.
-   A count alone wraps onto a second line where a wide font needs it, and in
-   a view of 120 px or less, as a held view leaves on the narrowest windows,
-   it reads `+5 ›`, with `more printers` kept for assistive tech.
+   because no chip fits beside it.
    The printers keep the order Home Assistant sends.
 4. **A tap on a job name opens the details.** The 2×2 grid and the rows have
    no room to open a name in place, so the tap lists that printer's whole job
@@ -362,121 +356,38 @@ Approved by the owner on 2026-09-28 and built on 2026-11-22
    is held, the hand-back edges cover the outer 56 px at either side, so
    the view pads 56 px there, and a round panel pads as much as the square
    inside its circle does not already clear; the rows fold for the width
-   that leaves. The Pause and Stop question keeps the same clearance on a
-   touch panel, for any number of printers, so its buttons never sit under
-   an edge either; where that leaves it 160 px or less, it sets its words
-   smaller. While a view is held, the Views drawer pads its outer side 56 px
-   too, so Close and the options stay out from under the hand-back edge; a
-   narrow drawer puts Close under its title and sets smaller, a long view
-   name wraps rather than widening it, and if it wraps taller than a small
-   round panel's square, keyboard focus shows its first words, while a
-   press leaves the drawer still so the tap selects what it landed on, and a finger drag scrolls a long one
-   through the Linux WebKit touch adapter. On a round panel the drawer pads
-   its top, bottom, and outer side to the square inside the circle, so
-   Close and the options stay on the glass, and an option Tab scrolls to
-   stops inside that square too. A dialog whose opener the view
-   folded away while it was open gives focus to the nearest control around
-   the opener, in the same view, when it closes. If the opener is gone, as
-   when its row moved into the strip or its printer left the feed, focus
-   goes to the strip, or else to the view's first control, never to the
-   page. A dialog that closes on its own, as an unanswered question does
-   after 12 seconds, moves focus only if focus was still in it or nowhere,
-   so it never takes focus from the Views drawer. While the
-   Views drawer is open, the view behind it is inert, so no key reaches a
-   control the drawer covers; when it closes over a question the view
-   still has open, focus goes back into the question, even when a mouse
-   click opened the drawer and focused its edge, and a swipe a finger began before it opened
-   asks for nothing. The padding follows the
-   printer count and the hold, never the arrangement, so the arrangement it
-   measures cannot change it. A round panel pads its view to the square
-   inside the circle, so its view folds at a wider outer width. The quad needs
-   600 px of content (652 px view), and puts its picture beside the facts
-   from 1132 px (1184 px view). A turned panel folds for the width it has.
+   that leaves. The Pause and Stop question and the Views drawer keep the
+   same edge clearance on a touch panel. While the Views drawer is open,
+   the view behind it is inert, so no key reaches a control the drawer
+   covers. A round panel pads four printers and up, the dialogs, and the
+   drawer to the square inside the circle. The quad needs 600 px of content
+   (652 px view), and puts its picture beside the facts from 1132 px
+   (1184 px view). A turned panel folds for the width it has.
    A row with 1048 px of content or less (1100 px view) drops the three fact
-   blocks. A wider view drops them too while a drawn row would cut its
-   state word, as the widest facts can in a wide fallback font: no fixed
-   width holds them in every font, so the view measures the rows it draws.
-   A wider view, another height, a font that finishes loading, or the next
-   payload tries the blocks again. At 760 px or less (812 px view) it drops the number badge, so a
+   blocks. At 760 px or less (812 px view) it drops the number badge, so a
    long state word such as `Preparing` stays whole beside a name at its
    4.5 em floor. At 708 px or less (760 px view) it also drops the
    nozzle and the time left, and Pause and Stop become Lucide icons whose
-   words stay in the accessibility tree. The facts are already folded
-   there, so a state word that a wide font would cut moves onto its own
-   line under the name instead. The band is 72 px wide, and its percentage
-   shrinks from 20 px only where a wide font needs it to keep `100%`
-   inside. A settled row drops its `Finished`
-   or `Stopped at layer N` lines there too: the chip still names the state,
-   the band keeps the percentage, and the job name's dialog still gives the
-   stopped layer. Wider than that, the stopped layer's line wraps rather
-   than lose its number. The `Ended` time gives way to it in a band 180 px
-   wide or less, and in any band too short to hold it under the stopped
-   line. It gives way whole, never cut: the summary wraps it into a column
-   the band hides. In a band 180 px wide or less, a settled card's
-   percentage also shrinks with the band, to 22.5 px in the narrowest
-   150 px band, so the stopped line keeps room even in a wider fallback
-   font. At
+   words stay in the accessibility tree. The band is 72 px wide, and a
+   settled row drops its `Finished` or `Stopped at layer N` lines there too:
+   the chip still names the state, the band keeps the percentage, and the
+   job name's dialog still gives the stopped layer. Wider than that, the
+   stopped layer's line wraps rather than lose its number, and the `Ended`
+   time gives way in a band 180 px wide or less or too short to hold it. At
    388 px of content or less (440 px view) the picture goes, and the name,
-   the state and the job take a line each, so none of them is squeezed
-   away. At 300 px or less, such as a small round panel, the band moves
-   under the job as a slim fourth line and each row grows to 84 px. The state chip and the percentage always stay.
+   the state and the job take a line each. At 300 px or less, such as a
+   small round panel, the band moves under the job as a slim fourth line and
+   each row grows to 84 px. The state chip and the percentage always stay.
    A row needs 188 px of content (`PRINTER_ROW_MIN_WIDTH`), because a
    narrower row cuts `Preparing` short. A view narrower than that, such as a
    240 px round panel, draws no rows: the strip says `5 printers`, without
    `+` or `more`, and a tap lists them all. This is a stated limit in
-   [panel limits](panel-limits.md). A wider row that still cuts its state
-   word with its facts folded, as a wide fallback font can, does the same:
-   nothing is left to give way. Each card measures its state word to the
-   fraction of a pixel after every render of its own, so a clock tick that
-   widens the finish time folds the facts too; a wider view, another height
-   or font, a new payload, or the next minute tries the rows again, so a
-   finish that drops its weekday at midnight brings the facts back. On a
-   round panel, four printers and up keep to the square inside the circle,
-   and so do the dialogs. In a narrow 2×2 card, Layer and Finishes shrink
-   their type from 15 px only where the tile cannot hold `99998 / 99999` or
-   `Dec 28 10:59p` whole. The filament and hidden-printer lists lie under
-   the shell's undrawn navigation edges, as the Pause and Stop question
-   does, so a tap or pull at an edge still opens Views, swipes, or ends a
-   hold while one is open; their controls pad clear of those edges. A
-   list's title shares Close's line only while its longest word fits
-   beside Close, and otherwise takes the whole line under Close; a row's
-   words share the line with its number or swatch the same way. So a word
-   splits only if it is wider than the whole head or row, and Close is
-   never below the heading, whose place its focus never scrolls away. A
-   list 260 px wide or less, as a small round panel or a narrow held one
-   leaves, pads less and sets its title and row names smaller. A tap
-   on the backdrop closes a dialog on its
-   release, so a tap through the Linux WebKit touch adapter, which sends no
-   click, closes it too. Only a primary press that starts and lifts on the
-   backdrop closes it: a finger dragged from the backdrop into the list, a
-   finger dragged out of the list while another rests on the backdrop, or a
-   right-click, keeps it open. When a dialog closes, focus returns to the
-   control that opened it, even one tapped through the touch adapter, which
-   opens a dialog without focusing what it tapped, or, if a live update
-   replaced that control, to its replacement. Focus on a control the view draws again, such as the
-   strip on a new minute, stays on it. A control that leaves for longer,
-   such as a printer that leaves the feed, even through a quick run of
-   updates, or one the user clicked away from, does not take focus when it
-   comes back. A right-click or a drag on the focused control keeps it.
-   A tap through the touch adapter still opens the strip's list when a
-   live update redraws the strip, or the chip under the finger, between
-   press and release: the adapter hears the release even when WPE WebKit
-   sends it to a removed element, and clicks the control pressed, or its
-   replacement under the finger, only while it carries the same
-   `data-focus-key` and `data-castkit-target` it had when pressed, and is
-   what lies on top where the finger pressed or lifted. A tap never lands
-   on a different control, on Resume after a press on Pause, or under a
-   dialog that another finger opened meanwhile. A drag in a dialog follows the
-   first finger down; a second finger that touches and lifts changes
-   nothing. While the view tries its rows again, the
-   hidden-printer list keeps its entries; it closes only once no printer
-   has been hidden for two frames. In rows, Layer and Finishes keep their whole width; the
-   filament name gives way first, and the Filament tile never gets narrower
-   than its own label, or its `2 filaments` count. The facts column never
-   gets narrower than Layer, Finishes and that tile; the name's column
-   gives way to it. The count sits on the label's line and shows only when
-   the line holds both: a line too short for both moves the count, whole,
-   out of view.
+   [panel limits](panel-limits.md). The filament and hidden-printer lists
+   lie under the shell's undrawn navigation edges, scroll by finger drag on
+   Linux WebKit, and close on a primary press-and-release on the backdrop.
+   In rows, Layer and Finishes keep their whole width; the filament name
+   gives way first, and the count sits on the Filament label's line when
+   both fit.
 6. **Pause and Stop stay a fingertip tall.** Every row button is at least 48 px.
 
 ## Previews
