@@ -7,6 +7,8 @@
   flex-direction: column;
   font-size: 16px;
   --music-accent: var(--accent);
+  --music-line: var(--color-border-subtle);
+  --music-muted: var(--color-content-muted);
   border-radius: 8px;
   background: linear-gradient(
     120deg,
@@ -314,6 +316,126 @@
 .platform .compact-music-row:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* Roomy tall wide cards promote full-height artwork beside full player controls. */
+.compact-music[data-has-rich-controls="true"]
+.compact-music-primary {
+  display: grid;
+  grid-template-columns: var(--compact-art-size) minmax(
+      0,
+      1fr
+    );
+  align-items: center;
+  gap: 20px;
+  padding: 8px 12px;
+}
+.platform
+  .compact-music[data-has-rich-controls="true"]
+  .compact-music-art-open {
+  width: var(--compact-art-size);
+  height: var(--compact-art-size);
+  min-height: 0;
+  padding: 0;
+}
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-art-open
+  img,
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-art-open
+  .compact-music-art {
+  width: var(--compact-art-size);
+  height: var(--compact-art-size);
+  object-fit: cover;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 38%);
+}
+.compact-music-rich-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.platform .compact-music-meta-button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  text-align: start;
+}
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-meta {
+  gap: 2px;
+}
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-meta
+  strong {
+  font-size: clamp(20px, 1.9vw, 30px);
+  line-height: 1.15;
+}
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-meta
+  > span {
+  font-size: 17px;
+  line-height: 22px;
+}
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-meta
+  em {
+  font-size: 14px;
+  line-height: 18px;
+}
+.compact-music[data-has-rich-controls="true"] .music-seek {
+  padding-top: 4px;
+}
+.compact-music[data-has-rich-controls="true"] .music-wave {
+  height: 36px;
+}
+.compact-music[data-has-rich-controls="true"] .music-times {
+  line-height: 16px;
+}
+.compact-music[data-has-rich-controls="true"]
+  .music-transport {
+  margin-top: 0;
+}
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.compact-music[data-has-rich-controls="true"]
+  .music-player-picker {
+  justify-content: flex-start;
+}
+.compact-music[data-has-rich-controls="true"] .music-menu {
+  left: 0;
+  right: auto;
+  max-height: 220px;
+}
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-row-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+}
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-row-meta
+  > strong {
+  font-size: 16px;
+  line-height: 20px;
+}
+.compact-music[data-has-rich-controls="true"]
+  .compact-music-row-meta
+  > span {
+  font-size: 13px;
+  line-height: 17px;
 }
 
 /* Temporary fullscreen spotlight when a new song starts playing. */

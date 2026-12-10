@@ -11,9 +11,22 @@ import { CompositionNavigation } from "../platform/CompositionNavigation.ts"
 import { useCompositionVisibility } from "../platform/CompositionVisibility.ts"
 import { useDisplayProperties } from "../platform/displayProperties.ts"
 import { safeMediaUrl } from "../platform/protocol.ts"
-import { getCompactMusicLayout } from "./compactMusicLayout.ts"
-import { MusicPlayer } from "./MusicPlayer.tsx"
-import { splitQueue } from "./musicPlayerModel.ts"
+import {
+  countVisibleQueueColumns,
+  getCompactMusicLayout,
+} from "./compactMusicLayout.ts"
+import {
+  MusicPlayer,
+  PlayerChip,
+  SeekBar,
+  Transport,
+  useNowMs,
+  Volume,
+} from "./MusicPlayer.tsx"
+import {
+  readLivePositionSeconds,
+  splitQueue,
+} from "./musicPlayerModel.ts"
 import {
   type SpotlightPhase,
   type SpotlightTrack,
@@ -311,11 +324,24 @@ export const CompactMusicPlayer = ({
   const [failedArtwork, setFailedArtwork] =
     useState<string>()
   const isPlaying = data?.player?.state === "playing"
+  const nowMs = useNowMs({
+    isActive:
+      isPlaying && fit.hasRichControls && !isExpanded,
+    intervalMs: 250,
+  })
+  const positionSeconds = data
+    ? readLivePositionSeconds({ data, nowMs })
+    : 0
   const upcoming = splitQueue({
     items: data?.queue?.items ?? [],
     currentIndex: data?.queue?.currentIndex,
     playedRowCount: 0,
   }).upcoming.slice(0, fit.queueCount)
+  const visibleQueueColumns = countVisibleQueueColumns({
+    maxColumns: fit.queueColumns,
+    rowCount: fit.queueRows,
+    itemCount: upcoming.length,
+  })
   if (isExpanded)
     return (
       <div class="compact-music-detail">
@@ -342,94 +368,190 @@ export const CompactMusicPlayer = ({
       aria-label="Compact music player"
       data-layout={fit.isWide ? "wide" : "stacked"}
       data-is-roomy={String(fit.isRoomy)}
+      data-has-rich-controls={String(fit.hasRichControls)}
+      data-has-volume-controls={String(
+        fit.hasVolumeControls,
+      )}
       data-has-queue={String(upcoming.length > 0)}
       style={{
         ...(accent ? { "--music-accent": accent } : {}),
         "--compact-primary-width": `${fit.primaryWidth}px`,
         "--compact-art-size": `${fit.artworkSize}px`,
-        "--compact-queue-columns": fit.queueColumns,
+        "--compact-queue-columns": visibleQueueColumns,
         "--compact-queue-rows": fit.queueRows,
         "--compact-row-height": `${fit.queueRowHeight}px`,
       }}
     >
       <div class="compact-music-primary">
-        <button
-          type="button"
-          class="compact-music-open"
-          aria-label="Open full music player and queue"
-          disabled={!isInteractive}
-          onClick={() => selectExpanded(true)}
-        >
-          {artwork && artwork !== failedArtwork ? (
-            <img
-              src={artwork}
-              alt=""
-              onError={() => setFailedArtwork(artwork)}
-              data-castkit-media-readiness="optional"
-            />
-          ) : (
-            <span class="compact-music-art">
-              <Icon path={ICON_PATHS.note} size="32px" />
-            </span>
-          )}
-          <span class="compact-music-meta">
-            <small>
-              {sourceNotice ??
-                (isPlaying
-                  ? "Now playing"
-                  : data?.player?.state === "paused"
-                    ? "Paused"
-                    : "Music")}
-            </small>
-            <strong>
-              {data?.current?.title || "Nothing playing"}
-            </strong>
-            <span>
-              {data?.current?.artist ||
-                data?.player?.name ||
-                "Choose music in the full player"}
-            </span>
-            {data?.current?.album ? (
-              <em>{data.current.album}</em>
-            ) : null}
-          </span>
-        </button>
-        <div class="compact-music-controls">
-          {(
-            [
-              [
-                "Previous",
-                ICON_PATHS.previous,
-                "previous",
-                !data?.queue,
-              ],
-              [
-                isPlaying ? "Pause" : "Play",
-                isPlaying
-                  ? ICON_PATHS.pause
-                  : ICON_PATHS.play,
-                "play_pause",
-                !data?.player,
-              ],
-              [
-                "Next",
-                ICON_PATHS.next,
-                "next",
-                !data?.queue,
-              ],
-            ] as const
-          ).map(([label, path, action, isUnavailable]) => (
+        {fit.hasRichControls && data ? (
+          <>
             <button
-              key={action}
               type="button"
-              aria-label={label}
-              disabled={!isControlEnabled || isUnavailable}
-              onClick={() => void onAction(action)}
+              class="compact-music-open compact-music-art-open"
+              aria-label="Open full music player and queue"
+              disabled={!isInteractive}
+              onClick={() => selectExpanded(true)}
             >
-              <Icon path={path} size="20px" />
+              {artwork && artwork !== failedArtwork ? (
+                <img
+                  src={artwork}
+                  alt=""
+                  onError={() => setFailedArtwork(artwork)}
+                  data-castkit-media-readiness="optional"
+                />
+              ) : (
+                <span class="compact-music-art">
+                  <Icon path={ICON_PATHS.note} size="40%" />
+                </span>
+              )}
             </button>
-          ))}
-        </div>
+            <div class="compact-music-rich-main">
+              <button
+                type="button"
+                class="compact-music-meta-button"
+                aria-label={`Open full player for ${data.current?.title || "music"}`}
+                disabled={!isInteractive}
+                onClick={() => selectExpanded(true)}
+              >
+                <span class="compact-music-meta">
+                  <small>
+                    {sourceNotice ??
+                      (isPlaying
+                        ? "Now playing"
+                        : data.player?.state === "paused"
+                          ? "Paused"
+                          : "Music")}
+                  </small>
+                  <strong>
+                    {data.current?.title ||
+                      "Nothing playing"}
+                  </strong>
+                  <span>
+                    {data.current?.artist ||
+                      data.player?.name ||
+                      "Choose music in the full player"}
+                  </span>
+                  {data.current?.album ? (
+                    <em>{data.current.album}</em>
+                  ) : null}
+                </span>
+              </button>
+              <SeekBar
+                data={data}
+                positionSeconds={positionSeconds}
+                isControlEnabled={isControlEnabled}
+                onAction={onAction}
+              />
+              <Transport
+                data={data}
+                isControlEnabled={isControlEnabled}
+                onAction={onAction}
+              />
+              {fit.hasVolumeControls ? (
+                <div class="compact-music-footer">
+                  <Volume
+                    data={data}
+                    isControlEnabled={isControlEnabled}
+                    onAction={onAction}
+                  />
+                  <PlayerChip
+                    data={data}
+                    isControlEnabled={isControlEnabled}
+                    onAction={onAction}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              class="compact-music-open"
+              aria-label="Open full music player and queue"
+              disabled={!isInteractive}
+              onClick={() => selectExpanded(true)}
+            >
+              {artwork && artwork !== failedArtwork ? (
+                <img
+                  src={artwork}
+                  alt=""
+                  onError={() => setFailedArtwork(artwork)}
+                  data-castkit-media-readiness="optional"
+                />
+              ) : (
+                <span class="compact-music-art">
+                  <Icon
+                    path={ICON_PATHS.note}
+                    size="32px"
+                  />
+                </span>
+              )}
+              <span class="compact-music-meta">
+                <small>
+                  {sourceNotice ??
+                    (isPlaying
+                      ? "Now playing"
+                      : data?.player?.state === "paused"
+                        ? "Paused"
+                        : "Music")}
+                </small>
+                <strong>
+                  {data?.current?.title ||
+                    "Nothing playing"}
+                </strong>
+                <span>
+                  {data?.current?.artist ||
+                    data?.player?.name ||
+                    "Choose music in the full player"}
+                </span>
+                {data?.current?.album ? (
+                  <em>{data.current.album}</em>
+                ) : null}
+              </span>
+            </button>
+            <div class="compact-music-controls">
+              {(
+                [
+                  [
+                    "Previous",
+                    ICON_PATHS.previous,
+                    "previous",
+                    !data?.queue,
+                  ],
+                  [
+                    isPlaying ? "Pause" : "Play",
+                    isPlaying
+                      ? ICON_PATHS.pause
+                      : ICON_PATHS.play,
+                    "play_pause",
+                    !data?.player,
+                  ],
+                  [
+                    "Next",
+                    ICON_PATHS.next,
+                    "next",
+                    !data?.queue,
+                  ],
+                ] as const
+              ).map(
+                ([label, path, action, isUnavailable]) => (
+                  <button
+                    key={action}
+                    type="button"
+                    aria-label={label}
+                    disabled={
+                      !isControlEnabled || isUnavailable
+                    }
+                    onClick={() => void onAction(action)}
+                  >
+                    <Icon path={path} size="20px" />
+                  </button>
+                ),
+              )}
+            </div>
+          </>
+        )}
       </div>
       {upcoming.length ? (
         <section
