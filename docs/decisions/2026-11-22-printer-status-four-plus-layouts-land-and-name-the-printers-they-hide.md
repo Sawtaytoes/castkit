@@ -4,7 +4,7 @@
 - **Date:** 2026-11-22
 - **Type:** View / layout
 - **Supersedes:** in part — [Printer Status adds layouts from four](2026-09-28-printer-status-adds-layouts-from-four.md), for the picture's place in a 2×2 grid narrower than a 1184 px view, which stacks the picture above the facts instead of on the left.
-- **Superseded by:** —
+- **Superseded by:** in part — [Printer Status tests cover real panel shapes and fit helpers instead of every pixel cutoff](2026-12-10-printer-status-tests-cover-real-panels-and-fit-helpers-not-every-pixel-cutoff.md), only for the sentence "A test checks both sides of each cutoff." Everything else in this record stands.
 - **Related:** [Printer Status adds layouts from four](2026-09-28-printer-status-adds-layouts-from-four.md), which this builds; [Camera remains primary; the plate preview is secondary](2026-10-07-camera-remains-primary-and-plate-preview-is-secondary.md), which said that it did not approve these layouts by itself; [A repeating list draws only the rows that finish](2026-09-14-an-agenda-view-draws-only-the-rows-that-finish-on-the-panel.md); [A finished print stays on the glass until the plate is cleared](2026-09-28-a-finished-print-stays-on-the-glass-until-the-plate-is-cleared.md), whose ended lines a narrow row folds as described below.
 
 ## Decision
