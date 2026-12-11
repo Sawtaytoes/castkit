@@ -36,14 +36,26 @@ const beginTouch = ({
   target,
   clientX,
   clientY = 10,
+  pointerId = 2,
+  identifier = 7,
+  touches,
 }: {
   target: Element
   clientX: number
   clientY?: number
+  pointerId?: number
+  identifier?: number
+  touches?: Touch[]
 }) => {
   fireEvent.pointerDown(target, {
-    pointerId: 2,
+    pointerId,
     pointerType: "touch",
+    clientX,
+    clientY,
+  })
+  const touch = new Touch({
+    identifier,
+    target,
     clientX,
     clientY,
   })
@@ -51,16 +63,11 @@ const beginTouch = ({
     new TouchEvent("touchstart", {
       bubbles: true,
       cancelable: true,
-      changedTouches: [
-        new Touch({
-          identifier: 7,
-          target,
-          clientX,
-          clientY,
-        }),
-      ],
+      changedTouches: [touch],
+      ...(touches ? { touches: [...touches, touch] } : {}),
     }),
   )
+  return touch
 }
 
 const continueTouch = ({
@@ -68,27 +75,31 @@ const continueTouch = ({
   clientX,
   clientY = 10,
   type = "touchmove",
+  pointerId = 2,
+  identifier = 7,
 }: {
   target: Element
   clientX: number
   clientY?: number
   type?: "touchmove" | "touchend" | "touchcancel"
+  pointerId?: number
+  identifier?: number
 }) => {
   // The broken backend sends movement/release to whatever is underneath,
   // despite the original control having requested pointer capture.
   fireEvent.pointerMove(document.body, {
-    pointerId: 2,
+    pointerId,
     pointerType: "touch",
     clientX,
     clientY,
   })
   if (type === "touchend") {
     fireEvent.pointerCancel(target, {
-      pointerId: 2,
+      pointerId,
       pointerType: "touch",
     })
     fireEvent.pointerUp(document.body, {
-      pointerId: 2,
+      pointerId,
       pointerType: "touch",
       clientX,
       clientY,
@@ -100,7 +111,7 @@ const continueTouch = ({
       cancelable: true,
       changedTouches: [
         new Touch({
-          identifier: 7,
+          identifier,
           target,
           clientX,
           clientY,
@@ -430,4 +441,85 @@ test("AI usage details scroll through the Linux WebKit touch fallback", async ()
   expect(details.scrollTop).toBeGreaterThan(80)
   expect(details).toBeVisible()
   expect(details.dataset.castkitScroll).toBe("true")
+})
+
+test("drops stale contacts after an unmounted edge handle so later range drags still work", async () => {
+  await mountSlatecast({
+    snapshot: buildSnapshot({
+      device: buildDeviceProfile({ hasViewDrawer: true }),
+    }),
+  })
+  install()
+  const edge = screen.getByRole("button", {
+    name: "Open views from left edge",
+  })
+  beginTouch({
+    target: edge,
+    clientX: 3,
+    pointerId: 2,
+    identifier: 7,
+    touches: [],
+  })
+  continueTouch({
+    target: edge,
+    clientX: 80,
+    pointerId: 2,
+    identifier: 7,
+  })
+  await waitUntil(() => !edge.isConnected)
+
+  const range = document.createElement("input")
+  range.type = "range"
+  range.min = "0"
+  range.max = "200"
+  range.value = "100"
+  range.style.width = "200px"
+  document.body.append(range)
+  const changed = vi.fn()
+  range.addEventListener("change", changed)
+  const bounds = range.getBoundingClientRect()
+  const active = beginTouch({
+    target: range,
+    clientX: bounds.left + 100,
+    pointerId: 3,
+    identifier: 8,
+    touches: [],
+  })
+  continueTouch({
+    target: range,
+    clientX: bounds.left + 160,
+    pointerId: 3,
+    identifier: 8,
+  })
+  expect(range.value).toBe("160")
+
+  // A second active finger while the first is still on screen stays non-primary.
+  const secondRange = document.createElement("input")
+  secondRange.type = "range"
+  secondRange.min = "0"
+  secondRange.max = "200"
+  secondRange.value = "50"
+  secondRange.style.width = "200px"
+  document.body.append(secondRange)
+  const secondBounds = secondRange.getBoundingClientRect()
+  beginTouch({
+    target: secondRange,
+    clientX: secondBounds.left + 180,
+    pointerId: 4,
+    identifier: 9,
+    touches: [active],
+  })
+  expect(secondRange.value).toBe("50")
+
+  continueTouch({
+    target: range,
+    clientX: bounds.left + 180,
+    type: "touchend",
+    pointerId: 3,
+    identifier: 8,
+  })
+  expect(range.value).toBe("180")
+  expect(changed).toHaveBeenCalledTimes(1)
+  range.remove()
+  secondRange.remove()
 })
