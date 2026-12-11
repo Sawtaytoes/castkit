@@ -203,6 +203,27 @@ test("camera-alert MQTT normalizes active and cleared payloads and clamps durati
     durationSeconds: 300,
   })
 
+  const minimalActive = normalizeMqttPayload({
+    type: "camera-alert.v1",
+    data: {
+      isActive: true,
+      label: "Entrance",
+      reason: "person",
+      durationSeconds: 30,
+    },
+  })
+  const parsedMinimal =
+    builtinContractSchemas["camera-alert.v1"].parse(
+      minimalActive,
+    )
+  expect(parsedMinimal).toMatchObject({
+    isActive: true,
+    label: "Entrance",
+    reason: "person",
+    durationSeconds: 30,
+  })
+  expect(typeof parsedMinimal.atMs).toBe("number")
+
   const cleared = normalizeMqttPayload({
     type: "camera-alert.v1",
     data: {

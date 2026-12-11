@@ -6,12 +6,27 @@ import {
   MAX_CAMERA_ALERT_SECONDS,
 } from "./cameraAlertOverlay.ts"
 
-test("getCameraAlertKey prefers explicit id and falls back to timestamp and metadata", () => {
+test("getCameraAlertKey combines explicit id with timestamp and falls back to timestamp and metadata", () => {
   expect(
     getCameraAlertKey({
       isActive: true,
       id: "ring-42",
       atMs: 1_000,
+      reason: "ring",
+    }),
+  ).toBe("ring-42:1000")
+  expect(
+    getCameraAlertKey({
+      isActive: true,
+      id: "ring-42",
+      atMs: 2_000,
+      reason: "ring",
+    }),
+  ).toBe("ring-42:2000")
+  expect(
+    getCameraAlertKey({
+      isActive: true,
+      id: "ring-42",
       reason: "ring",
     }),
   ).toBe("ring-42")

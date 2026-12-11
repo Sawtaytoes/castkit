@@ -213,6 +213,9 @@ export const DisplayComposition = ({
   const dismissedCameraAlertKey = useRef<
     string | undefined
   >(undefined)
+  const expiredCameraAlertSignature = useRef<
+    string | undefined
+  >(undefined)
   const [activeCameraAlert, setActiveCameraAlert] =
     useState<
       | {
@@ -245,6 +248,7 @@ export const DisplayComposition = ({
   useEffect(() => {
     if (!isCompositionVisible) {
       dismissedCameraAlertKey.current = undefined
+      expiredCameraAlertSignature.current = undefined
       setActiveCameraAlert(undefined)
       return
     }
@@ -287,10 +291,14 @@ export const DisplayComposition = ({
           return undefined
         }
         const alertKey = getCameraAlertKey(alert)
-        if (dismissedCameraAlertKey.current === alertKey) {
+        const alertSignature = `${alertKey}:${alert.atMs ?? ""}:${alert.durationSeconds ?? ""}:${alert.expiresAtMs ?? ""}`
+        if (
+          dismissedCameraAlertKey.current === alertKey ||
+          expiredCameraAlertSignature.current ===
+            alertSignature
+        ) {
           return undefined
         }
-        const alertSignature = `${alertKey}:${alert.atMs ?? ""}:${alert.durationSeconds ?? ""}:${alert.expiresAtMs ?? ""}`
         const snapshotChannel = panel.bindings.snapshots
           ? snapshot.channels[panel.bindings.snapshots]
           : undefined
@@ -330,6 +338,7 @@ export const DisplayComposition = ({
       )
       if (hasExplicitClear) {
         dismissedCameraAlertKey.current = undefined
+        expiredCameraAlertSignature.current = undefined
       }
       setActiveCameraAlert((current) =>
         current && current.phase !== "exiting"
@@ -379,10 +388,11 @@ export const DisplayComposition = ({
       return undefined
     }
     const timer = window.setTimeout(() => {
-      dismissedCameraAlertKey.current =
-        activeCameraAlert.alertKey
+      expiredCameraAlertSignature.current =
+        activeCameraAlert.alertSignature
       setActiveCameraAlert((current) =>
-        current?.alertKey === activeCameraAlert.alertKey
+        current?.alertSignature ===
+        activeCameraAlert.alertSignature
           ? { ...current, phase: "exiting" }
           : current,
       )
@@ -814,11 +824,12 @@ export const DisplayComposition = ({
                     )
                   }
                   onExitComplete={() => {
-                    const finishedKey =
-                      activeCameraAlert.alertKey
+                    const finishedSignature =
+                      activeCameraAlert.alertSignature
                     setLastAnnouncementAtMs(Date.now())
                     setActiveCameraAlert((current) =>
-                      current?.alertKey === finishedKey
+                      current?.alertSignature ===
+                      finishedSignature
                         ? undefined
                         : current,
                     )

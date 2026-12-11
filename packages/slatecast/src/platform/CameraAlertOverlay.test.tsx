@@ -373,3 +373,132 @@ test("camera alert overlay supports dismiss button, Escape, reopening on a new a
     ),
   ).toBeNull()
 })
+
+test("camera alert overlay stays mounted across duration extensions, auto-expires, reopens on a new timestamp, and supports fast displays", async () => {
+  const fetchSpy = mockCameraFetch()
+  const startTime = Date.now()
+  const mounted = render(
+    <main class="platform" data-device="true">
+      <DisplayComposition
+        snapshot={withCameraAlertAndAnnouncements({
+          repaint: "fast",
+          cameraAlert: {
+            isActive: true,
+            id: "entrance-static",
+            reason: "person",
+            atMs: startTime,
+            durationSeconds: 30,
+          },
+        })}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>,
+  )
+  await document.fonts.ready
+  await waitFor(
+    () =>
+      expect(
+        screen.getByRole("img", {
+          name: "Entrance camera",
+        }),
+      ).toBeVisible(),
+    { timeout: 4000 },
+  )
+  await waitFor(() =>
+    expect(
+      mounted.container
+        .querySelector(".camera-alert-overlay")
+        ?.getAttribute("data-phase"),
+    ).toBe("holding"),
+  )
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+  // Extending the hold duration keeps the overlay in holding without remounting or refetching.
+  mounted.rerender(
+    <main class="platform" data-device="true">
+      <DisplayComposition
+        snapshot={withCameraAlertAndAnnouncements({
+          repaint: "fast",
+          cameraAlert: {
+            isActive: true,
+            id: "entrance-static",
+            reason: "person",
+            atMs: startTime,
+            durationSeconds: 120,
+          },
+        })}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>,
+  )
+  await new Promise<void>((resolve) =>
+    window.setTimeout(resolve, 80),
+  )
+  expect(
+    mounted.container
+      .querySelector(".camera-alert-overlay")
+      ?.getAttribute("data-phase"),
+  ).toBe("holding")
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+  // A short hold auto-expires cleanly.
+  const shortStart = Date.now()
+  mounted.rerender(
+    <main class="platform" data-device="true">
+      <DisplayComposition
+        snapshot={withCameraAlertAndAnnouncements({
+          repaint: "fast",
+          cameraAlert: {
+            isActive: true,
+            id: "entrance-static",
+            reason: "person",
+            atMs: shortStart,
+            durationSeconds: 0.15,
+          },
+        })}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>,
+  )
+  await waitFor(
+    () =>
+      expect(
+        mounted.container.querySelector(
+          ".camera-alert-overlay",
+        ),
+      ).toBeNull(),
+    { timeout: 2000 },
+  )
+
+  // A repeat alert reusing the same static id with a fresh timestamp reopens cleanly.
+  mounted.rerender(
+    <main class="platform" data-device="true">
+      <DisplayComposition
+        snapshot={withCameraAlertAndAnnouncements({
+          repaint: "fast",
+          cameraAlert: {
+            isActive: true,
+            id: "entrance-static",
+            reason: "person",
+            atMs: Date.now() + 10,
+            durationSeconds: 30,
+          },
+        })}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>,
+  )
+  await waitFor(
+    () =>
+      expect(
+        mounted.container.querySelector(
+          ".camera-alert-overlay",
+        ),
+      ).not.toBeNull(),
+    { timeout: 2000 },
+  )
+})

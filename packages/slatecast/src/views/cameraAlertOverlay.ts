@@ -14,8 +14,11 @@ export const MAX_CAMERA_ALERT_SECONDS = 300
 export const getCameraAlertKey = (
   alert: CameraAlertTrigger,
 ) =>
-  alert.id ||
-  `${alert.atMs ?? 0}:${alert.reason ?? ""}:${alert.label ?? ""}`
+  alert.id
+    ? alert.atMs !== undefined
+      ? `${alert.id}:${alert.atMs}`
+      : alert.id
+    : `${alert.atMs ?? 0}:${alert.reason ?? ""}:${alert.label ?? ""}`
 
 /** Remaining milliseconds to hold an active camera alert overlay. */
 export const getCameraAlertRemainingMilliseconds = ({

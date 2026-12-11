@@ -96,7 +96,9 @@ export const normalizeMqttPayload = ({
     const reason = textValue(raw.reason)
       .trim()
       .slice(0, 200)
-    const atMs = finiteNumber(raw.atMs)
+    const atMs =
+      finiteNumber(raw.atMs) ??
+      (raw.isActive ? Date.now() : undefined)
     const durationSeconds = finiteNumber(
       raw.durationSeconds,
     )
