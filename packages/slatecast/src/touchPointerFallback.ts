@@ -191,6 +191,26 @@ export const installTouchPointerFallback = () => {
         if (!(event instanceof TouchEvent)) {
           return
         }
+        if (type === "touchstart") {
+          const activeIds =
+            event.touches.length > 0
+              ? new Set(
+                  Array.from(
+                    event.touches,
+                    (active) => active.identifier,
+                  ),
+                )
+              : null
+          contacts.forEach((existing, id) => {
+            if (
+              !existing.target.isConnected ||
+              (activeIds !== null && !activeIds.has(id))
+            ) {
+              contacts.delete(id)
+              pointerIds.delete(existing.pointerId)
+            }
+          })
+        }
         Array.from(event.changedTouches).forEach(
           (touch) => {
             if (!(touch.target instanceof Element)) {
