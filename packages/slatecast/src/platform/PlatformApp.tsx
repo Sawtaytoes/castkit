@@ -13,6 +13,11 @@ import {
   readAnnouncementFocusSeconds,
   readAnnouncementTargetFilter,
 } from "../views/announcementSpotlight.ts"
+import { CameraAlertOverlay } from "../views/CameraAlertOverlay.tsx"
+import {
+  getCameraAlertKey,
+  getCameraAlertRemainingMilliseconds,
+} from "../views/cameraAlertOverlay.ts"
 import type { SpotlightPhase } from "../views/TrackSpotlight.tsx"
 import {
   getTrackSpotlightKey,
@@ -62,19 +67,30 @@ export const DisplayComposition = ({
   controlDisabledReason?: string
   onAction: (action: PanelAction) => Promise<void>
 }) => {
-  // Announcement panels render as fullscreen overlays without claiming grid cells
-  // whenever paired with other panels or in an active-only view.
+  // Overlay panels render fullscreen without claiming grid cells whenever paired
+  // with other panels or used in an active-only view.
+  const isOverlayPanel = (
+    panel: DisplaySnapshot["view"]["panels"][number],
+  ) =>
+    panel.specId === "announcements" ||
+    (panel.specId === "camera-alert" &&
+      Boolean(panel.bindings.alert))
+  const cameraAlertPanels = snapshot.view.panels.filter(
+    (panel) =>
+      panel.specId === "camera-alert" &&
+      Boolean(panel.bindings.alert),
+  )
   const announcementPanels = snapshot.view.panels.filter(
     (panel) => panel.specId === "announcements",
   )
-  const nonAnnouncementPanels = snapshot.view.panels.filter(
-    (panel) => panel.specId !== "announcements",
+  const nonOverlayPanels = snapshot.view.panels.filter(
+    (panel) => !isOverlayPanel(panel),
   )
   const layoutPanels =
-    nonAnnouncementPanels.length === 0 &&
+    nonOverlayPanels.length === 0 &&
     !snapshot.view.isActiveOnly
       ? snapshot.view.panels
-      : nonAnnouncementPanels
+      : nonOverlayPanels
   // An active-only view draws only the panels the server says have something
   // going on; a region with nothing to report gets out of the way and the
   // others take the room. A panel the server did not answer for is drawn.
@@ -194,6 +210,27 @@ export const DisplayComposition = ({
       snapshot.displayProperties?.repaint ?? "instant",
     power: snapshot.displayProperties?.power ?? "wired",
   })
+  const dismissedCameraAlertKey = useRef<
+    string | undefined
+  >(undefined)
+  const expiredCameraAlertSignature = useRef<
+    string | undefined
+  >(undefined)
+  const [activeCameraAlert, setActiveCameraAlert] =
+    useState<
+      | {
+          panelId: string
+          alertKey: string
+          alertSignature: string
+          cameraData: ContractData["cameras.v1"]
+          snapshotData?: ContractData["cameras.v1"]
+          settings: Record<string, unknown>
+          holdMs: number
+          phase: SpotlightPhase
+        }
+      | undefined
+    >()
+  const isCameraAlertActive = Boolean(activeCameraAlert)
   const seenAnnouncementIds = useRef(new Set<string>())
   const [activeAnnouncement, setActiveAnnouncement] =
     useState<
@@ -206,7 +243,168 @@ export const DisplayComposition = ({
     >()
   const [lastAnnouncementAtMs, setLastAnnouncementAtMs] =
     useState<number | undefined>()
-  const isAnnouncementActive = Boolean(activeAnnouncement)
+  const isPriorityOverlayActive =
+    isCameraAlertActive || Boolean(activeAnnouncement)
+  useEffect(() => {
+    if (!isCompositionVisible) {
+      dismissedCameraAlertKey.current = undefined
+      expiredCameraAlertSignature.current = undefined
+      setActiveCameraAlert(undefined)
+      return
+    }
+    if (
+      effectiveRepaint !== "instant" &&
+      effectiveRepaint !== "fast"
+    ) {
+      setActiveCameraAlert(undefined)
+      return
+    }
+    const now = Date.now()
+    const match = cameraAlertPanels
+      .map((panel) => {
+        const alertChannel = panel.bindings.alert
+          ? snapshot.channels[panel.bindings.alert]
+          : undefined
+        const cameraChannel = panel.bindings.data
+          ? snapshot.channels[panel.bindings.data]
+          : undefined
+        if (
+          alertChannel?.status !== "ready" ||
+          cameraChannel?.status !== "ready"
+        ) {
+          return undefined
+        }
+        const alert = alertChannel.data as
+          | ContractData["camera-alert.v1"]
+          | undefined
+        const cameraData = cameraChannel.data as
+          | ContractData["cameras.v1"]
+          | undefined
+        if (!alert || !cameraData) {
+          return undefined
+        }
+        const holdMs = getCameraAlertRemainingMilliseconds({
+          alert,
+          now,
+        })
+        if (!alert.isActive || holdMs <= 0) {
+          return undefined
+        }
+        const alertKey = getCameraAlertKey(alert)
+        const alertSignature = `${alertKey}:${alert.atMs ?? ""}:${alert.durationSeconds ?? ""}:${alert.expiresAtMs ?? ""}`
+        if (
+          dismissedCameraAlertKey.current === alertKey ||
+          expiredCameraAlertSignature.current ===
+            alertSignature
+        ) {
+          return undefined
+        }
+        const snapshotChannel = panel.bindings.snapshots
+          ? snapshot.channels[panel.bindings.snapshots]
+          : undefined
+        const snapshotData =
+          snapshotChannel?.status === "ready"
+            ? (snapshotChannel.data as
+                | ContractData["cameras.v1"]
+                | undefined)
+            : undefined
+        return {
+          panelId: panel.id,
+          alertKey,
+          alertSignature,
+          cameraData,
+          snapshotData,
+          settings: alert.label
+            ? { ...panel.settings, label: alert.label }
+            : panel.settings,
+          holdMs,
+        }
+      })
+      .find((candidate) => candidate !== undefined)
+    if (!match) {
+      const hasExplicitClear = cameraAlertPanels.some(
+        (panel) => {
+          const channel = panel.bindings.alert
+            ? snapshot.channels[panel.bindings.alert]
+            : undefined
+          const alert =
+            channel?.status === "ready"
+              ? (channel.data as
+                  | ContractData["camera-alert.v1"]
+                  | undefined)
+              : undefined
+          return alert?.isActive === false
+        },
+      )
+      if (hasExplicitClear) {
+        dismissedCameraAlertKey.current = undefined
+        expiredCameraAlertSignature.current = undefined
+      }
+      setActiveCameraAlert((current) =>
+        current && current.phase !== "exiting"
+          ? { ...current, phase: "exiting" }
+          : current,
+      )
+      return
+    }
+    setActiveCameraAlert((current) => {
+      if (
+        current &&
+        current.panelId === match.panelId &&
+        current.alertSignature === match.alertSignature &&
+        current.cameraData === match.cameraData &&
+        current.snapshotData === match.snapshotData &&
+        current.phase !== "exiting"
+      ) {
+        return current
+      }
+      return {
+        ...match,
+        phase:
+          current &&
+          current.panelId === match.panelId &&
+          current.phase !== "exiting"
+            ? current.phase
+            : "entering",
+      }
+    })
+  }, [
+    isCompositionVisible,
+    effectiveRepaint,
+    snapshot.channels,
+    snapshot.view.panels,
+  ])
+  useEffect(() => {
+    if (isCameraAlertActive) {
+      setActiveAnnouncement(undefined)
+      setLastAnnouncementAtMs(Date.now())
+    }
+  }, [
+    isCameraAlertActive,
+    activeCameraAlert?.alertSignature,
+  ])
+  useEffect(() => {
+    if (activeCameraAlert?.phase !== "holding") {
+      return undefined
+    }
+    const timer = window.setTimeout(() => {
+      expiredCameraAlertSignature.current =
+        activeCameraAlert.alertSignature
+      setActiveCameraAlert((current) =>
+        current?.alertSignature ===
+        activeCameraAlert.alertSignature
+          ? { ...current, phase: "exiting" }
+          : current,
+      )
+    }, activeCameraAlert.holdMs)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [
+    activeCameraAlert?.phase,
+    activeCameraAlert?.alertSignature,
+    activeCameraAlert?.holdMs,
+  ])
   useEffect(() => {
     if (!isCompositionVisible) {
       seenAnnouncementIds.current.clear()
@@ -279,6 +477,11 @@ export const DisplayComposition = ({
       }
     }
     setLastAnnouncementAtMs(now)
+    // Priority camera alerts take precedence over announcement text.
+    if (isCameraAlertActive) {
+      setActiveAnnouncement(undefined)
+      return
+    }
     setActiveAnnouncement((current) => ({
       announcement: match.announcement,
       holdMs: match.holdMs,
@@ -290,6 +493,7 @@ export const DisplayComposition = ({
   }, [
     isCompositionVisible,
     effectiveRepaint,
+    isCameraAlertActive,
     snapshot.channels,
     snapshot.view.panels,
   ])
@@ -338,7 +542,7 @@ export const DisplayComposition = ({
           | undefined
         const state = music?.player?.state
         const isAnnouncing = Boolean(
-          isAnnouncementActive ||
+          isPriorityOverlayActive ||
             music?.player?.isAnnouncing,
         )
         const trackKey = getTrackSpotlightKey(music)
@@ -398,7 +602,7 @@ export const DisplayComposition = ({
   }, [
     isCompositionVisible,
     snapshot.channels,
-    isAnnouncementActive,
+    isPriorityOverlayActive,
     lastAnnouncementAtMs,
   ])
   const [focusedKey, setFocusedKey] = useState<string>()
@@ -528,7 +732,7 @@ export const DisplayComposition = ({
       <DisplayContext.Provider value={snapshot.target}>
         <AnnouncementCoordinationContext.Provider
           value={{
-            isAnnouncementActive,
+            isAnnouncementActive: isPriorityOverlayActive,
             lastAnnouncementAtMs,
           }}
         >
@@ -568,7 +772,7 @@ export const DisplayComposition = ({
               ) : (
                 displayedPanels.map(renderPanel)
               )}
-              {activeAnnouncement ? (
+              {activeAnnouncement && !activeCameraAlert ? (
                 <AnnouncementSpotlight
                   announcement={
                     activeAnnouncement.announcement
@@ -596,6 +800,45 @@ export const DisplayComposition = ({
                   onDismiss={() => {
                     setLastAnnouncementAtMs(Date.now())
                     setActiveAnnouncement((current) =>
+                      current
+                        ? current.phase === "exiting"
+                          ? undefined
+                          : { ...current, phase: "exiting" }
+                        : undefined,
+                    )
+                  }}
+                />
+              ) : null}
+              {activeCameraAlert ? (
+                <CameraAlertOverlay
+                  data={activeCameraAlert.cameraData}
+                  snapshots={activeCameraAlert.snapshotData}
+                  settings={activeCameraAlert.settings}
+                  phase={activeCameraAlert.phase}
+                  isAnimated={isAnnouncementAnimated}
+                  onEnterComplete={() =>
+                    setActiveCameraAlert((current) =>
+                      current?.phase === "entering"
+                        ? { ...current, phase: "holding" }
+                        : current,
+                    )
+                  }
+                  onExitComplete={() => {
+                    const finishedSignature =
+                      activeCameraAlert.alertSignature
+                    setLastAnnouncementAtMs(Date.now())
+                    setActiveCameraAlert((current) =>
+                      current?.alertSignature ===
+                      finishedSignature
+                        ? undefined
+                        : current,
+                    )
+                  }}
+                  onDismiss={() => {
+                    dismissedCameraAlertKey.current =
+                      activeCameraAlert.alertKey
+                    setLastAnnouncementAtMs(Date.now())
+                    setActiveCameraAlert((current) =>
                       current
                         ? current.phase === "exiting"
                           ? undefined

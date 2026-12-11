@@ -179,3 +179,64 @@ test("announcements MQTT normalizes both flat and wrapped payloads", () => {
     0,
   )
 })
+
+test("camera-alert MQTT normalizes active and cleared payloads and clamps durationSeconds", () => {
+  const active = normalizeMqttPayload({
+    type: "camera-alert.v1",
+    data: {
+      isActive: true,
+      id: "alert-1",
+      label: "Entrance",
+      reason: "person",
+      atMs: 1_700_000_000_000,
+      durationSeconds: 999,
+    },
+  })
+  expect(
+    builtinContractSchemas["camera-alert.v1"].parse(active),
+  ).toEqual({
+    isActive: true,
+    id: "alert-1",
+    label: "Entrance",
+    reason: "person",
+    atMs: 1_700_000_000_000,
+    durationSeconds: 300,
+  })
+
+  const minimalActive = normalizeMqttPayload({
+    type: "camera-alert.v1",
+    data: {
+      isActive: true,
+      label: "Entrance",
+      reason: "person",
+      durationSeconds: 30,
+    },
+  })
+  const parsedMinimal =
+    builtinContractSchemas["camera-alert.v1"].parse(
+      minimalActive,
+    )
+  expect(parsedMinimal).toMatchObject({
+    isActive: true,
+    label: "Entrance",
+    reason: "person",
+    durationSeconds: 30,
+  })
+  expect(typeof parsedMinimal.atMs).toBe("number")
+
+  const cleared = normalizeMqttPayload({
+    type: "camera-alert.v1",
+    data: {
+      isActive: false,
+      id: "alert-2",
+    },
+  })
+  expect(
+    builtinContractSchemas["camera-alert.v1"].parse(
+      cleared,
+    ),
+  ).toEqual({
+    isActive: false,
+    id: "alert-2",
+  })
+})

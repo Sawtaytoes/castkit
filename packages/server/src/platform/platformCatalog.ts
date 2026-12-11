@@ -1089,6 +1089,12 @@ const viewSpecs: ViewSpec[] = [
         type: "cameras.v1",
         isRequired: false,
       },
+      {
+        key: "alert",
+        label: "Alert trigger (optional)",
+        type: "camera-alert.v1",
+        isRequired: false,
+      },
     ],
     settings: [
       {

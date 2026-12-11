@@ -27,6 +27,7 @@ export const CONTRACT_TYPES = [
   "cutters.v1",
   "music-player.v1",
   "announcements.v1",
+  "camera-alert.v1",
 ] as const
 /** An independently configured provider; secrets never belong in this DTO. */
 export type SourceDefinition = {
@@ -628,6 +629,22 @@ const announcement = z.object({
 const announcements = z.object({
   current: announcement.optional(),
 })
+/**
+ * Priority camera alert trigger state published by an automation when a camera
+ * should temporarily take fullscreen overlay focus above announcements and music.
+ */
+const cameraAlert = z.object({
+  isActive: z.boolean(),
+  id: z.string().min(1).max(200).optional(),
+  label: z.string().max(200).optional(),
+  reason: z.string().max(200).optional(),
+  atMs: finiteNumber.optional(),
+  durationSeconds: finiteNumber
+    .positive()
+    .max(300)
+    .optional(),
+  expiresAtMs: finiteNumber.optional(),
+})
 export const builtinContractSchemas = {
   "recipe.v1": z.union([
     recipeDisplaySchema,
@@ -637,6 +654,7 @@ export const builtinContractSchemas = {
   "cutters.v1": z.object({ cutters: z.array(cutter) }),
   "music-player.v1": musicPlayer,
   "announcements.v1": announcements,
+  "camera-alert.v1": cameraAlert,
   "now-playing.v1": nowPlaying,
   "queue.v1": z.object({
     items: z.array(
