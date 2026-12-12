@@ -55,6 +55,8 @@ export const IdleDashboard = ({
     useState<string>()
   const [isMusicExpanded, setMusicExpanded] =
     useState(false)
+  const [compactMusicAccent, setCompactMusicAccent] =
+    useState<string>()
   const [hasMusicRoom, setMusicRoom] = useState(false)
   const side = useRef<HTMLDivElement>(null)
   const agendaContent = useRef<HTMLDivElement>(null)
@@ -321,11 +323,17 @@ export const IdleDashboard = ({
             <section
               class="idle-dashboard-music"
               aria-label="Room music"
+              style={
+                !isMusicExpanded && compactMusicAccent
+                  ? { "--music-accent": compactMusicAccent }
+                  : undefined
+              }
             >
               <CompactMusicPlayer
                 {...musicPlayer}
                 isExpanded={isMusicExpanded}
                 onExpandedChange={setMusicExpanded}
+                onAccentChange={setCompactMusicAccent}
               />
             </section>
           ) : null}

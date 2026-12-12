@@ -55,10 +55,12 @@ export const CompactMusicPlayer = ({
   trackFocusSeconds = DEFAULT_TRACK_FOCUS_SECONDS,
   observationKey,
   isSourceReady = true,
+  onAccentChange,
   ...playerOptions
 }: ComponentProps<typeof MusicPlayer> & {
   isExpanded?: boolean
   onExpandedChange?: (isExpanded: boolean) => void
+  onAccentChange?: (accent: string | undefined) => void
   sourceNotice?: string
   trackFocusSeconds?: number
   observationKey?: string
@@ -333,6 +335,19 @@ export const CompactMusicPlayer = ({
     trackKey: data?.current?.queueItemId ?? "",
     artworkPath: data?.current?.artworkPath,
   })
+  const onAccentChangeReference = useRef(onAccentChange)
+  onAccentChangeReference.current = onAccentChange
+  useLayoutEffect(() => {
+    onAccentChangeReference.current?.(
+      isExpanded ? undefined : accent,
+    )
+  }, [accent, isExpanded])
+  useLayoutEffect(
+    () => () => {
+      onAccentChangeReference.current?.(undefined)
+    },
+    [],
+  )
   const artwork = safeMediaUrl(data?.current?.artworkPath)
   const [failedArtwork, setFailedArtwork] =
     useState<string>()

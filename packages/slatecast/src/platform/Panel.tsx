@@ -7,6 +7,7 @@ import type {
 import { selectPanelData } from "@castkit/sdk/panelSelection"
 import type { ViewInput } from "@castkit/sdk/plugin"
 import type { JSX } from "preact"
+import { useState } from "preact/hooks"
 import { AmsFilaments } from "../views/AmsFilaments.tsx"
 import { CompactMusicPlayer } from "../views/CompactMusicPlayer.tsx"
 import { CutterStatus } from "../views/CutterStatus.tsx"
@@ -46,6 +47,8 @@ export const Panel = ({
   onAction: (action: PanelAction) => Promise<void>
 }) => {
   const properties = useDisplayProperties()
+  const [compactMusicAccent, setCompactMusicAccent] =
+    useState<string>()
   const isCompactMusic =
     panel.settings.presentation === "compact"
   const source =
@@ -207,10 +210,19 @@ export const Panel = ({
       isSourceReady,
     onAction: requestAction,
   }
+  const panelStyle: JSX.CSSProperties | undefined =
+    panel.specId === "music-player" &&
+    isCompactMusic &&
+    compactMusicAccent
+      ? {
+          ...layoutStyle,
+          "--music-accent": compactMusicAccent,
+        }
+      : layoutStyle
   return (
     <section
       class="platform-panel"
-      style={layoutStyle}
+      style={panelStyle}
       aria-label={title}
       data-spec={panel.specId}
       data-compact-history={String(
@@ -345,6 +357,7 @@ export const Panel = ({
           isCompactMusic ? (
             <CompactMusicPlayer
               {...musicPlayerProps}
+              onAccentChange={setCompactMusicAccent}
               trackFocusSeconds={readTrackFocusSeconds(
                 panel.settings.trackFocusSeconds,
               )}
