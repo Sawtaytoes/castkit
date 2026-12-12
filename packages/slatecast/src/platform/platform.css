@@ -2174,6 +2174,39 @@
   .printer-card {
   background: transparent;
 }
+/* The panel card owns the tinted surface and padding of a compact music player. */
+.platform-layout
+> .platform-panel[data-spec="music-player"]:has(
+  > .compact-music
+) {
+  background:
+    linear-gradient(
+      120deg,
+      color-mix(
+        in srgb,
+        var(--music-accent, var(--accent)) 18%,
+        transparent
+      ),
+      color-mix(
+          in srgb,
+          var(--music-accent, var(--accent)) 4%,
+          transparent
+        )
+        85%
+    ),
+    var(--surface);
+  border-color: color-mix(
+    in srgb,
+    var(--music-accent, var(--accent)) 34%,
+    var(--color-border-subtle)
+  );
+}
+.platform-layout
+  > .platform-panel[data-spec="music-player"]
+  > .compact-music {
+  background: transparent;
+  border-radius: 0;
+}
 .printer-progress-row {
   display: flex;
   align-items: center;
