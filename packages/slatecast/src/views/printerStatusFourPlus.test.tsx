@@ -1319,4 +1319,77 @@ describe("a single printer on a small round panel", () => {
       expectedControlCount,
     })
   })
+
+  test.each([
+    240, 289,
+  ])("tapping the job name at %i px opens full details without pushing controls off the glass", async (size) => {
+    await mountOnPanel({
+      width: size,
+      height: size,
+      shape: "round",
+      isViewHeld: true,
+      printers: [
+        buildPrinterJob({
+          id: "printer-1",
+          name: "Printer 1",
+          jobName: LONG_JOB_NAME,
+          thumbnailPath: undefined,
+          percent: 45,
+          state: "paused",
+          problemText: LONG_FAULT,
+          nozzleText: "0.4 mm hardened steel",
+          currentLayer: 4,
+          totalLayers: 40,
+          remainingMinutes: 8,
+          filamentText: "PLA",
+          filamentColor: "#1c1c1c",
+          filaments: [
+            {
+              name: "PLA",
+              color: "#1c1c1c",
+              location: "slot 1",
+            },
+          ],
+        }),
+      ],
+    })
+
+    const jobButton =
+      document.querySelector<HTMLButtonElement>(
+        ".printer-card .printer-job",
+      )
+    if (!jobButton) {
+      throw new Error("The card has no job button.")
+    }
+    expect(jobButton.getAttribute("aria-haspopup")).toBe(
+      "dialog",
+    )
+    await userEvent.click(jobButton)
+
+    await expect
+      .element(page.getByRole("dialog"))
+      .toBeVisible()
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog).toHaveTextContent(LONG_FAULT)
+    expect(dialog).toHaveTextContent(LONG_JOB_NAME)
+    expect(dialog).toHaveTextContent(
+      "0.4 mm hardened steel",
+    )
+    expect(dialog).toHaveTextContent("Layer 4 / 40")
+    expect(
+      document
+        .querySelector(".printer-card")
+        ?.getAttribute("data-expanded"),
+    ).toBe("false")
+
+    await userEvent.keyboard("{Escape}")
+    await expect
+      .poll(() => document.querySelector('[role="dialog"]'))
+      .toBeNull()
+    assertControlsInsideRoundAndClear({
+      size,
+      isViewHeld: true,
+      expectedControlCount: 3,
+    })
+  })
 })

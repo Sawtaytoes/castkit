@@ -9,6 +9,7 @@ import {
 import {
   clearPrinterPlate,
   clockConfig,
+  device,
   nowMs,
   pausePrinter,
   printers,
@@ -102,6 +103,12 @@ const PRINTER_STATUS_HORIZONTAL_PADDING = 52
  * view's content box or less.
  */
 export const PRINTER_ROW_FACTS_MIN_WIDTH = 1048
+
+/**
+ * Content-box width below which a single-printer round card uses the compact
+ * layout (matches `@container printer-status (max-width: 268px)` in styles.css).
+ */
+const SMALL_ROUND_SINGLE_MAX_WIDTH = 268
 
 /**
  * The width of the view's content box, the box its container queries see.
@@ -418,6 +425,7 @@ const getFilamentLines = (job: PrinterJob) => {
 
 const PrinterCard = ({
   index,
+  isDetailsDialog,
   isExpanded,
   isFilamentDetailsOpen,
   job,
@@ -429,6 +437,7 @@ const PrinterCard = ({
   onRequest,
 }: {
   index: number
+  isDetailsDialog: boolean
   isExpanded: boolean
   isFilamentDetailsOpen: boolean
   job: PrinterJob
@@ -468,7 +477,6 @@ const PrinterCard = ({
       ? "Failed"
       : `Stopped at layer ${job.currentLayer}`
   const isPending = pendingAction !== null
-  const isCompact = layout !== "columns"
   /*
    * A compact row has one line under the name. A fault takes it, because it
    * is the more urgent fact, and the line stays the control that opens the
@@ -527,7 +535,9 @@ const PrinterCard = ({
           type="button"
           class="printer-job"
           title={job.jobName}
-          aria-haspopup={isCompact ? "dialog" : undefined}
+          aria-haspopup={
+            isDetailsDialog ? "dialog" : undefined
+          }
           onClick={onToggleExpanded}
         >
           {isProblemOnJobLine ? (
@@ -996,6 +1006,17 @@ export const PrinterStatus = () => {
   const isFolded =
     layout === "list" &&
     cardArea.width <= PRINTER_ROW_FACTS_MIN_WIDTH
+  /*
+   * A small round single-printer card hides nozzle details, clamps a fault to
+   * two lines, and has no room to expand a long job name in place, so tapping
+   * the job line opens the details dialog instead of expanding inline.
+   */
+  const isSmallRoundSingle =
+    device.value?.shape === "round" &&
+    jobs.length === 1 &&
+    cardArea.width <= SMALL_ROUND_SINGLE_MAX_WIDTH
+  const isDetailsDialog =
+    layout !== "columns" || isSmallRoundSingle
   const visibleJobs = jobs.slice(0, visibleCount)
   const hiddenJobs = jobs.slice(visibleCount)
   const printerNoun =
@@ -1086,8 +1107,9 @@ export const PrinterStatus = () => {
           <PrinterCard
             key={job.id}
             index={index}
+            isDetailsDialog={isDetailsDialog}
             isExpanded={
-              layout === "columns" &&
+              !isDetailsDialog &&
               expandedIds.includes(job.id)
             }
             isFilamentDetailsOpen={
@@ -1106,7 +1128,7 @@ export const PrinterStatus = () => {
               })
             }}
             onToggleExpanded={() => {
-              if (layout !== "columns") {
+              if (isDetailsDialog) {
                 setDetails({
                   kind: "printer",
                   printerId: job.id,
