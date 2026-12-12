@@ -1135,8 +1135,59 @@ describe("navigation edges, held views, and drag scroll", () => {
 })
 
 describe("a single printer on a small round panel", () => {
+  const assertControlsInsideRoundAndClear = ({
+    size,
+    isViewHeld,
+    expectedControlCount,
+  }: {
+    size: number
+    isViewHeld: boolean
+    expectedControlCount: number
+  }) => {
+    const controls = drawnWithin({
+      root: document.body,
+      selector:
+        ".printer-filament-button, .printer-action, .printer-clear",
+    })
+    expect(controls).toHaveLength(expectedControlCount)
+    const radius = size / 2
+    controls.forEach((control) => {
+      const box = control.getBoundingClientRect()
+      const farthestX = Math.max(
+        Math.abs(box.left - radius),
+        Math.abs(box.right - radius),
+      )
+      const farthestY = Math.max(
+        Math.abs(box.top - radius),
+        Math.abs(box.bottom - radius),
+      )
+      // The farthest corner bounds the other three, with half a pixel of subpixel slack.
+      expect(
+        Math.hypot(farthestX, farthestY),
+      ).toBeLessThanOrEqual(radius + 0.5)
+    })
+    if (isViewHeld) {
+      const handBackEdges = Array.from(
+        document.querySelectorAll(".hand-back-edge"),
+      )
+      expect(handBackEdges).toHaveLength(2)
+      controls.forEach((control) => {
+        const controlBox = control.getBoundingClientRect()
+        handBackEdges.forEach((edge) => {
+          expect(
+            isOverlapping({
+              first: controlBox,
+              second: edge.getBoundingClientRect(),
+            }),
+          ).toBe(false)
+        })
+      })
+    }
+    expect(findCoveredControls()).toEqual([])
+  }
+
   test.each(
-    [240, 289].flatMap((size) =>
+    [240, 289, 320].flatMap((size) =>
       [false, true].flatMap((isViewHeld) =>
         ([0, 90] as const).map((orientation) => ({
           size,
@@ -1145,7 +1196,7 @@ describe("a single printer on a small round panel", () => {
         })),
       ),
     ),
-  )("keeps Filaments inside the circle at $size px, held $isViewHeld, turned $orientation°", async ({
+  )("keeps Filaments and controls inside the circle at $size px, held $isViewHeld, turned $orientation°", async ({
     size,
     isViewHeld,
     orientation,
@@ -1184,22 +1235,11 @@ describe("a single printer on a small round panel", () => {
       name: "PLA. Show 1 filament for this print",
     })
     await expect.element(button).toBeVisible()
-    const { left, right, top, bottom } = button
-      .element()
-      .getBoundingClientRect()
-    const radius = size / 2
-    const farthestX = Math.max(
-      Math.abs(left - radius),
-      Math.abs(right - radius),
-    )
-    const farthestY = Math.max(
-      Math.abs(top - radius),
-      Math.abs(bottom - radius),
-    )
-    // The farthest corner bounds the other three, with half a pixel of subpixel slack.
-    expect(
-      Math.hypot(farthestX, farthestY),
-    ).toBeLessThanOrEqual(radius + 0.5)
+    assertControlsInsideRoundAndClear({
+      size,
+      isViewHeld,
+      expectedControlCount: 3,
+    })
     await button.click()
     await expect
       .element(
@@ -1208,5 +1248,75 @@ describe("a single printer on a small round panel", () => {
         }),
       )
       .toBeVisible()
+  })
+
+  test.each(
+    [240, 289, 320].flatMap((size) =>
+      [
+        {
+          state: "paused" as const,
+          thumbnailPath: undefined,
+          expectedControlCount: 3,
+        },
+        {
+          state: "paused" as const,
+          thumbnailPath: "/plate.png",
+          expectedControlCount: 3,
+        },
+        {
+          state: "failed" as const,
+          thumbnailPath: undefined,
+          expectedControlCount: 1,
+        },
+      ].map((variant) => ({
+        size,
+        ...variant,
+      })),
+    ),
+  )("keeps controls inside the circle with a fault ($state, thumb $thumbnailPath) at $size px", async ({
+    size,
+    state,
+    thumbnailPath,
+    expectedControlCount,
+  }) => {
+    await mountOnPanel({
+      width: size,
+      height: size,
+      shape: "round",
+      isViewHeld: true,
+      printers: [
+        buildPrinterJob({
+          id: "printer-1",
+          name: "Printer 1",
+          jobName: "Cup",
+          thumbnailPath,
+          percent: 45,
+          state,
+          problemText:
+            "HMS_0700_2000_0002_0001 — AMS 1 slot 3 ran out",
+          currentLayer: 4,
+          totalLayers: 40,
+          remainingMinutes: 8,
+          filamentText: "PLA",
+          filamentColor: "#1c1c1c",
+          filaments: [
+            {
+              name: "PLA",
+              color: "#1c1c1c",
+              location: "slot 1",
+            },
+          ],
+        }),
+      ],
+    })
+
+    await expect
+      .element(page.getByRole("status"))
+      .toBeVisible()
+    assertControlsInsideRoundAndClear({
+      size,
+      isViewHeld: true,
+      expectedControlCount,
+    })
   })
 })

@@ -2910,6 +2910,33 @@ html[data-grayscale-text="true"] {
 
   .stage.shape-round
     .printer-status[data-count="1"]
+    .printer-problem {
+    margin-top: 3px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-problem-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-card:has(.printer-problem)
+    .printer-metric:not(.is-filament) {
+    display: none;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
     .printer-band {
     height: 28px;
     margin-top: 4px;
@@ -2998,6 +3025,16 @@ html[data-grayscale-text="true"] {
     min-height: 44px;
     padding-inline: 2px;
     font-size: 13px;
+  }
+
+  .stage.shape-round
+    .printer-status[data-count="1"]
+    .printer-clear {
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    font-size: 14px;
   }
 }
 
