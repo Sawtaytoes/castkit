@@ -9,6 +9,7 @@ import { formatTime } from "../formatTime.ts"
 import { ICON_PATHS, Icon } from "../Icon.tsx"
 import { useCompositionVisibility } from "../platform/CompositionVisibility.ts"
 import { safeMediaUrl } from "../platform/protocol.ts"
+import { getStageFractionX } from "../stagePointer.ts"
 import {
   countUpcomingRows,
   findCurrentLyricIndex,
@@ -258,18 +259,7 @@ export const SeekBar = ({
   const handleFraction = dragFraction ?? fraction
   const readFraction = (
     event: JSX.TargetedPointerEvent<HTMLDivElement>,
-  ) => {
-    const box = event.currentTarget.getBoundingClientRect()
-    return box.width > 0
-      ? Math.min(
-          1,
-          Math.max(
-            0,
-            (event.clientX - box.left) / box.width,
-          ),
-        )
-      : 0
-  }
+  ) => getStageFractionX(event, event.currentTarget)
   const endDrag = () => {
     dragPointerId.current = null
     setDragFraction(undefined)

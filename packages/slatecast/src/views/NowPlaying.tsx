@@ -13,6 +13,10 @@ import {
 import { formatTime } from "../formatTime.ts"
 import { ICON_PATHS, Icon } from "../Icon.tsx"
 import {
+  getStageFractionX,
+  getStagePoint,
+} from "../stagePointer.ts"
+import {
   device,
   livePositionSeconds,
   nextQueueItem,
@@ -172,7 +176,7 @@ const Artwork = () => {
           ).setPointerCapture(event.pointerId)
           setDrag({
             pointerId: event.pointerId,
-            startX: event.clientX,
+            startX: getStagePoint(event).x,
             distanceX: 0,
             offsetX: 0,
             isDragging: false,
@@ -182,7 +186,8 @@ const Artwork = () => {
           if (!drag || event.pointerId !== drag.pointerId) {
             return
           }
-          const distanceX = event.clientX - drag.startX
+          const distanceX =
+            getStagePoint(event).x - drag.startX
           setDrag({
             ...drag,
             distanceX,
@@ -285,17 +290,12 @@ const SeekBar = ({
   )
 
   const positionFromEvent = (event: PointerEvent) => {
-    const track = (
-      event.currentTarget as HTMLElement
-    ).getBoundingClientRect()
-    const ratio = Math.min(
-      1,
-      Math.max(
-        0,
-        (event.clientX - track.left) / track.width,
-      ),
+    return (
+      getStageFractionX(
+        event,
+        event.currentTarget as Element,
+      ) * duration
     )
-    return ratio * duration
   }
 
   /*
@@ -414,17 +414,11 @@ const VolumeRow = () => {
     isCancelled: boolean
   } | null>(null)
   const volumeFromEvent = (event: PointerEvent) => {
-    const bounds = (
-      event.currentTarget as HTMLElement
-    ).getBoundingClientRect()
     return (
       Math.round(
-        Math.min(
-          1,
-          Math.max(
-            0,
-            (event.clientX - bounds.left) / bounds.width,
-          ),
+        getStageFractionX(
+          event,
+          event.currentTarget as Element,
         ) * 100,
       ) / 100
     )
@@ -504,8 +498,8 @@ const VolumeRow = () => {
             )
             contact.current = {
               pointerId: event.pointerId,
-              startX: event.clientX,
-              startY: event.clientY,
+              startX: getStagePoint(event).x,
+              startY: getStagePoint(event).y,
               isHorizontal: false,
               isCancelled: false,
             }
@@ -519,11 +513,12 @@ const VolumeRow = () => {
             ) {
               return
             }
+            const point = getStagePoint(event)
             const distanceX = Math.abs(
-              event.clientX - origin.startX,
+              point.x - origin.startX,
             )
             const distanceY = Math.abs(
-              event.clientY - origin.startY,
+              point.y - origin.startY,
             )
             if (!origin.isHorizontal) {
               if (

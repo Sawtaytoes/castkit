@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "preact/hooks"
+import { getStagePoint } from "./stagePointer.ts"
 import { activeView, device, sendCommand } from "./state.ts"
 import { cancelViewSwipe } from "./viewSwipe.ts"
 import { useDragScroll } from "./views/useDragScroll.ts"
@@ -115,7 +116,8 @@ export const ViewSwitcher = () => {
     pull.current = {
       edge,
       pointerId: event.pointerId,
-      startX: event.clientX,
+      // Inward is along the turned stage's x axis, not the window's.
+      startX: getStagePoint(event).x,
     }
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -136,7 +138,7 @@ export const ViewSwitcher = () => {
       pull.current = null
       return
     }
-    const distance = event.clientX - current.startX
+    const distance = getStagePoint(event).x - current.startX
     const inwardDistance =
       current.edge === "left" ? distance : -distance
     if (inwardDistance >= EDGE_PULL_COMMIT_PIXELS) {
