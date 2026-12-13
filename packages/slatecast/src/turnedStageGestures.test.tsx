@@ -27,20 +27,41 @@ type Orientation = 0 | 90 | 180 | 270
 
 const ORIENTATIONS: Orientation[] = [0, 90, 180, 270]
 
-/** A stage-axis vector, as the window sees it after `rotate(θ)`. */
-const toWindowVector = (
-  { x, y }: { x: number; y: number },
-  orientation: Orientation,
+/**
+ * Where a point inside `container`, given in the container's own CSS pixels,
+ * lands in the window. The browser lays out a probe there, so the result
+ * comes from real layout, not from the formula the code under test uses.
+ */
+const toWindowPoint = (
+  container: Element,
+  { left, top }: { left: string; top: string },
 ) => {
-  const radians = (orientation * Math.PI) / 180
-  return {
-    x: Math.round(
-      x * Math.cos(radians) - y * Math.sin(radians),
-    ),
-    y: Math.round(
-      x * Math.sin(radians) + y * Math.cos(radians),
-    ),
-  }
+  const probe = document.createElement("div")
+  probe.style.cssText = `position: absolute; left: ${left}; top: ${top}; width: 0; height: 0;`
+  container.append(probe)
+  const box = probe.getBoundingClientRect()
+  probe.remove()
+  return { x: box.left, y: box.top }
+}
+
+/** A stage-axis vector, measured on the rendered `.stage`. */
+const toWindowVector = ({
+  x,
+  y,
+}: {
+  x: number
+  y: number
+}) => {
+  const stage = document.querySelector(".stage") as Element
+  const origin = toWindowPoint(stage, {
+    left: "0px",
+    top: "0px",
+  })
+  const end = toWindowPoint(stage, {
+    left: `${x}px`,
+    top: `${y}px`,
+  })
+  return { x: end.x - origin.x, y: end.y - origin.y }
 }
 
 const views = [
@@ -92,12 +113,10 @@ const dragAlongStage = (
   {
     stageX = 0,
     stageY = 0,
-    orientation,
     isReleased = true,
   }: {
     stageX?: number
     stageY?: number
-    orientation: Orientation
     isReleased?: boolean
   },
 ) => {
@@ -110,15 +129,22 @@ const dragAlongStage = (
       document.elementFromPoint(startX, startY),
     ),
   ).toBe(true)
+  const travel = toWindowVector({ x: stageX, y: stageY })
+  // An inward move ends on the glass; a sign error would leave the window.
+  const stage = document.querySelector(".stage") as Element
+  expect(
+    stage.contains(
+      document.elementFromPoint(
+        startX + travel.x,
+        startY + travel.y,
+      ),
+    ),
+  ).toBe(true)
   const at = (fraction: number) => {
-    const travel = toWindowVector(
-      { x: stageX * fraction, y: stageY * fraction },
-      orientation,
-    )
     return {
       pointerId: 9,
-      clientX: startX + travel.x,
-      clientY: startY + travel.y,
+      clientX: startX + travel.x * fraction,
+      clientY: startY + travel.y * fraction,
     }
   }
   fireEvent.pointerDown(target, at(0))
@@ -139,7 +165,6 @@ describe.each(
       document.querySelector(".stage") as Element,
       {
         stageY: 80,
-        orientation,
       },
     )
 
@@ -156,7 +181,6 @@ describe.each(
       document.querySelector(".stage") as Element,
       {
         stageX: 80,
-        orientation,
       },
     )
 
@@ -188,7 +212,6 @@ describe.each(
       screen.getByRole("button", { name: label }),
       {
         stageY,
-        orientation,
       },
     )
 
@@ -209,7 +232,7 @@ describe.each(
       screen.getByRole("button", {
         name: "Pull inward from the right for the configured view",
       }),
-      { stageX: -80, orientation },
+      { stageX: -80 },
     )
 
     await waitUntil(() => server.commands.length > 0)
@@ -227,7 +250,7 @@ describe.each(
       screen.getByRole("button", {
         name: "Pull inward from the top for audio",
       }),
-      { stageX: 80, orientation },
+      { stageX: 80 },
     )
 
     // Give a wrongly committed request time to arrive.
@@ -247,7 +270,7 @@ describe.each(
       screen.getByRole("button", {
         name: `Open views from ${edge} edge`,
       }),
-      { stageX, orientation },
+      { stageX },
     )
 
     expect(
@@ -271,7 +294,6 @@ describe.each(
     // so it is left out to prove the pull itself was read along the stage.
     dragAlongStage(edge, {
       stageX,
-      orientation,
       isReleased: false,
     })
 
@@ -304,23 +326,15 @@ describe.each(
     const track = screen.getByRole("slider", {
       name: "Seek",
     })
-    const bounds = track.getBoundingClientRect()
-    const width =
-      orientation === 90 || orientation === 270
-        ? bounds.height
-        : bounds.width
-    const offset = toWindowVector(
-      { x: width * (fraction - 0.5), y: 0 },
-      orientation,
-    )
+    const press = toWindowPoint(track, {
+      left: `${fraction * 100}%`,
+      top: "50%",
+    })
     const user = userEvent.setup()
 
     await user.pointer({
       target: track,
-      coords: {
-        clientX: bounds.left + bounds.width / 2 + offset.x,
-        clientY: bounds.top + bounds.height / 2 + offset.y,
-      },
+      coords: { clientX: press.x, clientY: press.y },
       keys: "[MouseLeft>]",
     })
 
@@ -338,8 +352,12 @@ describe("a slider position on a turned stage", () => {
         (fraction) => [orientation, fraction] as const,
       ),
     ),
-  )("at %i°, a press %f along the track reads %f", (orientation, fraction) => {
+  )("at %i°, a press %f along the track reads the same fraction", (orientation, fraction) => {
     const host = document.createElement("div")
+    host.setAttribute(
+      "data-stage-orientation",
+      String(orientation),
+    )
     host.style.cssText = `position: fixed; left: 100px; top: 100px; width: 300px; height: 300px; transform: rotate(${orientation}deg);`
     const track = document.createElement("div")
     track.style.cssText =
@@ -347,23 +365,115 @@ describe("a slider position on a turned stage", () => {
     host.append(track)
     document.body.append(host)
     try {
-      // The point `fraction` of the way along the track's own width, at its
-      // vertical middle, in the host's local coordinates.
-      const local = {
-        x: 20 + 200 * fraction - 150,
-        y: 150 - 150,
-      }
-      const offset = toWindowVector(local, orientation)
-      const point = {
-        clientX: 250 + offset.x,
-        clientY: 250 + offset.y,
-      }
+      const press = toWindowPoint(track, {
+        left: `${fraction * 100}%`,
+        top: "50%",
+      })
 
       expect(
-        getStageFractionX(point, track, orientation),
+        getStageFractionX(
+          { clientX: press.x, clientY: press.y },
+          track,
+        ),
       ).toBeCloseTo(fraction, 2)
     } finally {
       host.remove()
     }
+  })
+
+  test("an element outside a turned stage reads upright even on a turned panel", async () => {
+    await mountTurned(90)
+    const track = document.createElement("div")
+    track.style.cssText =
+      "position: fixed; left: 40px; top: 40px; width: 200px; height: 20px;"
+    document.body.append(track)
+    try {
+      expect(
+        getStageFractionX(
+          { clientX: 40 + 50, clientY: 50 },
+          track,
+        ),
+      ).toBeCloseTo(0.25, 2)
+    } finally {
+      track.remove()
+    }
+  })
+})
+
+describe.each(
+  ORIENTATIONS,
+)("Touch Test on a panel turned %i°", (orientation) => {
+  test("the dot lands under the finger", async () => {
+    await mountTurned(orientation, { view: "touch-test" })
+    const surface = document.querySelector(
+      ".touch-test",
+    ) as HTMLElement
+    const ring = document.querySelectorAll(
+      ".touch-test-target",
+    )[1] as Element
+    const ringBox = ring.getBoundingClientRect()
+    const finger = {
+      x: ringBox.left + ringBox.width / 2,
+      y: ringBox.top + ringBox.height / 2,
+    }
+
+    fireEvent.pointerDown(surface, {
+      pointerId: 3,
+      clientX: finger.x,
+      clientY: finger.y,
+    })
+
+    const dot = (
+      document.querySelector(".touch-test-point") as Element
+    ).getBoundingClientRect()
+    expect(dot.left + dot.width / 2).toBeCloseTo(
+      finger.x,
+      0,
+    )
+    expect(dot.top + dot.height / 2).toBeCloseTo(
+      finger.y,
+      0,
+    )
+  })
+})
+
+describe("an upright composed page on a turned panel", () => {
+  test("its Views drawer opens with a pull along the window", async () => {
+    await mountTurned(90, { view: "external-view:0" })
+    const turnedStage = document.querySelector(
+      ".stage",
+    ) as HTMLElement
+    // `DeviceViewNavigation` mounts an unturned stage around a composed page.
+    // Stand one in for it by clearing the turn this stage carries.
+    turnedStage.removeAttribute("data-stage-orientation")
+    turnedStage.style.transform = "none"
+    turnedStage.style.inset = "0"
+    turnedStage.style.left = "0"
+    turnedStage.style.top = "0"
+    turnedStage.style.width = "100vw"
+    turnedStage.style.height = "100vh"
+    const handle = screen.getByRole("button", {
+      name: "Open views from left edge",
+    })
+    const box = handle.getBoundingClientRect()
+    const start = {
+      x: box.left + box.width / 2,
+      y: box.top + 60,
+    }
+
+    fireEvent.pointerDown(handle, {
+      pointerId: 5,
+      clientX: start.x,
+      clientY: start.y,
+    })
+    fireEvent.pointerMove(handle, {
+      pointerId: 5,
+      clientX: start.x + 80,
+      clientY: start.y,
+    })
+
+    expect(
+      screen.getByRole("dialog", { name: "Views" }),
+    ).toBeVisible()
   })
 })

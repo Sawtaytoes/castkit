@@ -1,7 +1,9 @@
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
-import { toStageVector } from "../stagePointer.ts"
-import { settings } from "../state.ts"
+import {
+  getStageOrientation,
+  toStageVector,
+} from "../stagePointer.ts"
 
 const initialTransform = {
   scale: 1,
@@ -55,9 +57,9 @@ export const ZoomableMedia = ({
     const bounds = surface.current?.getBoundingClientRect()
     // A quarter turn swaps the window box's sides; the limits are the
     // surface's own width and height on the stage.
+    const orientation = getStageOrientation(surface.current)
     const isSideways =
-      settings.value.orientation === 90 ||
-      settings.value.orientation === 270
+      orientation === 90 || orientation === 270
     const width =
       (isSideways ? bounds?.height : bounds?.width) ?? 0
     const height =
@@ -99,16 +101,19 @@ export const ZoomableMedia = ({
     const bounds = surface.current?.getBoundingClientRect()
     // Offsets from the center along the turned stage's axes, so a pan
     // follows the finger on a panel turned 90°.
-    const offset = toStageVector({
-      x:
-        event.clientX -
-        (bounds?.left ?? 0) -
-        (bounds?.width ?? 0) / 2,
-      y:
-        event.clientY -
-        (bounds?.top ?? 0) -
-        (bounds?.height ?? 0) / 2,
-    })
+    const offset = toStageVector(
+      {
+        x:
+          event.clientX -
+          (bounds?.left ?? 0) -
+          (bounds?.width ?? 0) / 2,
+        y:
+          event.clientY -
+          (bounds?.top ?? 0) -
+          (bounds?.height ?? 0) / 2,
+      },
+      getStageOrientation(surface.current),
+    )
     return { horizontal: offset.x, vertical: offset.y }
   }
   const baseline = useRef({
