@@ -1,5 +1,6 @@
 import type { TargetedPointerEvent } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
+import { getStagePoint } from "./stagePointer.ts"
 import { device, releaseView, settings } from "./state.ts"
 
 /**
@@ -82,7 +83,8 @@ export const HandBackEdge = () => {
     pull.current = {
       edge,
       pointerId: event.pointerId,
-      startX: event.clientX,
+      // Inward is along the turned stage's x axis, not the window's.
+      startX: getStagePoint(event).x,
       isCommitted: false,
     }
     try {
@@ -104,7 +106,7 @@ export const HandBackEdge = () => {
     ) {
       return
     }
-    const distance = event.clientX - current.startX
+    const distance = getStagePoint(event).x - current.startX
     const inwardDistance =
       current.edge === "left" ? distance : -distance
     if (inwardDistance >= EDGE_HAND_BACK_COMMIT_PIXELS) {

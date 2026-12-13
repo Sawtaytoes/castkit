@@ -3,6 +3,7 @@ import {
   getSwipeDestination,
 } from "@castkit/shared/views/swipeDestinations"
 import { signal } from "@preact/signals"
+import { getStagePoint } from "./stagePointer.ts"
 import {
   activeView,
   agenda,
@@ -71,10 +72,13 @@ export const beginViewSwipe = (event: PointerEvent) => {
   ) {
     return
   }
+  // Directions are the stage's, not the window's: on a turned panel "down"
+  // is toward the stage's bottom edge wherever that sits on the glass.
+  const start = getStagePoint(event)
   swipe = {
     pointerId: event.pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
+    startX: start.x,
+    startY: start.y,
     isCommitted: false,
     isRightEdge:
       event.target instanceof Element &&
@@ -92,8 +96,9 @@ export const trackViewSwipe = (event: PointerEvent) => {
   if (!swipe || event.pointerId !== swipe.pointerId) {
     return
   }
-  const distanceX = event.clientX - swipe.startX
-  const distanceY = event.clientY - swipe.startY
+  const point = getStagePoint(event)
+  const distanceX = point.x - swipe.startX
+  const distanceY = point.y - swipe.startY
   // More vertical than horizontal, or the artwork's own left/right drag would
   // double as a view change every time it went slightly off-axis.
   if (
@@ -145,8 +150,9 @@ export const endViewSwipe = (
   if (!isCommitted) {
     return
   }
-  const distanceX = event.clientX - startX
-  const distanceY = event.clientY - startY
+  const point = getStagePoint(event)
+  const distanceX = point.x - startX
+  const distanceY = point.y - startY
   // Returning inside the threshold cancels the gesture. Re-check the allowed
   // direction on release so a committed pull cannot become a short tap.
   const isVertical =

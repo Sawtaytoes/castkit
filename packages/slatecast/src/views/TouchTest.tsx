@@ -1,5 +1,6 @@
 import type { TargetedPointerEvent } from "preact"
 import { useState } from "preact/hooks"
+import { getStageFractions } from "../stagePointer.ts"
 
 type TouchPoint = {
   xPercent: number
@@ -23,13 +24,12 @@ export const TouchTest = () => {
   const recordPoint = (
     event: TargetedPointerEvent<HTMLDivElement>,
   ) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    setPoint({
-      xPercent:
-        ((event.clientX - rect.left) / rect.width) * 100,
-      yPercent:
-        ((event.clientY - rect.top) / rect.height) * 100,
-    })
+    // Along the turned stage's axes, so the dot lands under the finger.
+    const { x, y } = getStageFractions(
+      event,
+      event.currentTarget,
+    )
+    setPoint({ xPercent: x * 100, yPercent: y * 100 })
   }
 
   return (

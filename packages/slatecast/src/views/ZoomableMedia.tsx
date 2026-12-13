@@ -1,5 +1,9 @@
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
+import {
+  getStageOrientation,
+  toStageVector,
+} from "../stagePointer.ts"
 
 const initialTransform = {
   scale: 1,
@@ -51,11 +55,18 @@ export const ZoomableMedia = ({
   })
   const commit = (next: Transform) => {
     const bounds = surface.current?.getBoundingClientRect()
+    // A quarter turn swaps the window box's sides; the limits are the
+    // surface's own width and height on the stage.
+    const orientation = getStageOrientation(surface.current)
+    const isSideways =
+      orientation === 90 || orientation === 270
+    const width =
+      (isSideways ? bounds?.height : bounds?.width) ?? 0
+    const height =
+      (isSideways ? bounds?.width : bounds?.height) ?? 0
     const scale = Math.max(1, Math.min(8, next.scale))
-    const horizontalLimit =
-      ((bounds?.width ?? 0) * (scale - 1)) / 2
-    const verticalLimit =
-      ((bounds?.height ?? 0) * (scale - 1)) / 2
+    const horizontalLimit = (width * (scale - 1)) / 2
+    const verticalLimit = (height * (scale - 1)) / 2
     const value = {
       scale,
       horizontal: Math.max(
@@ -88,16 +99,22 @@ export const ZoomableMedia = ({
     event: JSX.TargetedPointerEvent<HTMLDivElement>,
   ) => {
     const bounds = surface.current?.getBoundingClientRect()
-    return {
-      horizontal:
-        event.clientX -
-        (bounds?.left ?? 0) -
-        (bounds?.width ?? 0) / 2,
-      vertical:
-        event.clientY -
-        (bounds?.top ?? 0) -
-        (bounds?.height ?? 0) / 2,
-    }
+    // Offsets from the center along the turned stage's axes, so a pan
+    // follows the finger on a panel turned 90°.
+    const offset = toStageVector(
+      {
+        x:
+          event.clientX -
+          (bounds?.left ?? 0) -
+          (bounds?.width ?? 0) / 2,
+        y:
+          event.clientY -
+          (bounds?.top ?? 0) -
+          (bounds?.height ?? 0) / 2,
+      },
+      getStageOrientation(surface.current),
+    )
+    return { horizontal: offset.x, vertical: offset.y }
   }
   const baseline = useRef({
     offsetHorizontal: 0,

@@ -214,6 +214,7 @@ export const App = () => {
       data-theme={theme.toLowerCase()}
       data-view={activeView.value}
       data-castkit-ready="true"
+      data-stage-orientation={orientation}
       onPointerDown={
         profile.hasTouch ? beginViewSwipe : undefined
       }

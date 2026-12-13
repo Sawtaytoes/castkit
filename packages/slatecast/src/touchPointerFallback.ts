@@ -1,3 +1,5 @@
+import { getStageFractionX } from "./stagePointer.ts"
+
 type Contact = {
   target: Element
   pointerId: number
@@ -37,13 +39,7 @@ const updateRange = ({
   }
   const minimum = range.min === "" ? 0 : Number(range.min)
   const maximum = range.max === "" ? 100 : Number(range.max)
-  const fraction = Math.max(
-    0,
-    Math.min(
-      1,
-      (touch.clientX - bounds.left) / bounds.width,
-    ),
-  )
+  const fraction = getStageFractionX(touch, range)
   const progress =
     getComputedStyle(range).direction === "rtl"
       ? 1 - fraction

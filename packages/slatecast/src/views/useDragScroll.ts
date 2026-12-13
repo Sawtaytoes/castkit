@@ -1,6 +1,10 @@
 import type { JSX } from "preact"
 import { useRef } from "preact/hooks"
-import { settings } from "../state.ts"
+import {
+  getStageOrientation,
+  type Orientation,
+  toStageVector,
+} from "../stagePointer.ts"
 
 /** A finger moves this far before a press becomes a drag, not a tap. */
 const DRAG_THRESHOLD = 8
@@ -19,10 +23,10 @@ export const toContentDeltaY = ({
   deltaY: number
   orientation: number
 }) => {
-  const radians = (orientation * Math.PI) / 180
-  return (
-    -deltaX * Math.sin(radians) + deltaY * Math.cos(radians)
-  )
+  return toStageVector(
+    { x: deltaX, y: deltaY },
+    orientation as Orientation,
+  ).y
 }
 
 type DragEvent = JSX.TargetedPointerEvent<HTMLElement>
@@ -92,7 +96,9 @@ export const useDragScroll = () => {
           toContentDeltaY({
             deltaX,
             deltaY,
-            orientation: settings.value.orientation,
+            orientation: getStageOrientation(
+              event.currentTarget,
+            ),
           })
       }
     },
