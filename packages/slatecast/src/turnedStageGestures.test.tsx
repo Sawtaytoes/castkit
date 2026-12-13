@@ -381,6 +381,42 @@ describe("a slider position on a turned stage", () => {
     }
   })
 
+  test.each(
+    ORIENTATIONS,
+  )("inside a modal dialog on a stage turned %i°, a press reads upright", (orientation) => {
+    const host = document.createElement("div")
+    host.setAttribute(
+      "data-stage-orientation",
+      String(orientation),
+    )
+    host.style.cssText = `position: fixed; left: 100px; top: 100px; width: 300px; height: 300px; transform: rotate(${orientation}deg);`
+    const dialog = document.createElement("dialog")
+    const track = document.createElement("div")
+    track.style.cssText =
+      "position: relative; width: 200px; height: 20px;"
+    dialog.append(track)
+    host.append(dialog)
+    document.body.append(host)
+    try {
+      // The top layer ignores the host's turn, as an enlarged print does.
+      dialog.showModal()
+      const press = toWindowPoint(track, {
+        left: "25%",
+        top: "50%",
+      })
+
+      expect(
+        getStageFractionX(
+          { clientX: press.x, clientY: press.y },
+          track,
+        ),
+      ).toBeCloseTo(0.25, 2)
+    } finally {
+      dialog.close()
+      host.remove()
+    }
+  })
+
   test("an element outside a turned stage reads upright even on a turned panel", async () => {
     await mountTurned(90)
     const track = document.createElement("div")

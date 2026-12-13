@@ -12,7 +12,8 @@
  * composed page renders upright on the same panel (`DeviceViewNavigation`
  * mounts an unturned stage around it), so the setting alone would turn its
  * gestures the wrong way. `App` marks the stage it turns with
- * `data-stage-orientation`; an element outside such a stage is upright.
+ * `data-stage-orientation`; an element outside such a stage, or inside a
+ * modal dialog, is upright.
  *
  * Window coordinates point y down, so `rotate(θ)` maps a stage vector
  * `(x, y)` to `(x·cos θ − y·sin θ, x·sin θ + y·cos θ)`. These helpers apply
@@ -54,10 +55,13 @@ export const getStageOrientation = (
       : node instanceof Node
         ? node.parentElement
         : null
+  // A modal dialog sits in the browser's top layer, which no ancestor's
+  // transform reaches, so it is upright even inside a turned stage.
+  const holder = element?.closest(
+    `[${STAGE_ORIENTATION_ATTRIBUTE}], dialog:modal`,
+  )
   const value = Number(
-    element
-      ?.closest(`[${STAGE_ORIENTATION_ATTRIBUTE}]`)
-      ?.getAttribute(STAGE_ORIENTATION_ATTRIBUTE),
+    holder?.getAttribute(STAGE_ORIENTATION_ATTRIBUTE),
   )
   return value === 90 || value === 180 || value === 270
     ? value
