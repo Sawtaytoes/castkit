@@ -22,9 +22,9 @@ import {
 import {
   buildAvailabilityTopic,
   buildDeviceTopics,
-  buildDiscoveryMessages,
   buildGlobalDiscoveryMessages,
   buildGlobalTopics,
+  buildPublishedDeviceDiscovery,
 } from "./homeAssistant/discovery.ts"
 import { DEFAULT_PEOPLE_MINIMUM } from "./immich/immichClient.ts"
 import { createMqttPublisher } from "./mqtt/publisher.ts"
@@ -752,7 +752,7 @@ const main = async () => {
       Promise.all(
         config.devices
           .flatMap((device) =>
-            buildDiscoveryMessages({
+            buildPublishedDeviceDiscovery({
               device,
               // Not every view, per device. A panel is only offered views whose
               // shortest-lived value survives its repaint — see the freshness
@@ -766,15 +766,15 @@ const main = async () => {
             }),
           )
           .concat(
-            buildGlobalDiscoveryMessages(discoveryConfig),
-          )
-          .map((message) =>
-            publisher.publish({
+            buildGlobalDiscoveryMessages(
+              discoveryConfig,
+            ).map((message) => ({
               topic: message.topic,
               payload: JSON.stringify(message.payload),
               isRetained: message.isRetained,
-            }),
-          ),
+            })),
+          )
+          .map((message) => publisher.publish(message)),
       )
 
     // The HA-editable config knobs, all following one shape: a command
@@ -2332,7 +2332,7 @@ const main = async () => {
             void pushController.pushDevice(deviceId)
             if (publisher.isEnabled) {
               void Promise.all(
-                buildDiscoveryMessages({
+                buildPublishedDeviceDiscovery({
                   device,
                   viewNames: getViewsForDevice(
                     getRepaintFactsForDevice(device),
@@ -2344,13 +2344,7 @@ const main = async () => {
                     baseTopic,
                   },
                 }).map((message) =>
-                  publisher.publish({
-                    topic: message.topic,
-                    payload: JSON.stringify(
-                      message.payload,
-                    ),
-                    isRetained: message.isRetained,
-                  }),
+                  publisher.publish(message),
                 ),
               ).catch((error: unknown) =>
                 console.error(
