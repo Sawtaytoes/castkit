@@ -10,14 +10,17 @@
 
 The alert page keeps asking for a camera still about once a second, but the server
 answers every page that shows the same camera from one source request. A still
-request (`kind=camera`) that arrives while another for the same channel, asset, and
-query is in flight, or within 900 ms of when that request started, receives the
-same picture. Home Assistant therefore serves about one still per camera per second,
+request (`kind=camera`) that arrives while another for the same channel and asset
+is in flight, or within 900 ms of when that request started, receives the same
+picture. The query is not part of the key: no source reads it for a still, and a
+page's cache-busting `frame` parameter must not split it. At most 64 cameras are
+shared at once; past that, a request is answered without being kept. Home Assistant therefore serves about one still per camera per second,
 however many browser kiosks and image-stream worker pages show the alert.
 
 A failed request is shared only with the pages already waiting for it. A response
-that is not one picture (anything other than `image/*`, such as an MJPEG stream) or
-is larger than 16 MiB is refused and never kept. A page that leaves stops waiting
+that is not a picture type the media route serves (such as an MJPEG stream) keeps
+its status and type with no body, so the route answers 415 or 502 as before, and is
+never kept. A still larger than 16 MiB is refused as soon as reading passes that size. A page that leaves stops waiting
 without cancelling the shared request. The response to each page is still
 `private, no-store`.
 
