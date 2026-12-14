@@ -136,6 +136,37 @@ describe("ClockAgendaView keeps every drawn row on the panel", () => {
     ).toBe(3)
   })
 
+  test("the boxed agenda on an 800x480 four-gray panel still draws three", () => {
+    const node = ClockAgendaView({
+      width: 800,
+      height: 480,
+      colorMode: "grayscale4",
+      time: "12:45a",
+      date: "Thursday, July 2",
+      temperatureText: "71°",
+      conditionText: "Clear night",
+      events: EVENTS,
+    })
+    expect(
+      getDrawnSummaries({ node, events: EVENTS }),
+    ).toEqual(["First", "Second", "Third"])
+  })
+
+  test("the boxed agenda on the 960x540 sixteen-gray M5Paper still draws three", () => {
+    const node = ClockAgendaView({
+      ...M5PAPER,
+      colorMode: "grayscale",
+      time: "12:58a",
+      date: "Monday, September 14",
+      temperatureText: "71°",
+      conditionText: "Clear night",
+      events: EVENTS,
+    })
+    expect(
+      getDrawnSummaries({ node, events: EVENTS }),
+    ).toEqual(["First", "Second", "Third"])
+  })
+
   test("the 250x122 pHAT draws three", () => {
     const node = ClockAgendaView({
       ...PHAT,

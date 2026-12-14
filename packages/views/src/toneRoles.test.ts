@@ -24,6 +24,12 @@ describe("snapToNearestLevel", () => {
     ).toBe(85)
   })
 
+  test("a tie goes to the darker level whatever the level order", () => {
+    expect(
+      snapToNearestLevel({ target: 50, levels: [100, 0] }),
+    ).toBe(0)
+  })
+
   test("a tie goes to the darker level", () => {
     expect(
       snapToNearestLevel({ target: 50, levels: [0, 100] }),

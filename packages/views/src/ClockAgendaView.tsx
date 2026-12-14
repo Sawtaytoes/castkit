@@ -37,7 +37,7 @@ import {
  * have started and fallen off the list.
  */
 export type ClockAgendaEvent = {
-  /** Pre-formatted per panel size, e.g. "2:30p" / "2:30 PM" / "All day". */
+  /** Pre-formatted by the server, e.g. "2:30p" or "All day". */
   timeText: string
   summary: string
 }
@@ -287,14 +287,16 @@ export const ClockAgendaView = ({
   const largeEventTimeWidth = Math.ceil(
     eventTimeFontSize * EVENT_TIME_COLUMN_EM,
   )
-  const largeSummaryMaxWidth =
+  const largeSummaryMaxWidth = Math.max(
+    0,
     availableWidth -
-    agendaBoxBorderWidth * 2 -
-    agendaBoxPaddingHorizontal * 2 -
-    nextEventMarkerWidth -
-    eventRowPaddingHorizontal * 2 -
-    largeEventTimeWidth -
-    Math.round(width * 0.02)
+      agendaBoxBorderWidth * 2 -
+      agendaBoxPaddingHorizontal * 2 -
+      nextEventMarkerWidth -
+      eventRowPaddingHorizontal * 2 -
+      largeEventTimeWidth -
+      Math.round(width * 0.02),
+  )
 
   const timeStyle: CSSProperties = {
     display: "flex",

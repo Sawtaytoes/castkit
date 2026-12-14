@@ -84,11 +84,14 @@ export const snapToNearestLevel = ({
   target: number
   levels: readonly number[]
 }) =>
-  levels.reduce((nearest, level) =>
-    Math.abs(level - target) < Math.abs(nearest - target)
+  levels.reduce((nearest, level) => {
+    const distance = Math.abs(level - target)
+    const nearestDistance = Math.abs(nearest - target)
+    return distance < nearestDistance ||
+      (distance === nearestDistance && level < nearest)
       ? level
-      : nearest,
-  )
+      : nearest
+  })
 
 /**
  * The role row for a panel that paints only neutral grays, from its levels.
