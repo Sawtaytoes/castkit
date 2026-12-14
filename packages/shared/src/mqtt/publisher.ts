@@ -264,6 +264,7 @@ export const createMqttPublisher = async ({
     hasConnected: false,
     droppedPublishCount: 0,
     connectedAt: 0,
+    isClosed: false,
   }
 
   // Runs on the first connection and on every reconnect: re-assert
@@ -344,8 +345,16 @@ export const createMqttPublisher = async ({
           : settleMilliseconds
       while (getRemainingMilliseconds() > 0) {
         await new Promise((resolve) => {
-          setTimeout(resolve, getRemainingMilliseconds())
+          setTimeout(
+            resolve,
+            getRemainingMilliseconds(),
+          ).unref()
         })
+        // After `close`, stop waiting and never resolve, so nothing seeds
+        // defaults into a publisher that has shut down.
+        if (connectionState.isClosed) {
+          await new Promise(() => {})
+        }
       }
     },
     /*
@@ -405,6 +414,7 @@ export const createMqttPublisher = async ({
      * marks the server offline on its own.
      */
     close: async () => {
+      connectionState.isClosed = true
       clearInterval(heartbeatInterval)
       if (!client.connected) {
         await client.endAsync(true)

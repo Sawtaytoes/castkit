@@ -619,3 +619,19 @@ test("whenSettled starts its window again after a drop inside it", async () => {
     vi.useRealTimers()
   }
 })
+
+test("whenSettled stops waiting and never resolves after close", async () => {
+  vi.useFakeTimers()
+  try {
+    const publisher = await buildPublisher()
+    const settled = publisher.whenSettled(5_000)
+    await vi.advanceTimersByTimeAsync(1_000)
+    fakeClient.connected = false
+    await publisher.close()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(await getIsSettled(settled)).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
+})
