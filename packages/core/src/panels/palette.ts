@@ -45,16 +45,24 @@ export const GRAYSCALE16_PALETTE: Palette = Array.from(
 
 /**
  * 4-level grayscale — a UC8179 7.5-inch panel (800x480) on a 2-bit-per-pixel
- * gray driver: black, dark gray, light gray, white. Four neutral steps 85
- * apart, so level `n` is `n × 85`; the firmware decodes the PNG as 8-bit gray
- * and keeps the top two bits (`value >> 6`), and `(n × 85) >> 6 === n` for
- * every level, so a step lands on its own level with no rounding. Black first
- * and white last, like `MONOCHROME_PALETTE`.
+ * gray driver: black, dark gray, light gray, white. Black first and white
+ * last, like `MONOCHROME_PALETTE`.
+ *
+ * The values are picked for the driver's level bins, not spaced evenly. The
+ * `epaper_spi` driver from esphome PR #22983 maps a color with
+ * `color_to_gray4(c) = min(3, (rec601_luma(c) + 32) >> 6)` (`colorconv.h`),
+ * and a neutral gray's luma is its own value. So the bins are level 0: 0–31,
+ * level 1: 32–95, level 2: 96–159, and level 3: 160–255.
+ *
+ * ⚠️ An evenly spaced 170 lands in level 3 and paints white, leaving three
+ * shades. 144 sits inside level 2 under the driver's formula and also under a
+ * uniform `round(value × 3 / 255)`, so it holds if the upstream formula moves
+ * to that.
  */
 export const GRAYSCALE4_PALETTE: Palette = [
   [0, 0, 0],
   [85, 85, 85],
-  [170, 170, 170],
+  [144, 144, 144],
   [255, 255, 255],
 ]
 

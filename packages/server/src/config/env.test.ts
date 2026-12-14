@@ -56,7 +56,7 @@ test("reads a four-gray device and gives it the four-level palette", () => {
   expect(config.devices[0]?.palette).toEqual([
     [0, 0, 0],
     [85, 85, 85],
-    [170, 170, 170],
+    [144, 144, 144],
     [255, 255, 255],
   ])
 })
