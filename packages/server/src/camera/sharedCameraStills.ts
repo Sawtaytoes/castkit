@@ -19,9 +19,14 @@ const SHARED_WINDOW_MILLISECONDS = 900
 const MAXIMUM_STILL_BYTES = 16 * 1024 * 1024
 /** Past this many cameras at once, a request is answered without sharing. */
 const MAXIMUM_ENTRIES = 64
-/** The picture types the media route serves; anything else it refuses with 415. */
-const STILL_CONTENT_TYPE =
-  /^image\/(jpeg|png|webp|gif|avif|svg\+xml)\b/i
+/**
+ * The picture types a camera still may be. The media route refuses anything
+ * else for `kind=camera` with 415.
+ */
+export const isStillContentType = (contentType: string) =>
+  /^image\/(jpeg|png|webp|gif|avif|svg\+xml)\b/i.test(
+    contentType,
+  )
 
 const cancelBody = async (response: Response) => {
   await response.body?.cancel().catch(() => undefined)
@@ -91,10 +96,7 @@ const readStill = async ({
 }) => {
   const contentType =
     response.headers.get("content-type") ?? ""
-  if (
-    !response.ok ||
-    !STILL_CONTENT_TYPE.test(contentType)
-  ) {
+  if (!response.ok || !isStillContentType(contentType)) {
     await cancelBody(response)
     return {
       status: response.status,
@@ -195,7 +197,7 @@ export const createSharedCameraStills = ({
         entry.isSettled = true
         const remaining =
           windowMilliseconds - (now() - entry.startedAt)
-        if (!still.isKept || remaining <= 0) {
+        if (!isShared || !still.isKept || remaining <= 0) {
           forget(key, entry)
           return
         }

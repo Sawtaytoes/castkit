@@ -173,7 +173,7 @@ describe("createSharedCameraStills", () => {
           },
         }),
     })
-    // The media route refuses this type with 415, as before.
+    // The media route refuses a non-still `kind=camera` type with 415.
     expect(response.status).toBe(200)
     expect(response.headers.get("content-type")).toBe(
       "multipart/x-mixed-replace; boundary=frame",

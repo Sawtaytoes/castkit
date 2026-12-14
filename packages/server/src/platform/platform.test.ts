@@ -1111,6 +1111,34 @@ describe("platform access and saved compositions", () => {
     ).toBe(401)
     expect(media).toHaveBeenCalledTimes(2)
   })
+  test("a camera still that is a stream or a video is refused with 415", async () => {
+    const fixture = await createFixture()
+    const media = vi.spyOn(
+      fixture.platform.runtime,
+      "getMedia",
+    )
+    const statuses = await [
+      "multipart/x-mixed-replace; boundary=frame",
+      "video/mp4",
+      "text/html",
+    ].reduce(
+      async (previous, contentType) => {
+        const collected = await previous
+        media.mockResolvedValueOnce(
+          new Response("not a picture", {
+            headers: { "content-type": contentType },
+          }),
+        )
+        const response = await fixture.request(
+          "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera",
+        )
+        return collected.concat([response.status])
+      },
+      Promise.resolve([] as readonly number[]),
+    )
+    expect(statuses).toEqual([415, 415, 415])
+    expect(media).toHaveBeenCalledTimes(3)
+  })
   test("keeps source secrets out of management and viewer responses", async () => {
     const fixture = await createFixture()
     await fixture.save("sources", {

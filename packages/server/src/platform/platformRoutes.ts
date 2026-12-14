@@ -15,6 +15,7 @@ import {
 } from "../camera/cameraFrameService.ts"
 import {
   createSharedCameraStills,
+  isStillContentType,
   type SharedCameraStills,
 } from "../camera/sharedCameraStills.ts"
 import { assertActionAllowed } from "./actionPolicy.ts"
@@ -1685,9 +1686,11 @@ const sendMedia = async ({
         ? /^(application\/(vnd\.apple\.mpegurl|x-mpegurl)|video\/(mp4|iso\.segment))\b/i.test(
             contentType,
           )
-        : /^(image\/(jpeg|png|webp|gif|avif|svg\+xml)|video\/(mp4|webm)|multipart\/x-mixed-replace)/i.test(
-            contentType,
-          ))
+        : request.kind === "camera"
+          ? isStillContentType(contentType)
+          : /^(image\/(jpeg|png|webp|gif|avif|svg\+xml)|video\/(mp4|webm)|multipart\/x-mixed-replace)/i.test(
+              contentType,
+            ))
     )
       return context.json(
         { error: "Unsupported media format" },
