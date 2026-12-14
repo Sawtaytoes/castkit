@@ -1,11 +1,11 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import type { CSSProperties } from "react"
+import { getToneRoles } from "./toneRoles.ts"
 import type { PanelViewProps } from "./viewProps.ts"
 import {
   buildPanelRootStyle,
   countRowsThatFit,
   fitText,
-  getAccentColor,
   READABLE_FONT_FLOOR_PX,
 } from "./viewStyles.ts"
 
@@ -14,15 +14,18 @@ import {
  * imminent appointment shows itself on the panel alongside the time, date, and
  * weather. It builds on `ClockWeatherView`: the big time is the anchor, then
  * date + weather, then an agenda block. When there are no events the view
- * renders *identically* to `ClockWeatherView` — time + date (+ weather) with no
- * empty "Today" heading — so a device parked on this view on a free day just
+ * renders *identically* to `ClockWeatherView` — time + date (+ weather) — so a
+ * device parked on this view on a free day just
  * looks like the weather clock, and it is safe as an always-available option.
  *
  * The compact pHAT (≤200px tall) is switched to this view *because* an event
  * is imminent, so it shrinks the time to move it up and stacks a few tight
  * event rows under a compact date/temp row. The large Impression gives the
- * date and weather their own rows, then a
- * "Today" heading and up to a handful of event rows. Every string
+ * date and weather their own rows, then up to a handful of event rows in a
+ * centered block whose rows all start at its left edge. There is no "Today"
+ * heading: the owner called it noise, and the block's own treatment (a rule
+ * box, and a band or an ink bar on the next event) says "agenda" without a
+ * word. Every string
  * (time, date, weather, and each event's `timeText`) arrives pre-formatted so
  * the view stays a pure function of its props; all text is bold to survive
  * 1-bit dithering. Inline styles + flexbox only (Satori-safe).
@@ -62,6 +65,9 @@ const AGENDA_GAP_SCALE = 0.5
 /** Every event row is `fontSize × this`, matching the rows' `lineHeight`. */
 const EVENT_LINE_HEIGHT = 1.1
 
+/** The agenda box's border, in px. A hairline at 1 px breaks up in a dither. */
+const AGENDA_BOX_BORDER_WIDTH = 2
+
 export const ClockAgendaView = ({
   width,
   height,
@@ -72,10 +78,7 @@ export const ClockAgendaView = ({
   conditionText,
   events,
 }: ClockAgendaViewProps) => {
-  const accentColor = getAccentColor({
-    colorMode,
-    intent: "accent",
-  })
+  const tones = getToneRoles({ colorMode })
   const isCompactPanel = height <= COMPACT_PANEL_MAX_HEIGHT
   const hasTemperature =
     temperatureText !== undefined && temperatureText !== ""
@@ -136,7 +139,6 @@ export const ClockAgendaView = ({
   })
   const largeTemperatureFontSize = Math.round(height * 0.14)
   const largeConditionFontSize = Math.round(height * 0.075)
-  const headingFontSize = Math.round(height * 0.055)
   const eventTimeFontSize = Math.round(height * 0.07)
   const eventSummaryFontSize = Math.round(height * 0.07)
   // Compact rows sit at the readable floor so as many fit as legibility allows,
@@ -163,13 +165,34 @@ export const ClockAgendaView = ({
   const dateGap = Math.round(height * 0.045 * gapScale)
   const weatherGap = Math.round(height * 0.05 * gapScale)
   const agendaGap = Math.round(height * 0.05 * gapScale)
-  const headingGap = Math.round(height * 0.02 * gapScale)
   const eventRowGap = Math.round(height * 0.015 * gapScale)
   const pinnedTopPadding = Math.round(height * 0.04)
   // Held back from the row budget. A row that ends on the last pixel row reads
   // as clipped even when it is not, and it is one rounding change away from
   // actually being clipped.
   const bottomBreathingRoom = Math.round(height * 0.02)
+
+  // The large agenda block. A mode with a gray for rules draws a rounded box
+  // around it; the next event takes a light band where the mode has a gray
+  // light enough for black text, and an ink bar at its left edge where it
+  // does not (grayscale4's 144 band did not separate the rows well enough).
+  // Every row carries the bar's width, painted or not, so the times align.
+  const hasAgendaBox = tones.rule !== null
+  const agendaBoxBorderWidth = hasAgendaBox
+    ? AGENDA_BOX_BORDER_WIDTH
+    : 0
+  const agendaBoxPaddingVertical = hasAgendaBox
+    ? Math.round(height * 0.015)
+    : 0
+  const agendaBoxPaddingHorizontal = hasAgendaBox
+    ? Math.round(width * 0.02)
+    : 0
+  const eventRowPaddingVertical = Math.round(height * 0.006)
+  const eventRowPaddingHorizontal = Math.round(width * 0.01)
+  const nextEventMarkerWidth = Math.max(
+    3,
+    Math.round(width * 0.0075),
+  )
 
   // What the blocks above the agenda cost, so the rows get exactly the height
   // that is actually left. Every term mirrors a style object below: the time,
@@ -194,8 +217,8 @@ export const ClockAgendaView = ({
         ? weatherGap + largeWeatherRowHeight
         : 0) +
       agendaGap +
-      headingFontSize +
-      headingGap
+      agendaBoxBorderWidth * 2 +
+      agendaBoxPaddingVertical * 2
 
   const eventRowHeight = isCompactPanel
     ? compactEventRowGap +
@@ -203,6 +226,7 @@ export const ClockAgendaView = ({
         compactEventTimeFontSize * EVENT_LINE_HEIGHT,
       )
     : eventRowGap +
+      eventRowPaddingVertical * 2 +
       Math.ceil(
         Math.max(eventTimeFontSize, eventSummaryFontSize) *
           EVENT_LINE_HEIGHT,
@@ -251,6 +275,10 @@ export const ClockAgendaView = ({
     Math.round(width * 0.02)
   const largeSummaryMaxWidth =
     availableWidth -
+    agendaBoxBorderWidth * 2 -
+    agendaBoxPaddingHorizontal * 2 -
+    nextEventMarkerWidth -
+    eventRowPaddingHorizontal * 2 -
     Math.round(width * 0.16) -
     Math.round(width * 0.02)
 
@@ -261,7 +289,7 @@ export const ClockAgendaView = ({
     fontWeight: 700,
     lineHeight: 1,
     whiteSpace: "nowrap",
-    color: accentColor,
+    color: tones.anchor,
   }
 
   const compactInfoRowStyle: CSSProperties = {
@@ -278,6 +306,7 @@ export const ClockAgendaView = ({
     fontWeight: 700,
     lineHeight: 1,
     whiteSpace: "nowrap",
+    color: tones.secondaryText,
   }
 
   const compactSeparatorStyle: CSSProperties = {
@@ -287,6 +316,7 @@ export const ClockAgendaView = ({
     lineHeight: 1,
     marginLeft: Math.round(width * 0.02),
     marginRight: Math.round(width * 0.02),
+    color: tones.secondaryText,
   }
 
   const compactTemperatureStyle: CSSProperties = {
@@ -294,7 +324,7 @@ export const ClockAgendaView = ({
     fontSize: compactTemperatureFontSize,
     fontWeight: 700,
     lineHeight: 1,
-    color: accentColor,
+    color: tones.anchor,
   }
 
   const compactConditionStyle: CSSProperties = {
@@ -305,6 +335,7 @@ export const ClockAgendaView = ({
     lineHeight: 1,
     whiteSpace: "nowrap",
     marginLeft: Math.round(width * 0.02),
+    color: tones.secondaryText,
   }
 
   const largeDateStyle: CSSProperties = {
@@ -315,6 +346,7 @@ export const ClockAgendaView = ({
     lineHeight: 1,
     whiteSpace: "nowrap",
     marginTop: dateGap,
+    color: tones.secondaryText,
   }
 
   const largeWeatherRowStyle: CSSProperties = {
@@ -329,7 +361,7 @@ export const ClockAgendaView = ({
     fontSize: largeTemperatureFontSize,
     fontWeight: 700,
     lineHeight: 1,
-    color: accentColor,
+    color: tones.anchor,
   }
 
   const largeConditionStyle: CSSProperties = {
@@ -339,6 +371,7 @@ export const ClockAgendaView = ({
     lineHeight: 1,
     whiteSpace: "nowrap",
     marginLeft: Math.round(width * 0.025),
+    color: tones.secondaryText,
   }
 
   // The compact pHAT stacks its imminent events as tight time + summary rows,
@@ -363,7 +396,7 @@ export const ClockAgendaView = ({
     fontWeight: 700,
     lineHeight: 1.1,
     whiteSpace: "nowrap",
-    color: accentColor,
+    color: tones.label,
     width: Math.round(width * 0.2),
     flexShrink: 0,
   }
@@ -386,30 +419,57 @@ export const ClockAgendaView = ({
     marginLeft: Math.round(width * 0.02),
   }
 
+  // Centered on the panel by the root, sized to its widest row (capped at the
+  // text width), with every row stretched to that width and starting at its
+  // left edge. Centering the rows themselves staggered the times.
   const agendaBlockStyle: CSSProperties = {
     display: "flex",
     flexDirection: "column",
-    alignItems: "center",
+    alignItems: "stretch",
+    maxWidth: availableWidth,
     marginTop: agendaGap,
+    paddingTop: agendaBoxPaddingVertical,
+    paddingBottom: agendaBoxPaddingVertical,
+    paddingLeft: agendaBoxPaddingHorizontal,
+    paddingRight: agendaBoxPaddingHorizontal,
+    ...(tones.rule === null
+      ? {}
+      : {
+          borderWidth: agendaBoxBorderWidth,
+          borderStyle: "solid",
+          borderColor: tones.rule,
+          borderRadius: Math.round(height * 0.02),
+        }),
   }
 
-  const headingStyle: CSSProperties = {
-    display: "flex",
-    fontSize: headingFontSize,
-    fontWeight: 700,
-    lineHeight: 1,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    color: accentColor,
-    marginBottom: headingGap,
+  const getEventRowMarkerColor = (isNextEvent: boolean) => {
+    if (!isNextEvent) {
+      return tones.paper
+    }
+    return tones.band ?? tones.ink
   }
 
-  const eventRowStyle: CSSProperties = {
+  const buildEventRowStyle = (
+    isNextEvent: boolean,
+  ): CSSProperties => ({
     display: "flex",
     flexDirection: "row",
     alignItems: "baseline",
     marginTop: eventRowGap,
-  }
+    paddingTop: eventRowPaddingVertical,
+    paddingBottom: eventRowPaddingVertical,
+    paddingLeft: eventRowPaddingHorizontal,
+    paddingRight: eventRowPaddingHorizontal,
+    borderLeftWidth: nextEventMarkerWidth,
+    borderLeftStyle: "solid",
+    borderLeftColor: getEventRowMarkerColor(isNextEvent),
+    ...(isNextEvent && tones.band !== null
+      ? {
+          backgroundColor: tones.band,
+          borderRadius: Math.round(height * 0.012),
+        }
+      : {}),
+  })
 
   const eventTimeStyle: CSSProperties = {
     display: "flex",
@@ -417,7 +477,7 @@ export const ClockAgendaView = ({
     fontWeight: 700,
     lineHeight: 1.1,
     whiteSpace: "nowrap",
-    color: accentColor,
+    color: tones.label,
     width: Math.round(width * 0.16),
     flexShrink: 0,
   }
@@ -494,11 +554,10 @@ export const ClockAgendaView = ({
         </div>
       ) : (
         <div style={agendaBlockStyle}>
-          <div style={headingStyle}>Today</div>
-          {visibleEvents.map((event) => (
+          {visibleEvents.map((event, eventIndex) => (
             <div
               key={`${event.timeText}-${event.summary}`}
-              style={eventRowStyle}
+              style={buildEventRowStyle(eventIndex === 0)}
             >
               <div style={eventTimeStyle}>
                 {event.timeText}

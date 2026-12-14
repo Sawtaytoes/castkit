@@ -165,7 +165,7 @@ describe("ClockAgendaView keeps every drawn row on the panel", () => {
     ).toEqual(["First", "Second"])
   })
 
-  test("a free day drops the heading, so the view reads as the weather clock", () => {
+  test("a free day draws no agenda, so the view reads as the weather clock", () => {
     const node = ClockAgendaView({
       ...M5PAPER,
       time: "12:58 AM",
@@ -174,7 +174,30 @@ describe("ClockAgendaView keeps every drawn row on the panel", () => {
       conditionText: "Clear night",
       events: [],
     })
-    expect(collectText(node)).not.toContain("Today")
+    expect(collectText(node)).toEqual([
+      "12:58 AM",
+      "Monday, September 14",
+      "71°",
+      "Clear night",
+    ])
+  })
+
+  test("a day with events draws them with no Today heading", () => {
+    const node = ClockAgendaView({
+      ...M5PAPER,
+      colorMode: "grayscale",
+      time: "12:58 AM",
+      date: "Monday, September 14",
+      events: EVENTS.slice(0, 2),
+    })
+    expect(collectText(node)).toEqual([
+      "12:58 AM",
+      "Monday, September 14",
+      "12:00 PM",
+      "First",
+      "12:40 PM",
+      "Second",
+    ])
   })
 })
 
@@ -244,6 +267,7 @@ describe("PhotoAgendaView keeps every drawn row on the panel", () => {
       emptyText: "Nothing else today",
     })
 
+    expect(collectText(node)).not.toContain("Today")
     expect(
       getDrawnSummaries({ node, events: EVENTS }),
     ).toEqual([

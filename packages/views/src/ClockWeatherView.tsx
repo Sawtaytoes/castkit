@@ -1,10 +1,10 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import type { CSSProperties } from "react"
+import { getToneRoles } from "./toneRoles.ts"
 import type { PanelViewProps } from "./viewProps.ts"
 import {
   buildPanelRootStyle,
   fitText,
-  getAccentColor,
   READABLE_FONT_FLOOR_PX,
 } from "./viewStyles.ts"
 
@@ -38,10 +38,7 @@ export const ClockWeatherView = ({
   temperatureText,
   conditionText,
 }: ClockWeatherViewProps) => {
-  const accentColor = getAccentColor({
-    colorMode,
-    intent: "accent",
-  })
+  const tones = getToneRoles({ colorMode })
   const isCompactPanel = height <= COMPACT_PANEL_MAX_HEIGHT
   const hasTemperature =
     temperatureText !== undefined && temperatureText !== ""
@@ -131,7 +128,7 @@ export const ClockWeatherView = ({
     fontWeight: 700,
     lineHeight: 1,
     whiteSpace: "nowrap",
-    color: accentColor,
+    color: tones.anchor,
   }
 
   const compactDateStyle: CSSProperties = {
@@ -141,6 +138,7 @@ export const ClockWeatherView = ({
     fontWeight: 700,
     lineHeight: 1,
     whiteSpace: "nowrap",
+    color: tones.secondaryText,
   }
 
   const dateStyle: CSSProperties = {
@@ -150,6 +148,7 @@ export const ClockWeatherView = ({
     fontWeight: 700,
     lineHeight: 1,
     whiteSpace: "nowrap",
+    color: tones.secondaryText,
   }
 
   const compactInfoRowStyle: CSSProperties = {
@@ -166,6 +165,7 @@ export const ClockWeatherView = ({
     lineHeight: 1,
     marginLeft: Math.round(width * 0.02),
     marginRight: Math.round(width * 0.02),
+    color: tones.secondaryText,
   }
 
   const compactTemperatureStyle: CSSProperties = {
@@ -173,7 +173,7 @@ export const ClockWeatherView = ({
     fontSize: compactTemperatureFontSize,
     fontWeight: 700,
     lineHeight: 1,
-    color: accentColor,
+    color: tones.anchor,
   }
 
   const compactConditionStyle: CSSProperties = {
@@ -184,6 +184,7 @@ export const ClockWeatherView = ({
     lineHeight: 1,
     whiteSpace: "nowrap",
     marginLeft: Math.round(width * 0.02),
+    color: tones.secondaryText,
   }
 
   const largeDateStyle: CSSProperties = {
@@ -203,7 +204,7 @@ export const ClockWeatherView = ({
     fontSize: largeTemperatureFontSize,
     fontWeight: 700,
     lineHeight: 1,
-    color: accentColor,
+    color: tones.anchor,
   }
 
   const largeConditionStyle: CSSProperties = {
@@ -217,6 +218,7 @@ export const ClockWeatherView = ({
       hasTemperature && hasCondition
         ? temperatureToConditionGap
         : 0,
+    color: tones.secondaryText,
   }
 
   return (
