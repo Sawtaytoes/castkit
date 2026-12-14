@@ -21,6 +21,20 @@ describe("getDefaultRepaint", () => {
     ).toBe("fast")
   })
 
+  test("calls a four-gray panel slow even when it pulls over HTTP", () => {
+    // The gray waveform has no partial update, so `http-pull` does not make
+    // this panel the sub-second M5Paper.
+    expect(
+      getDefaultRepaint({
+        imageDelivery: "http-pull",
+        colorMode: "grayscale4",
+      }),
+    ).toBe("slow")
+    expect(
+      getDefaultRepaint({ colorMode: "grayscale4" }),
+    ).toBe("slow")
+  })
+
   test("calls a multi-ink ePaper panel super-slow", () => {
     expect(
       getDefaultRepaint({ colorMode: "spectra6" }),

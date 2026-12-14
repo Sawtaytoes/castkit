@@ -42,8 +42,11 @@ type RepaintFacts = {
  * It reads the two facts already on disk:
  *
  * - A browser device renders in a kiosk browser, so it is `instant`.
- * - `http-pull` today means the ESPHome M5Paper, which partial-updates in well
- *   under a second: `fast`.
+ * - `grayscale4` is a UC8179 7.5-inch panel on a 2-bit gray driver. The gray
+ *   waveform is a full refresh of a few seconds with no partial update, so it
+ *   is `slow` even though that panel is also pulled over HTTP.
+ * - `http-pull` otherwise means the ESPHome M5Paper, which partial-updates in
+ *   well under a second: `fast`.
  * - A multi-ink ePaper panel does a full flash measured in tens of seconds:
  *   `super-slow`.
  * - Anything else is a one-ink ePaper panel doing a 2-5 second full refresh:
@@ -54,6 +57,10 @@ export const getDefaultRepaint = (
 ): RepaintGrade => {
   if (facts.isBrowserDevice) {
     return "instant"
+  }
+
+  if (facts.colorMode === "grayscale4") {
+    return "slow"
   }
 
   if (facts.imageDelivery === "http-pull") {

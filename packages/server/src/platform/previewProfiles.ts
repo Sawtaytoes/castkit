@@ -53,6 +53,7 @@ export const getPreviewProfiles = ({
     const colorLabel = {
       monochrome: "Black and white",
       grayscale: "Grayscale",
+      grayscale4: "Grayscale (4 levels)",
       spectra6: "E6 color",
       full: "Full color",
     }[facts.colorMode ?? "full"]

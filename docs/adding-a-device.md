@@ -32,7 +32,7 @@ working file.
 | `label` | ✅ | Human name shown in Home Assistant. |
 | `mac` | ✅ | The device's wire identity; shown in HA's device `connections`. Lower-case colon-separated. |
 | `width`, `height` | ✅ | Native panel resolution in px. Any positive integers — no fixed list. |
-| `colorMode` | ✅ | `"monochrome"` (2-ink black/white) or `"spectra6"` (6-color Spectra). **The palette is derived from this** — you never hand-write RGB. |
+| `colorMode` | ✅ | `"monochrome"` (2-ink black/white), `"grayscale"` (16 gray levels, the M5Paper), `"grayscale4"` (4 gray levels, a UC8179 7.5-inch panel on a 2-bit gray driver), or `"spectra6"` (6-color Spectra). **The palette is derived from this** — you never hand-write RGB. |
 | `rotation` | — | Clockwise degrees (`0`/`90`/`180`/`270`), default `0`. Also tunable live from HA (see below), so a rough guess here is fine. |
 | `ditherProfile` | — | `{ algorithm, supersampleFactor }`, default `{ "floyd-steinberg", 2 }`. `algorithm` is one of the dither options; `off` hands the panel a full-color image (photo frame). |
 | `nowPlayingEntityId` | — | Pin this display's Now Playing to a specific HA `media_player`; omit to follow the active player. |
@@ -82,8 +82,9 @@ light sends is folded into the level without an echo. The management UI shows
 the same knob as **Backlight (%)** on a browser device. See
 [the decision](decisions/2026-09-11-castkit-owns-the-backlight-level-and-restores-it-on-reconnect.md).
 
-**Palette note:** there are exactly two palettes — `MONOCHROME_PALETTE` and
-`SPECTRA6_DEFAULT_PALETTE`, keyed by `colorMode`. There is no per-device custom
+**Palette note:** there are exactly four palettes — `MONOCHROME_PALETTE`,
+`GRAYSCALE16_PALETTE`, `GRAYSCALE4_PALETTE`, and `SPECTRA6_DEFAULT_PALETTE`,
+keyed by `colorMode`. There is no per-device custom
 palette. A new panel of an existing color family (e.g. another E Ink Spectra 6
 display at a different resolution) needs **no code change** — just a new entry.
 
@@ -141,9 +142,10 @@ dither, photo config, …) is live over MQTT and needs no restart.
 Same as above — one entry each. Before adding them, confirm:
 
 - **Native resolution** (`width`×`height`).
-- **Color mode**: 6-color (`"spectra6"`) or mono (`"monochrome"`). If the panel is a
-  different color technology than E Ink Spectra 6 or monochrome, that's a palette question to settle
-  first (only those two palettes exist today).
+- **Color mode**: 6-color (`"spectra6"`), mono (`"monochrome"`), 16-level gray
+  (`"grayscale"`), or 4-level gray (`"grayscale4"`). If the panel is a different
+  color technology than these, that's a palette question to settle first (only
+  those four palettes exist today).
 - **MAC** of each unit.
 - **Provenance**: Pimoroni/official is fine; **Waveshare is Chinese-origin** and
   is a flagged sourcing decision (see the root workspace `AGENTS.md` hard

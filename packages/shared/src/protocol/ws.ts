@@ -99,7 +99,12 @@ export type BrowserDeviceProfile = {
   hasPrinterNavigation?: boolean
   /** Optional installation-selected view request for a leftward swipe. */
   leftSwipeViewId?: string
-  color: "monochrome" | "grayscale" | "spectra6" | "full"
+  color:
+    | "monochrome"
+    | "grayscale"
+    | "grayscale4"
+    | "spectra6"
+    | "full"
   /**
    * How long this glass takes to show a new frame. A live-browser panel is
    * `instant` unless its config says otherwise, and only `instant` may animate

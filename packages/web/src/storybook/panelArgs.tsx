@@ -53,6 +53,7 @@ export const PANEL_ARG_TYPES = {
       "device default",
       "monochrome",
       "grayscale",
+      "grayscale4",
       "spectra6",
     ],
     table: { category: "Panel" },

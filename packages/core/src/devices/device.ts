@@ -2,6 +2,7 @@ import type { RepaintGrade } from "@castkit/shared/panels/repaint"
 import type { DeviceViewOverrides } from "@castkit/shared/views/deviceViewOverrides"
 import type { Palette } from "../panels/palette.ts"
 import {
+  GRAYSCALE4_PALETTE,
   GRAYSCALE16_PALETTE,
   MONOCHROME_PALETTE,
   SPECTRA6_DEFAULT_PALETTE,
@@ -11,10 +12,14 @@ import {
  * The color capability of a panel. Drives which palette the dither pipeline
  * quantizes to and, downstream, which dithering algorithm reads best.
  * `grayscale` is the 16-level M5Paper: hue still carries nothing, tone does.
+ * `grayscale4` is the same idea with four levels — a UC8179 7.5-inch panel on
+ * a 2-bit gray driver. `grayscale` keeps its 16-level meaning because saved
+ * device configs already name it.
  */
 export type ColorMode =
   | "monochrome"
   | "grayscale"
+  | "grayscale4"
   | "spectra6"
 
 /**
@@ -28,6 +33,7 @@ export const PALETTE_BY_COLOR_MODE: Record<
 > = {
   monochrome: MONOCHROME_PALETTE,
   grayscale: GRAYSCALE16_PALETTE,
+  grayscale4: GRAYSCALE4_PALETTE,
   spectra6: SPECTRA6_DEFAULT_PALETTE,
 }
 

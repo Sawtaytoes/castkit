@@ -148,6 +148,7 @@ const DeviceConfigSchema = z.object({
   colorMode: z.enum([
     "monochrome",
     "grayscale",
+    "grayscale4",
     "spectra6",
   ]),
   rotation: z._default(
@@ -216,7 +217,13 @@ const BrowserDeviceConfigSchema = z.object({
     z.enum(["standard", "darker", "high"]),
   ),
   color: z._default(
-    z.enum(["monochrome", "grayscale", "spectra6", "full"]),
+    z.enum([
+      "monochrome",
+      "grayscale",
+      "grayscale4",
+      "spectra6",
+      "full",
+    ]),
     "full",
   ),
   hasMqttBacklight: z._default(z.boolean(), true),

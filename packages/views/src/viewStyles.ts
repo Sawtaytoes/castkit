@@ -43,6 +43,8 @@ const EPAPER_PALETTE_BY_COLOR_MODE: Record<
   // Sixteen grays is still one ink: no intent may carry a hue, so a view lays
   // out exactly as it does for mono. Only the dither step downstream differs.
   grayscale: "mono",
+  // Four grays, the same rule: tone without a second ink for meaning.
+  grayscale4: "mono",
 }
 
 /** Every ink available to a view, for the panel it is being rendered for. */
@@ -124,6 +126,8 @@ export const READABLE_FONT_FLOOR_PX = {
   // Anti-aliased edges survive a 16-level quantize, but the same floor as
   // mono until a step wedge on the glass says otherwise.
   grayscale: 15,
+  // Fewer levels than `grayscale`, so no reason to go below the mono floor.
+  grayscale4: 15,
   spectra6: 24,
 } as const
 

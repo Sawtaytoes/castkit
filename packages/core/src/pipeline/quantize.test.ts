@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest"
 import {
+  GRAYSCALE4_PALETTE,
   GRAYSCALE16_PALETTE,
   MONOCHROME_PALETTE,
   type Palette,
+  type RgbColor,
   SPECTRA6_DEFAULT_PALETTE,
 } from "../panels/palette.ts"
 import {
@@ -341,6 +343,153 @@ describe("GRAYSCALE16_PALETTE", () => {
         color,
       )
     })
+  })
+})
+
+/**
+ * Rec.601 luma as ESPHome's `display_color_utils.h` computes it: the
+ * 0.299/0.587/0.114 weights scaled by 256, rounded. The weights sum to 256,
+ * so a neutral gray's luma is its own value.
+ */
+const getRec601Luma = (color: RgbColor) =>
+  (77 * color[0] + 150 * color[1] + 29 * color[2] + 128) >>
+  8
+
+/**
+ * A port of `color_to_gray4` from the `epaper_spi` driver in esphome PR
+ * #22983 (`components/epaper_spi/colorconv.h`), as written:
+ * `min(3, (rec601_luma(color) + 32) >> 6)`. Level 0 is black, 3 is white.
+ */
+const getDriverGray4Level = (color: RgbColor) =>
+  Math.min(3, (getRec601Luma(color) + 32) >> 6)
+
+describe("GRAYSCALE4_PALETTE", () => {
+  test("has four neutral levels, black first and white last", () => {
+    expect(GRAYSCALE4_PALETTE).toEqual([
+      [0, 0, 0],
+      [85, 85, 85],
+      [144, 144, 144],
+      [255, 255, 255],
+    ])
+  })
+
+  test("the gray4 driver maps the palette to levels 0, 1, 2, and 3 in order", () => {
+    // A step that landed in a neighbor's bin would collapse two server-side
+    // grays into one panel level.
+    expect(
+      GRAYSCALE4_PALETTE.map(getDriverGray4Level),
+    ).toEqual([0, 1, 2, 3])
+  })
+
+  test("the light gray also holds under a uniform three-step rounding", () => {
+    // If the upstream formula moves to `round(value × 3 / 255)`, every step
+    // must still land on its own level.
+    expect(
+      GRAYSCALE4_PALETTE.map((color) =>
+        Math.round((color[0] * 3) / 255),
+      ),
+    ).toEqual([0, 1, 2, 3])
+  })
+
+  test("an evenly spaced 170 would paint white on the gray4 driver", () => {
+    // Why the light gray is 144 and not 170: the driver's level-2 bin ends
+    // at 159.
+    expect(getDriverGray4Level([170, 170, 170])).toBe(3)
+  })
+
+  test("threshold lands a dark mid gray on 85 and a light mid gray on 144, never on black or white", () => {
+    const width = 8
+    const height = 8
+
+    const quantizeSolidGray = (value: number) =>
+      collectColors(
+        quantizeRgbaToPalette({
+          rgbaPixels: buildSolidPixels({
+            width,
+            height,
+            color: [value, value, value],
+          }),
+          width,
+          height,
+          palette: GRAYSCALE4_PALETTE,
+          algorithm: "threshold",
+        }),
+      )
+
+    // Neutral protection used to send every pixel of an all-neutral palette
+    // to its darkest or lightest ink. These would read 0 and 255 if it came
+    // back.
+    expect(quantizeSolidGray(100)).toEqual(["85,85,85"])
+    expect(quantizeSolidGray(160)).toEqual(["144,144,144"])
+  })
+
+  test("floyd-steinberg on a mid gray dithers between 85 and 144 only", () => {
+    const width = 8
+    const height = 8
+
+    const result = quantizeRgbaToPalette({
+      rgbaPixels: buildSolidPixels({
+        width,
+        height,
+        color: [128, 128, 128],
+      }),
+      width,
+      height,
+      palette: GRAYSCALE4_PALETTE,
+      algorithm: "floyd-steinberg",
+    })
+
+    // 128 sits between levels 1 (85) and 2 (144). Error diffusion alternates
+    // the two; it must never reach for black or white.
+    expect(collectColors(result).toSorted()).toEqual([
+      "144,144,144",
+      "85,85,85",
+    ])
+  })
+
+  test("a black-to-white ramp reaches all four driver levels", () => {
+    const width = 256
+    const height = 1
+    const rampPixels = new Uint8ClampedArray(
+      Array.from({ length: width }).flatMap(
+        (_unused, columnIndex) => [
+          columnIndex,
+          columnIndex,
+          columnIndex,
+          255,
+        ],
+      ),
+    )
+
+    const result = quantizeRgbaToPalette({
+      rgbaPixels: rampPixels,
+      width,
+      height,
+      palette: GRAYSCALE4_PALETTE,
+      algorithm: "threshold",
+    })
+
+    const colors = collectColors(result)
+
+    expect(colors).toEqual([
+      "0,0,0",
+      "85,85,85",
+      "144,144,144",
+      "255,255,255",
+    ])
+    expect(
+      colors.map((color) => {
+        const [red = 0, green = 0, blue = 0] = color
+          .split(",")
+          .map(Number)
+
+        return getDriverGray4Level([
+          red,
+          green,
+          blue,
+        ] as const)
+      }),
+    ).toEqual([0, 1, 2, 3])
   })
 })
 
