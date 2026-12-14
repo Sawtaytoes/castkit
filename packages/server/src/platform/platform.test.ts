@@ -1046,6 +1046,47 @@ describe("platform access and saved compositions", () => {
       "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     )
   })
+  test("every page polling one camera still shares a single source request", async () => {
+    const fixture = await createFixture()
+    const media = vi
+      .spyOn(fixture.platform.runtime, "getMedia")
+      .mockImplementation(
+        async () =>
+          new Response(Uint8Array.of(0xff, 0xd8, 0xff), {
+            headers: { "content-type": "image/jpeg" },
+          }),
+      )
+    const responses = await Promise.all(
+      [1, 2, 3].map(() =>
+        fixture.request(
+          "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera",
+        ),
+      ),
+    )
+    expect(
+      responses.map((response) => response.status),
+    ).toEqual([200, 200, 200])
+    expect(
+      responses.map((response) =>
+        response.headers.get("cache-control"),
+      ),
+    ).toEqual([
+      "private, no-store",
+      "private, no-store",
+      "private, no-store",
+    ])
+    expect(media).toHaveBeenCalledOnce()
+    expect(media.mock.calls[0]?.[0]).toEqual({
+      channelId: "printers/workbench",
+      assetId: "asset",
+      kind: "camera",
+      query: { kind: "camera" },
+    })
+    await fixture.request(
+      "/api/display/view/workbench/media/printers%2Fworkbench/asset",
+    )
+    expect(media).toHaveBeenCalledTimes(2)
+  })
   test("keeps source secrets out of management and viewer responses", async () => {
     const fixture = await createFixture()
     await fixture.save("sources", {

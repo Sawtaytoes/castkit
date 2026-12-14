@@ -13,6 +13,10 @@ import {
   type CameraFrameService,
   createCameraFrameService,
 } from "../camera/cameraFrameService.ts"
+import {
+  createSharedCameraStills,
+  type SharedCameraStills,
+} from "../camera/sharedCameraStills.ts"
 import { assertActionAllowed } from "./actionPolicy.ts"
 import { attachCookingRoutes } from "./cookingRoutes.ts"
 import {
@@ -229,12 +233,15 @@ export const attachPlatformRoutes = ({
   platform,
   apiToken = "",
   cameraFrames,
+  cameraStills = createSharedCameraStills(),
 }: {
   app: Hono
   platform: Platform
   apiToken?: string
   /** Camera alert frames for image-stream panels; created here when absent. */
   cameraFrames?: CameraFrameService
+  /** Camera stills every page of the same camera shares. */
+  cameraStills?: SharedCameraStills
 }) => {
   const { store, access, catalog, runtime } = platform
   const cameraFrameService =
@@ -1578,7 +1585,7 @@ export const attachPlatformRoutes = ({
             platform.hub.get(id)?.data,
           service: cameraFrameService,
         })
-      return sendMedia({ context, runtime })
+      return sendMedia({ context, runtime, cameraStills })
     },
   )
   app.get(
@@ -1589,7 +1596,7 @@ export const attachPlatformRoutes = ({
           { error: "Management PIN required" },
           401,
         )
-      return sendMedia({ context, runtime })
+      return sendMedia({ context, runtime, cameraStills })
     },
   )
   app.get("/view/:id", (context) =>
@@ -1624,16 +1631,18 @@ export const attachPlatformRoutes = ({
 const sendMedia = async ({
   context,
   runtime,
+  cameraStills,
 }: {
   context: Context
   runtime: Platform["runtime"]
+  cameraStills: SharedCameraStills
 }) => {
   // The server's own camera decoder reads a source's raw video; no display
   // fetches it, so a view grant never opens an endless stream.
   if (context.req.query("kind") === "video")
     return context.json({ error: "Unsupported media" }, 404)
   try {
-    const response = await runtime.getMedia({
+    const request = {
       channelId: context.req.param("channelId") ?? "",
       assetId: context.req.param("assetId") ?? "",
       kind: context.req.query("kind"),
@@ -1643,8 +1652,27 @@ const sendMedia = async ({
             !DISPLAY_MEDIA_CONTEXT_KEYS.includes(key),
         ),
       ),
-      signal: context.req.raw.signal,
-    })
+    }
+    // Every alert page polls the same camera still; one source request per
+    // second answers all of them. The shared request carries no page's signal.
+    const response =
+      request.kind === "camera"
+        ? await cameraStills.read({
+            key: JSON.stringify([
+              request.channelId,
+              request.assetId,
+              Object.entries(request.query).sort(
+                ([left], [right]) =>
+                  left.localeCompare(right),
+              ),
+            ]),
+            fetchStill: () => runtime.getMedia(request),
+            signal: context.req.raw.signal,
+          })
+        : await runtime.getMedia({
+            ...request,
+            signal: context.req.raw.signal,
+          })
     if (!response.ok)
       return context.json(
         { error: "Media is unavailable" },
