@@ -173,9 +173,107 @@ describe("createSharedCameraStills", () => {
           },
         }),
     })
-    expect(response.ok).toBe(false)
+    // The media route refuses this type with 415, as before.
+    expect(response.status).toBe(200)
+    expect(response.headers.get("content-type")).toBe(
+      "multipart/x-mixed-replace; boundary=frame",
+    )
+    expect(await readBytes(response)).toEqual([])
     expect(cancel).toHaveBeenCalledOnce()
     expect(stills.size()).toBe(0)
+  })
+
+  test("a picture type the media route does not serve is not kept", async () => {
+    const { now } = createClock()
+    const stills = createSharedCameraStills({ now })
+    const fetchStill = vi.fn(
+      async () =>
+        new Response(Uint8Array.of(1, 2), {
+          headers: { "content-type": "image/bmp" },
+        }),
+    )
+    const response = await stills.read({
+      key: "door",
+      fetchStill,
+    })
+    expect(response.headers.get("content-type")).toBe(
+      "image/bmp",
+    )
+    expect(await readBytes(response)).toEqual([])
+    expect(stills.size()).toBe(0)
+  })
+
+  test("a still with no declared length stops reading as soon as it passes the limit", async () => {
+    const { now } = createClock()
+    const stills = createSharedCameraStills({
+      now,
+      maximumBytes: 4,
+    })
+    const pulls = { count: 0 }
+    const cancel = vi.fn()
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        pulls.count += 1
+        controller.enqueue(Uint8Array.of(0xff, 0xd8, 0xff))
+      },
+      cancel,
+    })
+    await expect(
+      stills.read({
+        key: "door",
+        fetchStill: async () =>
+          new Response(endless, {
+            headers: { "content-type": "image/jpeg" },
+          }),
+      }),
+    ).rejects.toThrow("The camera still is too large.")
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(pulls.count).toBeLessThan(5)
+    expect(stills.size()).toBe(0)
+  })
+
+  test("a page that already left asks the source for nothing", async () => {
+    const { now } = createClock()
+    const stills = createSharedCameraStills({ now })
+    const fetchStill = vi.fn(async () => jpeg(1))
+    const leaving = new AbortController()
+    leaving.abort()
+    await expect(
+      stills.read({
+        key: "door",
+        fetchStill,
+        signal: leaving.signal,
+      }),
+    ).rejects.toThrow()
+    expect(fetchStill).not.toHaveBeenCalled()
+  })
+
+  test("a full table still answers a new camera without keeping it", async () => {
+    const { now } = createClock()
+    const stills = createSharedCameraStills({
+      now,
+      maximumEntries: 1,
+    })
+    const frontDoor = vi.fn(async () => jpeg(1))
+    const backYard = vi.fn(async () => jpeg(2))
+    await stills.read({
+      key: "front-door",
+      fetchStill: frontDoor,
+    })
+    expect(
+      await readBytes(
+        await stills.read({
+          key: "back-yard",
+          fetchStill: backYard,
+        }),
+      ),
+    ).toEqual([0xff, 0xd8, 2])
+    await stills.read({
+      key: "back-yard",
+      fetchStill: backYard,
+    })
+    expect(backYard).toHaveBeenCalledTimes(2)
+    expect(stills.size()).toBe(1)
   })
 
   test("a still larger than the limit is refused", async () => {

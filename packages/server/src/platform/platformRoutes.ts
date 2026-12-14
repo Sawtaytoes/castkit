@@ -1655,16 +1655,14 @@ const sendMedia = async ({
     }
     // Every alert page polls the same camera still; one source request per
     // second answers all of them. The shared request carries no page's signal.
+    // The key is the camera alone: no source reads the query of a still, and a
+    // page's cache-busting `frame` must not split it.
     const response =
       request.kind === "camera"
         ? await cameraStills.read({
             key: JSON.stringify([
               request.channelId,
               request.assetId,
-              Object.entries(request.query).sort(
-                ([left], [right]) =>
-                  left.localeCompare(right),
-              ),
             ]),
             fetchStill: () => runtime.getMedia(request),
             signal: context.req.raw.signal,

@@ -1056,13 +1056,22 @@ describe("platform access and saved compositions", () => {
             headers: { "content-type": "image/jpeg" },
           }),
       )
-    const responses = await Promise.all(
-      [1, 2, 3].map(() =>
-        fixture.request(
-          "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera",
-        ),
+    // Two displays, a page's cache-busting `frame`, and the management route
+    // all read the same camera.
+    const responses = await Promise.all([
+      fixture.request(
+        "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera",
       ),
-    )
+      fixture.request(
+        "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera&frame=7",
+      ),
+      fixture.request(
+        "/api/platform/channels/printers%2Fworkbench/media/asset?kind=camera",
+        "GET",
+        undefined,
+        fixture.cookie,
+      ),
+    ])
     expect(
       responses.map((response) => response.status),
     ).toEqual([200, 200, 200])
@@ -1085,6 +1094,21 @@ describe("platform access and saved compositions", () => {
     await fixture.request(
       "/api/display/view/workbench/media/printers%2Fworkbench/asset",
     )
+    expect(media).toHaveBeenCalledTimes(2)
+    // A warm still never answers a page that may not see the view.
+    await fixture.request(
+      "/api/manage/platform/views/workbench",
+      "PUT",
+      { ...fixture.view, access: "pin", pin: "4477" },
+      fixture.cookie,
+    )
+    expect(
+      (
+        await fixture.request(
+          "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera",
+        )
+      ).status,
+    ).toBe(401)
     expect(media).toHaveBeenCalledTimes(2)
   })
   test("keeps source secrets out of management and viewer responses", async () => {
