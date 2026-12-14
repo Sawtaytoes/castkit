@@ -201,6 +201,66 @@ describe("ClockAgendaView keeps every drawn row on the panel", () => {
   })
 })
 
+/** The `maxWidth` of the element that draws `text`, or undefined. */
+const findMaxWidthOfText = ({
+  node,
+  text,
+}: {
+  node: ReactNode
+  text: string
+}): number | undefined => {
+  if (Array.isArray(node)) {
+    return node
+      .map((child) =>
+        findMaxWidthOfText({ node: child, text }),
+      )
+      .find((width) => width !== undefined)
+  }
+  if (!isValidElement(node)) {
+    return undefined
+  }
+  const props = node.props as {
+    children?: ReactNode
+    style?: { maxWidth?: number }
+  }
+  if (props.children === text) {
+    return props.style?.maxWidth
+  }
+  return findMaxWidthOfText({ node: props.children, text })
+}
+
+describe("ClockAgendaView leaves a long summary its width", () => {
+  /*
+   * "Neighborhood Book Club Gathering" is 32 characters and 565 px wide in
+   * bold Atkinson Hyperlegible at the 34 px an 800x480 panel's rows use
+   * (measured with Satori). Before the agenda box existed the summary had
+   * 592 px; the box, the next-event bar, and their padding must not cost a
+   * 32-character summary its last word.
+   */
+  test.each([
+    "grayscale4",
+    "grayscale",
+    "monochrome",
+    "spectra6",
+  ] as const)("a 32-character summary finishes at 800x480 on %s", (colorMode) => {
+    const summary = "Neighborhood Book Club Gathering"
+    const node = ClockAgendaView({
+      width: 800,
+      height: 480,
+      colorMode,
+      time: "1:16a",
+      date: "Monday, December 14",
+      temperatureText: "34°",
+      conditionText: "Partly cloudy",
+      events: [{ timeText: "12:40p", summary }],
+    })
+
+    expect(
+      findMaxWidthOfText({ node, text: summary }),
+    ).toBeGreaterThanOrEqual(565)
+  })
+})
+
 describe("AgendaView keeps every drawn row on the panel", () => {
   test("the 800x480 Impression draws five", () => {
     const node = AgendaView({

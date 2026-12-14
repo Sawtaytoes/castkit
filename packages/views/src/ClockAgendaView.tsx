@@ -68,6 +68,9 @@ const EVENT_LINE_HEIGHT = 1.1
 /** The agenda box's border, in px. A hairline at 1 px breaks up in a dither. */
 const AGENDA_BOX_BORDER_WIDTH = 2
 
+/** The large event-time column, in em of the row's font. */
+const EVENT_TIME_COLUMN_EM = 3.4
+
 export const ClockAgendaView = ({
   width,
   height,
@@ -184,11 +187,17 @@ export const ClockAgendaView = ({
   const agendaBoxPaddingVertical = hasAgendaBox
     ? Math.round(height * 0.015)
     : 0
+  // The box's sides and the rows' own padding come out of the summary's width,
+  // so they stay narrow: a 32-character summary ("Neighborhood Book Club
+  // Gathering", 565 px in bold at 34 px) must still finish at 800 px wide, as
+  // it did before the box existed.
   const agendaBoxPaddingHorizontal = hasAgendaBox
-    ? Math.round(width * 0.02)
+    ? Math.round(width * 0.005)
     : 0
   const eventRowPaddingVertical = Math.round(height * 0.006)
-  const eventRowPaddingHorizontal = Math.round(width * 0.01)
+  const eventRowPaddingHorizontal = Math.round(
+    width * 0.0075,
+  )
   const nextEventMarkerWidth = Math.max(
     3,
     Math.round(width * 0.0075),
@@ -273,13 +282,18 @@ export const ClockAgendaView = ({
     availableWidth -
     Math.round(width * 0.2) -
     Math.round(width * 0.02)
+  // Sized to the widest time a row carries, not to the panel: "All day" is
+  // 3.28 em in bold Atkinson Hyperlegible and "10:45p" 3.11 em.
+  const largeEventTimeWidth = Math.ceil(
+    eventTimeFontSize * EVENT_TIME_COLUMN_EM,
+  )
   const largeSummaryMaxWidth =
     availableWidth -
     agendaBoxBorderWidth * 2 -
     agendaBoxPaddingHorizontal * 2 -
     nextEventMarkerWidth -
     eventRowPaddingHorizontal * 2 -
-    Math.round(width * 0.16) -
+    largeEventTimeWidth -
     Math.round(width * 0.02)
 
   const timeStyle: CSSProperties = {
@@ -478,7 +492,7 @@ export const ClockAgendaView = ({
     lineHeight: 1.1,
     whiteSpace: "nowrap",
     color: tones.label,
-    width: Math.round(width * 0.16),
+    width: largeEventTimeWidth,
     flexShrink: 0,
   }
 
