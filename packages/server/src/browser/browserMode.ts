@@ -166,12 +166,19 @@ export type BrowserModePlatform = {
  * expects. Only used to fill the deprecated `colour` alias in the snapshot.
  */
 const toLegacyColor = (
-  color: "monochrome" | "grayscale" | "spectra6" | "full",
+  color:
+    | "monochrome"
+    | "grayscale"
+    | "grayscale4"
+    | "spectra6"
+    | "full",
 ): "mono" | "greyscale" | "e6" | "full" => {
   switch (color) {
     case "monochrome":
       return "mono"
+    // An old bundle has no four-level value; gray is the nearest it knows.
     case "grayscale":
+    case "grayscale4":
       return "greyscale"
     case "spectra6":
       return "e6"

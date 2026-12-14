@@ -8,8 +8,17 @@ export type Device = {
   renderer?: "browser"
   width: number
   height: number
-  colorMode?: "monochrome" | "grayscale" | "spectra6"
-  color?: "monochrome" | "grayscale" | "spectra6" | "full"
+  colorMode?:
+    | "monochrome"
+    | "grayscale"
+    | "grayscale4"
+    | "spectra6"
+  color?:
+    | "monochrome"
+    | "grayscale"
+    | "grayscale4"
+    | "spectra6"
+    | "full"
   rotation?: 0 | 90 | 180 | 270
   shape?: "square" | "round" | "rectangle"
   hasTouch?: boolean

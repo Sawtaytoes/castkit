@@ -44,6 +44,21 @@ export const GRAYSCALE16_PALETTE: Palette = Array.from(
 )
 
 /**
+ * 4-level grayscale — a UC8179 7.5-inch panel (800x480) on a 2-bit-per-pixel
+ * gray driver: black, dark gray, light gray, white. Four neutral steps 85
+ * apart, so level `n` is `n × 85`; the firmware decodes the PNG as 8-bit gray
+ * and keeps the top two bits (`value >> 6`), and `(n × 85) >> 6 === n` for
+ * every level, so a step lands on its own level with no rounding. Black first
+ * and white last, like `MONOCHROME_PALETTE`.
+ */
+export const GRAYSCALE4_PALETTE: Palette = [
+  [0, 0, 0],
+  [85, 85, 85],
+  [170, 170, 170],
+  [255, 255, 255],
+]
+
+/**
  * Spectra 6 "vivid" reference palette (Pimoroni DESATURATED_PALETTE, indices
  * 0–5). Pure primaries — what the colors are *meant* to be, before the panel's
  * real-ink muting. Index 6 (a spare white) is intentionally dropped: E Ink Spectra 6 shows 6

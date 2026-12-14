@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
 import {
+  GRAYSCALE4_PALETTE,
   GRAYSCALE16_PALETTE,
   MONOCHROME_PALETTE,
   type Palette,
@@ -341,6 +342,106 @@ describe("GRAYSCALE16_PALETTE", () => {
         color,
       )
     })
+  })
+})
+
+describe("GRAYSCALE4_PALETTE", () => {
+  test("has four neutral levels 85 apart, black first and white last", () => {
+    expect(GRAYSCALE4_PALETTE).toEqual([
+      [0, 0, 0],
+      [85, 85, 85],
+      [170, 170, 170],
+      [255, 255, 255],
+    ])
+  })
+
+  test("every level survives the gray4 driver's top-two-bit read as its own step", () => {
+    // The driver stores 2 bits per pixel and buckets an 8-bit gray with
+    // `value >> 6`; a level that rounded onto a neighbor would collapse two
+    // server-side grays into one panel step.
+    GRAYSCALE4_PALETTE.forEach((color, levelIndex) => {
+      expect(color[0] >> 6).toBe(levelIndex)
+    })
+  })
+
+  test("threshold lands a dark mid gray on 85 and a light mid gray on 170, never on black or white", () => {
+    const width = 8
+    const height = 8
+
+    const quantizeSolidGray = (value: number) =>
+      collectColors(
+        quantizeRgbaToPalette({
+          rgbaPixels: buildSolidPixels({
+            width,
+            height,
+            color: [value, value, value],
+          }),
+          width,
+          height,
+          palette: GRAYSCALE4_PALETTE,
+          algorithm: "threshold",
+        }),
+      )
+
+    // Neutral protection used to send every pixel of an all-neutral palette
+    // to its darkest or lightest ink. These would read 0 and 255 if it came
+    // back.
+    expect(quantizeSolidGray(100)).toEqual(["85,85,85"])
+    expect(quantizeSolidGray(160)).toEqual(["170,170,170"])
+  })
+
+  test("floyd-steinberg on a mid gray dithers between 85 and 170 only", () => {
+    const width = 8
+    const height = 8
+
+    const result = quantizeRgbaToPalette({
+      rgbaPixels: buildSolidPixels({
+        width,
+        height,
+        color: [128, 128, 128],
+      }),
+      width,
+      height,
+      palette: GRAYSCALE4_PALETTE,
+      algorithm: "floyd-steinberg",
+    })
+
+    // 128 sits between levels 1 (85) and 2 (170). Error diffusion alternates
+    // the two; it must never reach for black or white.
+    expect(collectColors(result).toSorted()).toEqual([
+      "170,170,170",
+      "85,85,85",
+    ])
+  })
+
+  test("a black-to-white ramp uses all four levels", () => {
+    const width = 256
+    const height = 1
+    const rampPixels = new Uint8ClampedArray(
+      Array.from({ length: width }).flatMap(
+        (_unused, columnIndex) => [
+          columnIndex,
+          columnIndex,
+          columnIndex,
+          255,
+        ],
+      ),
+    )
+
+    const result = quantizeRgbaToPalette({
+      rgbaPixels: rampPixels,
+      width,
+      height,
+      palette: GRAYSCALE4_PALETTE,
+      algorithm: "threshold",
+    })
+
+    expect(collectColors(result)).toEqual([
+      "0,0,0",
+      "85,85,85",
+      "170,170,170",
+      "255,255,255",
+    ])
   })
 })
 

@@ -6,6 +6,7 @@
 export type ViewColorMode =
   | "monochrome"
   | "grayscale"
+  | "grayscale4"
   | "spectra6"
 
 export type PanelViewProps = {

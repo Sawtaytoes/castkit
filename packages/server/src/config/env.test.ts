@@ -39,6 +39,66 @@ test("reads a device's photoPeople seed list", () => {
   ])
 })
 
+test("reads a four-gray device and gives it the four-level palette", () => {
+  const config = loadConfig({
+    INKCAST_DEVICES_FILE: writeDevicesFile([
+      {
+        ...BASE_DEVICE,
+        width: 800,
+        height: 480,
+        colorMode: "grayscale4",
+        imageDelivery: "http-pull",
+      },
+    ]),
+  })
+
+  expect(config.devices[0]?.colorMode).toBe("grayscale4")
+  expect(config.devices[0]?.palette).toEqual([
+    [0, 0, 0],
+    [85, 85, 85],
+    [170, 170, 170],
+    [255, 255, 255],
+  ])
+})
+
+test("keeps grayscale meaning the sixteen-level palette", () => {
+  const config = loadConfig({
+    INKCAST_DEVICES_FILE: writeDevicesFile([
+      { ...BASE_DEVICE, colorMode: "grayscale" },
+    ]),
+  })
+
+  expect(config.devices[0]?.palette).toHaveLength(16)
+})
+
+test("reads a four-gray browser device", () => {
+  const config = loadConfig({
+    INKCAST_DEVICES_FILE: writeDevicesFile([
+      {
+        renderer: "browser",
+        id: "gray-kiosk",
+        label: "Gray Kiosk",
+        mac: "02:00:00:00:00:11",
+        width: 800,
+        height: 480,
+        color: "grayscale4",
+      },
+    ]),
+  })
+
+  expect(config.browserDevices[0]?.color).toBe("grayscale4")
+})
+
+test("rejects a color mode that names no palette", () => {
+  expect(() =>
+    loadConfig({
+      INKCAST_DEVICES_FILE: writeDevicesFile([
+        { ...BASE_DEVICE, colorMode: "grayscale8" },
+      ]),
+    }),
+  ).toThrow()
+})
+
 test("leaves photoPeople undefined when a device omits it", () => {
   const config = loadConfig({
     INKCAST_DEVICES_FILE: writeDevicesFile([BASE_DEVICE]),

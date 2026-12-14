@@ -34,6 +34,7 @@ describe("resolveBrowserPanelProperties", () => {
     for (const color of [
       "monochrome",
       "grayscale",
+      "grayscale4",
       "spectra6",
     ] as const) {
       expect(

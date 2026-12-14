@@ -26,7 +26,12 @@ export const DeviceSummarySchema = z.object({
   label: z.string(),
   width: z.number(),
   height: z.number(),
-  colorMode: z.enum(["monochrome", "spectra6"]),
+  colorMode: z.enum([
+    "monochrome",
+    "grayscale",
+    "grayscale4",
+    "spectra6",
+  ]),
   rotation: z.number(),
   activeView: z.string(),
 })
