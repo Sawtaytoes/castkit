@@ -17,10 +17,12 @@ page's cache-busting `frame` parameter must not split it. At most 64 cameras are
 shared at once; past that, a request is answered without being kept. Home Assistant therefore serves about one still per camera per second,
 however many browser kiosks and image-stream worker pages show the alert.
 
-A failed request is shared only with the pages already waiting for it. A response
-that is not a picture type the media route serves (such as an MJPEG stream) keeps
-its status and type with no body, so the route answers 415 or 502 as before, and is
-never kept. A still larger than 16 MiB is refused as soon as reading passes that size. A page that leaves stops waiting
+A failed request is shared only with the pages already waiting for it, and the
+route still answers it with 502. For `kind=camera`, the route now accepts only the
+still picture types (JPEG, PNG, WebP, GIF, AVIF, and SVG): an MJPEG stream or a video
+under `kind=camera`, which it used to pass through, is refused with 415 and never
+read or kept. No source serves either under that kind; streams use `kind=stream`
+and `kind=hls`. A still larger than 16 MiB is refused as soon as reading passes that size. A page that leaves stops waiting
 without cancelling the shared request. The response to each page is still
 `private, no-store`.
 
