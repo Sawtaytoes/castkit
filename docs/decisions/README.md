@@ -1,4 +1,5 @@
 # CastKit decision records
+- [2026-12-14: Camera alert pages share one camera still per second](2026-12-14-camera-alert-pages-share-one-camera-still-per-second.md)
 - [2026-12-14: UC8179 panels on the gray4 driver get four gray levels](2026-12-14-uc8179-panels-on-the-gray4-driver-get-four-gray-levels.md)
 - [2026-12-10: Camera alert overlays take priority above announcements and music](2026-12-10-camera-alert-overlays-take-priority-above-announcements-and-music.md)
 - [2026-12-10: Announcements take fullscreen focus instead of song metadata](2026-12-10-announcements-take-fullscreen-focus-instead-of-song-metadata.md)

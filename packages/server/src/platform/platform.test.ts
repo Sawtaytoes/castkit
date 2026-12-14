@@ -1046,6 +1046,99 @@ describe("platform access and saved compositions", () => {
       "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     )
   })
+  test("every page polling one camera still shares a single source request", async () => {
+    const fixture = await createFixture()
+    const media = vi
+      .spyOn(fixture.platform.runtime, "getMedia")
+      .mockImplementation(
+        async () =>
+          new Response(Uint8Array.of(0xff, 0xd8, 0xff), {
+            headers: { "content-type": "image/jpeg" },
+          }),
+      )
+    // Two displays, a page's cache-busting `frame`, and the management route
+    // all read the same camera.
+    const responses = await Promise.all([
+      fixture.request(
+        "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera",
+      ),
+      fixture.request(
+        "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera&frame=7",
+      ),
+      fixture.request(
+        "/api/platform/channels/printers%2Fworkbench/media/asset?kind=camera",
+        "GET",
+        undefined,
+        fixture.cookie,
+      ),
+    ])
+    expect(
+      responses.map((response) => response.status),
+    ).toEqual([200, 200, 200])
+    expect(
+      responses.map((response) =>
+        response.headers.get("cache-control"),
+      ),
+    ).toEqual([
+      "private, no-store",
+      "private, no-store",
+      "private, no-store",
+    ])
+    expect(media).toHaveBeenCalledOnce()
+    expect(media.mock.calls[0]?.[0]).toEqual({
+      channelId: "printers/workbench",
+      assetId: "asset",
+      kind: "camera",
+      query: { kind: "camera" },
+    })
+    await fixture.request(
+      "/api/display/view/workbench/media/printers%2Fworkbench/asset",
+    )
+    expect(media).toHaveBeenCalledTimes(2)
+    // A warm still never answers a page that may not see the view.
+    await fixture.request(
+      "/api/manage/platform/views/workbench",
+      "PUT",
+      { ...fixture.view, access: "pin", pin: "4477" },
+      fixture.cookie,
+    )
+    expect(
+      (
+        await fixture.request(
+          "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera",
+        )
+      ).status,
+    ).toBe(401)
+    expect(media).toHaveBeenCalledTimes(2)
+  })
+  test("a camera still that is a stream or a video is refused with 415", async () => {
+    const fixture = await createFixture()
+    const media = vi.spyOn(
+      fixture.platform.runtime,
+      "getMedia",
+    )
+    const statuses = await [
+      "multipart/x-mixed-replace; boundary=frame",
+      "video/mp4",
+      "text/html",
+    ].reduce(
+      async (previous, contentType) => {
+        const collected = await previous
+        media.mockResolvedValueOnce(
+          new Response("not a picture", {
+            headers: { "content-type": contentType },
+          }),
+        )
+        const response = await fixture.request(
+          "/api/display/view/workbench/media/printers%2Fworkbench/asset?kind=camera",
+        )
+        return collected.concat([response.status])
+      },
+      Promise.resolve([] as readonly number[]),
+    )
+    expect(statuses).toEqual([415, 415, 415])
+    expect(media).toHaveBeenCalledTimes(3)
+  })
   test("keeps source secrets out of management and viewer responses", async () => {
     const fixture = await createFixture()
     await fixture.save("sources", {
