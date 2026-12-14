@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import type { CSSProperties } from "react"
+import { getToneRoles } from "./toneRoles.ts"
 import type { PanelViewProps } from "./viewProps.ts"
 import {
   buildPanelRootStyle,
@@ -28,6 +29,7 @@ export const ClockView = ({
     colorMode,
     intent: "accent",
   })
+  const tones = getToneRoles({ colorMode })
 
   const rootStyle: CSSProperties = {
     ...buildPanelRootStyle({
@@ -54,6 +56,7 @@ export const ClockView = ({
     // (maintainer feedback from the real glass, 2026-07-02).
     fontWeight: 700,
     marginTop: Math.round(height * 0.06),
+    color: tones.secondaryText,
   }
 
   return (

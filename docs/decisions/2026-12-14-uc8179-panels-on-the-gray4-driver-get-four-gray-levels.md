@@ -4,7 +4,7 @@
 - **Date:** 2026-12-14
 - **Type:** Device capabilities / Render pipeline
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** [2026-12-14-gray-panels-get-a-tonal-role-scale.md](2026-12-14-gray-panels-get-a-tonal-role-scale.md), only for the point that a view lays out for `grayscale4` exactly as it does for `monochrome`. The palette and the repaint inference stand.
 
 ## Decision
 

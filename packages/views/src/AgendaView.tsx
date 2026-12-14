@@ -1,12 +1,12 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import type { CSSProperties } from "react"
 import type { ClockAgendaEvent } from "./ClockAgendaView.tsx"
+import { getToneRoles } from "./toneRoles.ts"
 import type { PanelViewProps } from "./viewProps.ts"
 import {
   buildPanelRootStyle,
   countRowsThatFit,
   fitText,
-  getAccentColor,
   READABLE_FONT_FLOOR_PX,
 } from "./viewStyles.ts"
 
@@ -56,10 +56,7 @@ export const AgendaView = ({
   events,
   emptyText,
 }: AgendaViewProps) => {
-  const accentColor = getAccentColor({
-    colorMode,
-    intent: "accent",
-  })
+  const tones = getToneRoles({ colorMode })
   const hasTemperature =
     temperatureText !== undefined && temperatureText !== ""
   const hasCondition =
@@ -144,7 +141,7 @@ export const AgendaView = ({
     fontWeight: 700,
     lineHeight: 1,
     whiteSpace: "nowrap",
-    color: accentColor,
+    color: tones.anchor,
   }
 
   const weatherRowStyle: CSSProperties = {
@@ -168,6 +165,7 @@ export const AgendaView = ({
     lineHeight: 1,
     whiteSpace: "nowrap",
     marginLeft: Math.round(width * 0.025),
+    color: tones.secondaryText,
   }
 
   const agendaBlockStyle: CSSProperties = {
@@ -195,7 +193,7 @@ export const AgendaView = ({
     fontWeight: 700,
     lineHeight: 1.1,
     whiteSpace: "nowrap",
-    color: accentColor,
+    color: tones.label,
     width: eventTimeColumnWidth,
     flexShrink: 0,
   }

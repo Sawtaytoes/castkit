@@ -136,6 +136,37 @@ describe("ClockAgendaView keeps every drawn row on the panel", () => {
     ).toBe(3)
   })
 
+  test("the boxed agenda on an 800x480 four-gray panel still draws three", () => {
+    const node = ClockAgendaView({
+      width: 800,
+      height: 480,
+      colorMode: "grayscale4",
+      time: "12:45a",
+      date: "Thursday, July 2",
+      temperatureText: "71°",
+      conditionText: "Clear night",
+      events: EVENTS,
+    })
+    expect(
+      getDrawnSummaries({ node, events: EVENTS }),
+    ).toEqual(["First", "Second", "Third"])
+  })
+
+  test("the boxed agenda on the 960x540 sixteen-gray M5Paper still draws three", () => {
+    const node = ClockAgendaView({
+      ...M5PAPER,
+      colorMode: "grayscale",
+      time: "12:58a",
+      date: "Monday, September 14",
+      temperatureText: "71°",
+      conditionText: "Clear night",
+      events: EVENTS,
+    })
+    expect(
+      getDrawnSummaries({ node, events: EVENTS }),
+    ).toEqual(["First", "Second", "Third"])
+  })
+
   test("the 250x122 pHAT draws three", () => {
     const node = ClockAgendaView({
       ...PHAT,
@@ -165,7 +196,7 @@ describe("ClockAgendaView keeps every drawn row on the panel", () => {
     ).toEqual(["First", "Second"])
   })
 
-  test("a free day drops the heading, so the view reads as the weather clock", () => {
+  test("a free day draws no agenda, so the view reads as the weather clock", () => {
     const node = ClockAgendaView({
       ...M5PAPER,
       time: "12:58 AM",
@@ -174,7 +205,90 @@ describe("ClockAgendaView keeps every drawn row on the panel", () => {
       conditionText: "Clear night",
       events: [],
     })
-    expect(collectText(node)).not.toContain("Today")
+    expect(collectText(node)).toEqual([
+      "12:58 AM",
+      "Monday, September 14",
+      "71°",
+      "Clear night",
+    ])
+  })
+
+  test("a day with events draws them with no Today heading", () => {
+    const node = ClockAgendaView({
+      ...M5PAPER,
+      colorMode: "grayscale",
+      time: "12:58 AM",
+      date: "Monday, September 14",
+      events: EVENTS.slice(0, 2),
+    })
+    expect(collectText(node)).toEqual([
+      "12:58 AM",
+      "Monday, September 14",
+      "12:00 PM",
+      "First",
+      "12:40 PM",
+      "Second",
+    ])
+  })
+})
+
+/** The `maxWidth` of the element that draws `text`, or undefined. */
+const findMaxWidthOfText = ({
+  node,
+  text,
+}: {
+  node: ReactNode
+  text: string
+}): number | undefined => {
+  if (Array.isArray(node)) {
+    return node
+      .map((child) =>
+        findMaxWidthOfText({ node: child, text }),
+      )
+      .find((width) => width !== undefined)
+  }
+  if (!isValidElement(node)) {
+    return undefined
+  }
+  const props = node.props as {
+    children?: ReactNode
+    style?: { maxWidth?: number }
+  }
+  if (props.children === text) {
+    return props.style?.maxWidth
+  }
+  return findMaxWidthOfText({ node: props.children, text })
+}
+
+describe("ClockAgendaView leaves a long summary its width", () => {
+  /*
+   * "Neighborhood Book Club Gathering" is 32 characters and 565 px wide in
+   * bold Atkinson Hyperlegible at the 34 px an 800x480 panel's rows use
+   * (measured with Satori). Before the agenda box existed the summary had
+   * 592 px; the box, the next-event bar, and their padding must not cost a
+   * 32-character summary its last word.
+   */
+  test.each([
+    "grayscale4",
+    "grayscale",
+    "monochrome",
+    "spectra6",
+  ] as const)("a 32-character summary finishes at 800x480 on %s", (colorMode) => {
+    const summary = "Neighborhood Book Club Gathering"
+    const node = ClockAgendaView({
+      width: 800,
+      height: 480,
+      colorMode,
+      time: "1:16a",
+      date: "Monday, December 14",
+      temperatureText: "34°",
+      conditionText: "Partly cloudy",
+      events: [{ timeText: "12:40p", summary }],
+    })
+
+    expect(
+      findMaxWidthOfText({ node, text: summary }),
+    ).toBeGreaterThanOrEqual(565)
   })
 })
 
@@ -244,6 +358,7 @@ describe("PhotoAgendaView keeps every drawn row on the panel", () => {
       emptyText: "Nothing else today",
     })
 
+    expect(collectText(node)).not.toContain("Today")
     expect(
       getDrawnSummaries({ node, events: EVENTS }),
     ).toEqual([

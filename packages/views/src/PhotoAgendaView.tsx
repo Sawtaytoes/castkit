@@ -1,12 +1,12 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import type { CSSProperties } from "react"
 import type { ClockAgendaEvent } from "./ClockAgendaView.tsx"
+import { getToneRoles } from "./toneRoles.ts"
 import type { PanelViewProps } from "./viewProps.ts"
 import {
   buildPanelRootStyle,
   countRowsThatFit,
   fitText,
-  getAccentColor,
   getPanelColors,
   READABLE_FONT_FLOOR_PX,
 } from "./viewStyles.ts"
@@ -206,10 +206,7 @@ export const PhotoAgendaView = ({
   emptyText,
 }: PhotoAgendaViewProps) => {
   const colors = getPanelColors({ colorMode })
-  const accentColor = getAccentColor({
-    colorMode,
-    intent: "accent",
-  })
+  const tones = getToneRoles({ colorMode })
   const hasTemperature =
     temperatureText !== undefined && temperatureText !== ""
   const hasCondition =
@@ -272,10 +269,6 @@ export const PhotoAgendaView = ({
       Math.min(height * 0.055, railContentWidth * 0.075),
     ),
   )
-  const headingFontSize = Math.max(
-    readableFloor,
-    Math.round(height * 0.045),
-  )
   const emptyFontSize = Math.max(
     readableFloor,
     Math.round(height * 0.07),
@@ -288,7 +281,6 @@ export const PhotoAgendaView = ({
     2,
     Math.round(height * 0.005),
   )
-  const headingGap = Math.round(height * 0.025)
   const eventRowGap = Math.round(height * 0.016)
   const bottomBreathingRoom = Math.round(height * 0.02)
   const eventRowHeight =
@@ -299,9 +291,7 @@ export const PhotoAgendaView = ({
     dateLineHeight * dateLines.length +
     (hasWeather ? weatherGap + weatherFontSize : 0) +
     dividerGap +
-    dividerHeight +
-    headingGap +
-    headingFontSize
+    dividerHeight
   const visibleEvents = events.slice(
     0,
     countRowsThatFit({
@@ -378,7 +368,7 @@ export const PhotoAgendaView = ({
     fontSize: weatherFontSize,
     fontWeight: 700,
     lineHeight: 1,
-    color: accentColor,
+    color: tones.anchor,
     flexShrink: 0,
   }
   const conditionStyle: CSSProperties = {
@@ -391,24 +381,15 @@ export const PhotoAgendaView = ({
     whiteSpace: "nowrap",
     overflow: "hidden",
     textOverflow: "ellipsis",
+    color: tones.secondaryText,
   }
   const ruleStyle: CSSProperties = {
     display: "flex",
     width: railContentWidth,
     height: dividerHeight,
     marginTop: dividerGap,
-    backgroundColor: accentColor,
+    backgroundColor: tones.anchor,
     flexShrink: 0,
-  }
-  const headingStyle: CSSProperties = {
-    display: "flex",
-    marginTop: headingGap,
-    fontSize: headingFontSize,
-    fontWeight: 700,
-    lineHeight: 1,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    color: accentColor,
   }
   const eventRowStyle: CSSProperties = {
     display: "flex",
@@ -428,7 +409,7 @@ export const PhotoAgendaView = ({
     fontWeight: 700,
     lineHeight: EVENT_LINE_HEIGHT,
     whiteSpace: "nowrap",
-    color: accentColor,
+    color: tones.label,
     flexShrink: 0,
   }
   const eventSummaryStyle: CSSProperties = {
@@ -498,7 +479,6 @@ export const PhotoAgendaView = ({
         {hasEvents ? (
           <>
             <div style={ruleStyle} />
-            <div style={headingStyle}>Today</div>
             {visibleEvents.map((event) => (
               <div
                 key={`${event.timeText}-${event.summary}`}

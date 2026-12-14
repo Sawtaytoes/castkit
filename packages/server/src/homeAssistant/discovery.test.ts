@@ -8,6 +8,7 @@ import {
   buildDeviceTopics,
   buildDiscoveryMessages,
   buildGlobalDiscoveryMessages,
+  buildPublishedDeviceDiscovery,
 } from "./discovery.ts"
 
 describe("buildDeviceTopics", () => {
@@ -328,5 +329,97 @@ describe("battery entities", () => {
         "homeassistant/binary_sensor/inkcast/inky-phat_on_battery/config"
       ],
     ).not.toHaveProperty("device_class")
+  })
+})
+
+describe("buildPublishedDeviceDiscovery", () => {
+  const BATTERY_TOPICS = [
+    "homeassistant/sensor/inkcast/inky-phat_battery/config",
+    "homeassistant/sensor/inkcast/inky-phat_battery_voltage/config",
+    "homeassistant/binary_sensor/inkcast/inky-phat_on_battery/config",
+  ]
+
+  /*
+   * A panel once registered with a cell keeps its retained battery configs on
+   * the broker after the flag is corrected. Only an empty retained payload on
+   * the same topic makes Home Assistant drop the stale entities.
+   */
+  test("a panel with no cell clears each battery entity with an empty retained payload", () => {
+    const published = buildPublishedDeviceDiscovery({
+      device: PHAT_DEVICE,
+      viewNames: ["Agenda"],
+    })
+
+    expect(
+      published.filter((message) => message.payload === ""),
+    ).toEqual(
+      BATTERY_TOPICS.map((topic) => ({
+        topic,
+        payload: "",
+        isRetained: true,
+      })),
+    )
+  })
+
+  test("a panel with a cell publishes each battery entity as JSON and clears nothing", () => {
+    const published = buildPublishedDeviceDiscovery({
+      device: { ...PHAT_DEVICE, hasBattery: true },
+      viewNames: ["Agenda"],
+    })
+
+    expect(
+      published.filter((message) => message.payload === ""),
+    ).toEqual([])
+    expect(
+      published
+        .filter((message) =>
+          BATTERY_TOPICS.includes(message.topic),
+        )
+        .map(
+          (message) =>
+            JSON.parse(message.payload).unique_id,
+        ),
+    ).toEqual([
+      "inkcast_inky-phat_battery",
+      "inkcast_inky-phat_battery_voltage",
+      "inkcast_inky-phat_on_battery",
+    ])
+  })
+
+  test("the clearing topics follow a custom prefix and node", () => {
+    const published = buildPublishedDeviceDiscovery({
+      device: PHAT_DEVICE,
+      viewNames: ["Agenda"],
+      config: { discoveryPrefix: "ha", nodeId: "displays" },
+    })
+
+    expect(
+      published
+        .filter((message) => message.payload === "")
+        .map((message) => message.topic),
+    ).toEqual([
+      "ha/sensor/displays/inky-phat_battery/config",
+      "ha/sensor/displays/inky-phat_battery_voltage/config",
+      "ha/binary_sensor/displays/inky-phat_on_battery/config",
+    ])
+  })
+
+  test("every other entity is published as the JSON of its discovery message", () => {
+    const messages = buildDiscoveryMessages({
+      device: PHAT_DEVICE,
+      viewNames: ["Agenda"],
+    })
+    const published = buildPublishedDeviceDiscovery({
+      device: PHAT_DEVICE,
+      viewNames: ["Agenda"],
+    })
+
+    expect(published.slice(0, messages.length)).toEqual(
+      messages.map((message) => ({
+        topic: message.topic,
+        payload: JSON.stringify(message.payload),
+        isRetained: true,
+      })),
+    )
   })
 })

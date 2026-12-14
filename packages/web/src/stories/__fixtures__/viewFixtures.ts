@@ -37,7 +37,9 @@ export const buildWeatherFixture = () => ({
  * trim to the rows that finish on the glass, so a story that handed over
  * exactly three would never show that trim working. The long summary is
  * deliberate too — a row that runs off the right edge is the other failure
- * this preview exists to catch.
+ * this preview exists to catch. The first summary is 32 characters, the
+ * longest that must still finish on an 800 px panel, and the times are the
+ * compact a/p form the server sends on every panel.
  */
 export const buildAgendaEventsFixture = (
   height: number,
@@ -53,15 +55,15 @@ export const buildAgendaEventsFixture = (
       ]
     : [
         {
-          timeText: "2:30 PM",
-          summary: "Dentist appointment",
+          timeText: "2:30p",
+          summary: "Neighborhood Book Club Gathering",
         },
         {
-          timeText: "4:00 PM",
+          timeText: "4:00p",
           summary: "Pick up kids from swimming practice",
         },
         {
-          timeText: "6:30 PM",
+          timeText: "6:30p",
           summary: "Dinner with the Whitfields",
         },
         {
@@ -69,11 +71,11 @@ export const buildAgendaEventsFixture = (
           summary: "Family birthday",
         },
         {
-          timeText: "8:00 PM",
+          timeText: "8:00p",
           summary: "Take the trash to the curb",
         },
         {
-          timeText: "9:15 PM",
+          timeText: "9:15p",
           summary: "Call Grandma",
         },
       ]

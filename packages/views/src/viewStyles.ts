@@ -40,10 +40,10 @@ const EPAPER_PALETTE_BY_COLOR_MODE: Record<
   // `mono` and `epaperColours` are @charcuterie/tokens' own spelling of these
   // two names. Left as the library exports them; only our side is renamed.
   monochrome: "mono",
-  // Sixteen grays is still one ink: no intent may carry a hue, so a view lays
-  // out exactly as it does for mono. Only the dither step downstream differs.
+  // A gray panel has no hue, so no intent may carry one and every intent stays
+  // ink. Its grays reach a view through `getToneRoles` in `toneRoles.ts`,
+  // which picks values that land exactly on the panel's levels.
   grayscale: "mono",
-  // Four grays, the same rule: tone without a second ink for meaning.
   grayscale4: "mono",
 }
 

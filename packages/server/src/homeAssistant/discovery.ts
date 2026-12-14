@@ -248,6 +248,12 @@ const buildDeviceBlock = (device: DeviceMetadata) => ({
  * not look like an alert source — on a device with no VBUS sense line it is
  * inferred from the cell voltage and lags by hours.
  */
+const BATTERY_DISCOVERY_ENTITIES = [
+  { component: "sensor", entity: "battery" },
+  { component: "sensor", entity: "battery_voltage" },
+  { component: "binary_sensor", entity: "on_battery" },
+] as const
+
 const buildBatteryDiscoveryMessages = ({
   availability,
   device,
@@ -270,7 +276,10 @@ const buildBatteryDiscoveryMessages = ({
 
   return [
     {
-      topic: discoveryTopic("sensor", "battery"),
+      topic: discoveryTopic(
+        BATTERY_DISCOVERY_ENTITIES[0].component,
+        BATTERY_DISCOVERY_ENTITIES[0].entity,
+      ),
       isRetained: true,
       payload: {
         ...availability,
@@ -293,7 +302,10 @@ const buildBatteryDiscoveryMessages = ({
        * an attribute of the percentage. The M5Paper's percentage is a flat
        * linear map over an uncalibrated ADC today.
        */
-      topic: discoveryTopic("sensor", "battery_voltage"),
+      topic: discoveryTopic(
+        BATTERY_DISCOVERY_ENTITIES[1].component,
+        BATTERY_DISCOVERY_ENTITIES[1].entity,
+      ),
       isRetained: true,
       payload: {
         ...availability,
@@ -317,7 +329,10 @@ const buildBatteryDiscoveryMessages = ({
        * make the entity read as the opposite of what the panel published.
        * The model's own name is the clearest thing to call it.
        */
-      topic: discoveryTopic("binary_sensor", "on_battery"),
+      topic: discoveryTopic(
+        BATTERY_DISCOVERY_ENTITIES[2].component,
+        BATTERY_DISCOVERY_ENTITIES[2].entity,
+      ),
       isRetained: true,
       payload: {
         ...availability,
@@ -333,6 +348,20 @@ const buildBatteryDiscoveryMessages = ({
   ]
 }
 
+/** One per-device entity's discovery config topic. */
+const buildDeviceDiscoveryTopic = ({
+  component,
+  config,
+  device,
+  entity,
+}: {
+  component: string
+  config: HaDiscoveryConfig
+  device: DeviceMetadata
+  entity: string
+}) =>
+  `${config.discoveryPrefix ?? "homeassistant"}/${component}/${config.nodeId ?? "inkcast"}/${device.id}_${entity}/config`
+
 /**
  * Build every retained discovery message for one device. `viewNames` populates
  * the Select's options (the views this device can show).
@@ -346,9 +375,6 @@ export const buildDiscoveryMessages = ({
   viewNames: readonly string[]
   config?: HaDiscoveryConfig
 }): DiscoveryMessage[] => {
-  const discoveryPrefix =
-    config.discoveryPrefix ?? "homeassistant"
-  const nodeId = config.nodeId ?? "inkcast"
   const topics = buildDeviceTopics({
     baseTopic: config.baseTopic,
     device,
@@ -367,7 +393,12 @@ export const buildDiscoveryMessages = ({
     component: string,
     entity: string,
   ) =>
-    `${discoveryPrefix}/${component}/${nodeId}/${device.id}_${entity}/config`
+    buildDeviceDiscoveryTopic({
+      component,
+      config,
+      device,
+      entity,
+    })
 
   return [
     {
@@ -843,6 +874,64 @@ export const buildDiscoveryMessages = ({
     }),
   ]
 }
+
+/**
+ * One discovery publish, ready for the broker: a JSON config, or an empty
+ * retained payload, which is how Home Assistant's MQTT discovery removes an
+ * entity it was told about earlier.
+ */
+export type PublishedDiscovery = {
+  topic: string
+  payload: string
+  isRetained: true
+}
+
+/**
+ * Everything to publish for one device's discovery: its entities as JSON, and
+ * an EMPTY retained payload on each battery topic when the panel has no cell.
+ *
+ * The empties are what remove a stale entity. A panel registered with
+ * `hasBattery: true` and later corrected keeps its retained battery configs on
+ * the broker, so Home Assistant would show three permanently unknown battery
+ * entities on a display that is plugged in. Publishing nothing is not enough;
+ * the retained config has to be overwritten with an empty one.
+ */
+export const buildPublishedDeviceDiscovery = ({
+  device,
+  viewNames,
+  config = {},
+}: {
+  device: DeviceMetadata
+  viewNames: readonly string[]
+  config?: HaDiscoveryConfig
+}): PublishedDiscovery[] =>
+  buildDiscoveryMessages({ device, viewNames, config })
+    .map(
+      (message): PublishedDiscovery => ({
+        topic: message.topic,
+        payload: JSON.stringify(message.payload),
+        isRetained: message.isRetained,
+      }),
+    )
+    .concat(
+      device.hasBattery
+        ? []
+        : BATTERY_DISCOVERY_ENTITIES.map(
+            ({
+              component,
+              entity,
+            }): PublishedDiscovery => ({
+              topic: buildDeviceDiscoveryTopic({
+                component,
+                config,
+                device,
+                entity,
+              }),
+              payload: "",
+              isRetained: true,
+            }),
+          ),
+    )
 
 /**
  * Discovery messages for the server-wide "Inkcast Server" device — global
