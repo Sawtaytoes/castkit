@@ -115,6 +115,8 @@ const fixture = async ({
     apiToken: "fixture-token",
     publisher: {
       isEnabled: false,
+      isConnected: false,
+      whenConnected: async () => {},
       publish: async () => {},
       subscribe: async () => {},
       close: async () => {},

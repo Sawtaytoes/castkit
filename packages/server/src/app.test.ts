@@ -14,7 +14,7 @@ import {
   test,
   vi,
 } from "vitest"
-import { createApp } from "./app.ts"
+import { createApp, getMqttStatus } from "./app.ts"
 import { loadConfig } from "./config/env.ts"
 import { createDeviceDefinitionStore } from "./state/deviceDefinitionStore.ts"
 import { createRenderTokenStore } from "./state/renderTokenStore.ts"
@@ -192,6 +192,36 @@ describe("server identity", () => {
     expect(await response.json()).toEqual({
       product: "castkit",
       publicUrl: null,
+    })
+  })
+})
+
+describe("health", () => {
+  test("answers while the broker is down and says so", () => {
+    const publisher = {
+      isEnabled: true,
+      isConnected: false,
+      whenConnected: async () => {},
+      publish: async () => {},
+      subscribe: async () => {},
+      close: async () => {},
+    }
+    expect(getMqttStatus(publisher)).toBe("disconnected")
+    expect(
+      getMqttStatus({ ...publisher, isConnected: true }),
+    ).toBe("connected")
+    expect(
+      getMqttStatus({ ...publisher, isEnabled: false }),
+    ).toBe("disabled")
+    expect(getMqttStatus(undefined)).toBe("disabled")
+  })
+
+  test("reports MQTT as disabled without a platform", async () => {
+    const response = await makeApp().request("/health")
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      status: "ok",
+      mqtt: "disabled",
     })
   })
 })

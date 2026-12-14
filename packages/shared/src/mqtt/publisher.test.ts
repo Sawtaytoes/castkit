@@ -13,29 +13,39 @@ import {
  * point of these tests.
  */
 class FakeClient extends EventEmitter {
+  // mqtt.js names this flag; the fake has to match it.
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  connected = false
+  options: { reconnectPeriod?: number } = {}
   publishAsync = vi.fn(async () => {})
   subscribeAsync = vi.fn(
     async (_subscriptions: object) => {},
   )
-  endAsync = vi.fn(async () => {})
+  endAsync = vi.fn(async (_isForced?: boolean) => {})
 }
 
 const fakeClient = new FakeClient()
 
-const connectAsync = vi.fn(async () => fakeClient)
+const connect = vi.fn(
+  (_url: string, options: { reconnectPeriod?: number }) => {
+    fakeClient.options = { ...options }
+    return fakeClient
+  },
+)
 
 vi.mock("mqtt", () => ({
   default: {
-    connectAsync: (...args: unknown[]) =>
-      connectAsync(...(args as [])),
+    connect: (...args: unknown[]) =>
+      connect(...(args as [string, object])),
   },
 }))
 
-const { createMqttPublisher } = await import(
+const { createMqttPublisher, getRetryDelay } = await import(
   "./publisher.ts"
 )
 
-const buildPublisher = () =>
+/** A publisher whose broker has not answered yet. */
+const buildUnconnectedPublisher = () =>
   createMqttPublisher({
     config: {
       url: "mqtt://broker.example:1883",
@@ -47,14 +57,29 @@ const buildPublisher = () =>
     availabilityTopic: "castkit/bridge/availability",
   })
 
+/** What mqtt.js does when the broker answers. */
+const connectBroker = () => {
+  fakeClient.connected = true
+  fakeClient.emit("connect")
+}
+
+/** A publisher whose broker has answered. */
+const buildPublisher = async () => {
+  const publisher = await buildUnconnectedPublisher()
+  connectBroker()
+  return publisher
+}
+
 beforeEach(() => {
   fakeClient.removeAllListeners()
+  fakeClient.connected = false
   fakeClient.publishAsync.mockClear()
+  fakeClient.endAsync.mockClear()
   fakeClient.subscribeAsync.mockReset()
   fakeClient.subscribeAsync.mockImplementation(
     async () => {},
   )
-  connectAsync.mockClear()
+  connect.mockClear()
   vi.spyOn(console, "log").mockImplementation(() => {})
 })
 
@@ -179,7 +204,7 @@ const flushReconnect = () =>
 
 test("mqtt.js's own resubscribe is off, because this wrapper owns it", async () => {
   const publisher = await buildPublisher()
-  expect(connectAsync).toHaveBeenCalledWith(
+  expect(connect).toHaveBeenCalledWith(
     "mqtt://broker.example:1883",
     expect.objectContaining({ resubscribe: false }),
   )
@@ -335,4 +360,194 @@ test("a handler that throws synchronously cannot break the message listener", as
     failure,
   )
   await publisher.close()
+})
+
+/*
+ * A broker that is down at startup. The server used to await the first
+ * connection and exit when it was refused, so every panel got a 502 until the
+ * broker came back.
+ */
+
+test("the publisher is ready before the broker answers", async () => {
+  const publisher = await buildUnconnectedPublisher()
+  expect(publisher.isEnabled).toBe(true)
+  expect(publisher.isConnected).toBe(false)
+  await publisher.close()
+})
+
+test("a refused connection is logged, not thrown", async () => {
+  const publisher = await buildUnconnectedPublisher()
+  const consoleError = vi
+    .spyOn(console, "error")
+    .mockImplementation(() => {})
+  /*
+   * An EventEmitter throws an `error` event that has no listener, and that
+   * throw is what would take the process down.
+   */
+  expect(() =>
+    fakeClient.emit(
+      "error",
+      new Error("connect ECONNREFUSED 10.0.0.1:8883"),
+    ),
+  ).not.toThrow()
+  expect(consoleError).toHaveBeenCalledWith(
+    "[mqtt] broker connection failed (connect ECONNREFUSED 10.0.0.1:8883); retrying in 1 s",
+  )
+  await publisher.close()
+})
+
+test("a publish before the first connection resolves and sends nothing", async () => {
+  const publisher = await buildUnconnectedPublisher()
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  await expect(
+    publisher.publish({
+      topic: "castkit/a/image",
+      payload: "frame",
+      isRetained: true,
+    }),
+  ).resolves.toBeUndefined()
+  expect(fakeClient.publishAsync).not.toHaveBeenCalled()
+  await publisher.close()
+})
+
+test("a subscription made before the first connection is sent when the broker answers", async () => {
+  const publisher = await buildUnconnectedPublisher()
+  const handler = vi.fn()
+  await publisher.subscribe({
+    topics: ["points/state/+", "ai-usage/state"],
+    handler,
+  })
+  expect(fakeClient.subscribeAsync).not.toHaveBeenCalled()
+  connectBroker()
+  await flushReconnect()
+  expect(getSubscribedPackets()).toEqual([
+    ["points/state/+"],
+    ["ai-usage/state"],
+  ])
+  fakeClient.emit(
+    "message",
+    "ai-usage/state",
+    Buffer.from("42"),
+  )
+  expect(handler).toHaveBeenCalledWith({
+    topic: "ai-usage/state",
+    payload: "42",
+  })
+  await publisher.close()
+})
+
+test("the first connection publishes availability and settles whenConnected", async () => {
+  const publisher = await buildUnconnectedPublisher()
+  const onConnected = vi.fn()
+  void publisher.whenConnected().then(onConnected)
+  await flushReconnect()
+  expect(onConnected).not.toHaveBeenCalled()
+  connectBroker()
+  await flushReconnect()
+  expect(onConnected).toHaveBeenCalledTimes(1)
+  expect(publisher.isConnected).toBe(true)
+  expect(fakeClient.publishAsync).toHaveBeenCalledWith(
+    "castkit/bridge/availability",
+    "online",
+    { retain: true, qos: 1 },
+  )
+  // Settled once: a later call resolves at once.
+  await expect(
+    publisher.whenConnected(),
+  ).resolves.toBeUndefined()
+  await publisher.close()
+})
+
+test("publishes after the first connection reach the client", async () => {
+  const publisher = await buildPublisher()
+  fakeClient.publishAsync.mockClear()
+  await publisher.publish({
+    topic: "castkit/a/image",
+    payload: "frame",
+    isRetained: true,
+  })
+  expect(fakeClient.publishAsync).toHaveBeenCalledWith(
+    "castkit/a/image",
+    "frame",
+    { retain: true, qos: 1 },
+  )
+  await publisher.close()
+})
+
+test("each retry waits longer, up to a ceiling, and a connection resets the wait", async () => {
+  const publisher = await buildUnconnectedPublisher()
+  expect(fakeClient.options.reconnectPeriod).toBe(1_000)
+  const periods = Array.from({ length: 7 }, () => {
+    fakeClient.emit("reconnect")
+    return fakeClient.options.reconnectPeriod
+  })
+  expect(periods).toEqual([
+    2_000, 4_000, 8_000, 16_000, 30_000, 30_000, 30_000,
+  ])
+  connectBroker()
+  expect(fakeClient.options.reconnectPeriod).toBe(1_000)
+  fakeClient.emit("reconnect")
+  expect(fakeClient.options.reconnectPeriod).toBe(2_000)
+  await publisher.close()
+})
+
+test("the retry delay doubles from one second to thirty", () => {
+  expect([0, 1, 2, 3, 4, 5, 10].map(getRetryDelay)).toEqual(
+    [1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000],
+  )
+})
+
+test("closing without a connection skips the offline publish and ends at once", async () => {
+  const publisher = await buildUnconnectedPublisher()
+  await publisher.close()
+  expect(fakeClient.publishAsync).not.toHaveBeenCalled()
+  expect(fakeClient.endAsync).toHaveBeenCalledWith(true)
+})
+
+test("closing with a connection publishes offline first", async () => {
+  const publisher = await buildPublisher()
+  fakeClient.publishAsync.mockClear()
+  await publisher.close()
+  expect(fakeClient.publishAsync).toHaveBeenCalledWith(
+    "castkit/bridge/availability",
+    "offline",
+    { retain: true, qos: 1 },
+  )
+  expect(fakeClient.endAsync).toHaveBeenCalledWith()
+})
+
+test("the availability heartbeat waits while the broker is down", async () => {
+  vi.useFakeTimers()
+  try {
+    const publisher = await buildUnconnectedPublisher()
+    vi.advanceTimersByTime(60_000)
+    expect(fakeClient.publishAsync).not.toHaveBeenCalled()
+    connectBroker()
+    fakeClient.publishAsync.mockClear()
+    vi.advanceTimersByTime(60_000)
+    expect(fakeClient.publishAsync).toHaveBeenCalledWith(
+      "castkit/bridge/availability",
+      "online",
+      { retain: true, qos: 1 },
+    )
+    await publisher.close()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test("closing gives up on the offline publish when the broker stops answering", async () => {
+  vi.useFakeTimers()
+  try {
+    const publisher = await buildPublisher()
+    fakeClient.publishAsync.mockImplementationOnce(
+      () => new Promise(() => {}),
+    )
+    const closing = publisher.close()
+    await vi.advanceTimersByTimeAsync(2_000)
+    await closing
+    expect(fakeClient.endAsync).toHaveBeenCalledWith(true)
+  } finally {
+    vi.useRealTimers()
+  }
 })

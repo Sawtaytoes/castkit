@@ -10,6 +10,11 @@ import * as z from "zod/mini"
 export const HealthResponseSchema = z.object({
   status: z.literal("ok"),
   views: z.array(z.string()),
+  /**
+   * The broker connection. The server serves without it, so this reports an
+   * outage instead of failing the liveness check.
+   */
+  mqtt: z.enum(["disabled", "connected", "disconnected"]),
 })
 
 /**

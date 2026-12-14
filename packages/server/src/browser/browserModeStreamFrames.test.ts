@@ -38,6 +38,8 @@ const startPanels = () => {
     }),
     publisher: {
       isEnabled: false,
+      isConnected: false,
+      whenConnected: async () => {},
       publish: async () => {},
       subscribe: async () => {},
       close: async () => {},
@@ -248,6 +250,8 @@ test("a server that draws nothing ahead answers 404, and the worker keeps its li
     }),
     publisher: {
       isEnabled: false,
+      isConnected: false,
+      whenConnected: async () => {},
       publish: async () => {},
       subscribe: async () => {},
       close: async () => {},

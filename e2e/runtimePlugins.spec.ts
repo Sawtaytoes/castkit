@@ -67,6 +67,8 @@ test("installs and replaces browser packages on a live display without a build o
   const apiToken = "runtime-browser-test-token"
   const publisher = {
     isEnabled: false,
+    isConnected: false,
+    whenConnected: async () => {},
     publish: async () => {},
     subscribe: async () => {},
     close: async () => {},

@@ -762,6 +762,19 @@ export const createPlatform = async ({
       ]),
     ) as Record<string, ChannelSnapshot>
   await refresh()
+  // A broker that is down at startup drops the announcement `refresh` just
+  // made, so announce the screens again when it first answers.
+  if (publisher.isEnabled) {
+    void publisher
+      .whenConnected()
+      .then(() => announceScreens())
+      .catch((error: unknown) =>
+        console.error(
+          "[platform] MQTT screen announcement failed",
+          error,
+        ),
+      )
+  }
   const getDevicePreloadViewIds = (deviceId: string) => {
     if (!getDeviceProperties(deviceId)) return []
     const screenId = store.get().deviceScreens[deviceId]

@@ -22,6 +22,14 @@ Copy [`.env.example`](../.env.example) to `.env`. Set `MQTT_URL`, `MQTT_USERNAME
 `MQTT_PASSWORD` for the broker. Use an `mqtts://` URL and `MQTT_CA_FILE` when the broker
 requires a private certificate authority.
 
+The server does not need the broker to start. If the broker cannot be reached, the server
+still serves the browser panels and the admin panel, and it retries the broker in the
+background. The wait between attempts doubles from 1 second up to 30 seconds. `GET /health`
+reports the connection as `"mqtt": "connected"`, `"disconnected"`, or `"disabled"`. When the
+broker answers, the server subscribes, publishes Home Assistant discovery, and then waits for
+the retained settings before it seeds any defaults. Anything published before that first
+connection is dropped, because it would be built from defaults rather than the saved settings.
+
 `PORT` defaults to `8788`. `INKCAST_API_TOKEN` protects the HTTP API. Generate a long random
 value for any server that is not restricted to a trusted network.
 

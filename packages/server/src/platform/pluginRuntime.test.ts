@@ -10,6 +10,8 @@ import { createPluginArchive } from "./plugins/__fixtures__/packageArchive.ts"
 
 const publisher = {
   isEnabled: false,
+  isConnected: false,
+  whenConnected: async () => {},
   publish: async () => {},
   subscribe: async () => {},
   close: async () => {},

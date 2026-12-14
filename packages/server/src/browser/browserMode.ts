@@ -1278,6 +1278,11 @@ export const createBrowserMode = ({
     if (!publisher.isEnabled || devices.length === 0) {
       return
     }
+    // Discovery, the retained state below, and the seeding window all need the
+    // broker. Waiting here keeps a broker that is down at startup from closing
+    // the seeding window on defaults, which would then overwrite the saved
+    // retained values when the broker returns.
+    await publisher.whenConnected()
     const discoveryConfig = {
       discoveryPrefix: config.mqtt.discoveryPrefix,
       nodeId: config.mqtt.nodeId,

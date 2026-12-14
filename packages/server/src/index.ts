@@ -737,39 +737,41 @@ const main = async () => {
 
   if (publisher.isEnabled) {
     // Advertise every device + the server-wide config device to HA
-    // (retained discovery configs).
+    // (retained discovery configs). Sent once the broker first answers; see
+    // the `whenConnected` call below.
     const discoveryConfig = {
       discoveryPrefix: config.mqtt.discoveryPrefix,
       nodeId: config.mqtt.nodeId,
       baseTopic,
     }
-    await Promise.all(
-      config.devices
-        .flatMap((device) =>
-          buildDiscoveryMessages({
-            device,
-            // Not every view, per device. A panel is only offered views whose
-            // shortest-lived value survives its repaint — see the freshness
-            // rule in docs/display-properties.md. Passing VIEW_NAMES here is
-            // what put `Clock` in a 28-second Impression's Home Assistant
-            // select.
-            viewNames: getViewsForDevice(
-              getRepaintFactsForDevice(device),
-            ),
-            config: discoveryConfig,
-          }),
-        )
-        .concat(
-          buildGlobalDiscoveryMessages(discoveryConfig),
-        )
-        .map((message) =>
-          publisher.publish({
-            topic: message.topic,
-            payload: JSON.stringify(message.payload),
-            isRetained: message.isRetained,
-          }),
-        ),
-    )
+    const publishDiscovery = () =>
+      Promise.all(
+        config.devices
+          .flatMap((device) =>
+            buildDiscoveryMessages({
+              device,
+              // Not every view, per device. A panel is only offered views whose
+              // shortest-lived value survives its repaint — see the freshness
+              // rule in docs/display-properties.md. Passing VIEW_NAMES here is
+              // what put `Clock` in a 28-second Impression's Home Assistant
+              // select.
+              viewNames: getViewsForDevice(
+                getRepaintFactsForDevice(device),
+              ),
+              config: discoveryConfig,
+            }),
+          )
+          .concat(
+            buildGlobalDiscoveryMessages(discoveryConfig),
+          )
+          .map((message) =>
+            publisher.publish({
+              topic: message.topic,
+              payload: JSON.stringify(message.payload),
+              isRetained: message.isRetained,
+            }),
+          ),
+      )
 
     // The HA-editable config knobs, all following one shape: a command
     // topic (user edits), a retained state topic (HA display + boot-time
@@ -1893,13 +1895,22 @@ const main = async () => {
     // `pushDevice` also re-checks both AFTER its render, so a late arrival is
     // caught even if it beats this window. This delay is what stops the wasted
     // render; that re-check is what makes it correct.
-    setTimeout(() => {
+    //
+    // The window opens at the first broker connection, not at startup. With
+    // the broker down, no retained value can arrive, so a window counted from
+    // startup would close on defaults alone and then seed those defaults over
+    // the owner's saved settings the moment the broker came back.
+    const seedAfterRetainedSettle = () => {
       // Populate each HA image entity with a first frame. Not awaited: the
       // image topic is retained, so a panel is already showing its last frame
-      // and nothing downstream needs this to finish.
+      // and nothing downstream needs this to finish. Forced, because a push
+      // made before the broker answered was dropped but still recorded an
+      // HTTP-pull panel's frame as delivered.
       void Promise.all(
         config.devices.map((device) =>
-          pushController.pushDevice(device.id),
+          pushController.pushDevice(device.id, {
+            isForced: true,
+          }),
         ),
       )
 
@@ -2101,7 +2112,20 @@ const main = async () => {
             })
             .catch(() => {})
         })
-    }, RETAINED_SETTLE_MILLISECONDS)
+    }
+
+    void publisher.whenConnected().then(() => {
+      publishDiscovery().catch((error: unknown) => {
+        console.error(
+          "[mqtt] publishing discovery failed",
+          error,
+        )
+      })
+      setTimeout(
+        seedAfterRetainedSettle,
+        RETAINED_SETTLE_MILLISECONDS,
+      )
+    })
   }
 
   // Browser-mode (Slatecast) devices: HA discovery + MQTT routes + the
@@ -2113,7 +2137,11 @@ const main = async () => {
     getGlobalClockConfig,
     platform,
   })
-  await browserMode.start()
+  // Not awaited: its MQTT half waits for the broker, and the HTTP server
+  // below must answer the panels whether or not the broker is up.
+  browserMode.start().catch((error: unknown) => {
+    console.error("[browser] MQTT startup failed", error)
+  })
 
   const app = createApp({
     platform,

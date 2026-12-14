@@ -36,6 +36,8 @@ const createFixture = async () => {
   const file = join(directory, "platform.json")
   const publisher = {
     isEnabled: false,
+    isConnected: false,
+    whenConnected: async () => {},
     publish: vi.fn(async () => {}),
     subscribe: vi.fn(async () => {}),
     close: async () => {},

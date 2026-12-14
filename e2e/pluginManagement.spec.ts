@@ -23,6 +23,8 @@ test("management uploads, reviews, installs, and removes a package with its reta
     file: join(directory, "platform.json"),
     publisher: {
       isEnabled: false,
+      isConnected: false,
+      whenConnected: async () => {},
       publish: async () => {},
       subscribe: async () => {},
       close: async () => {},
