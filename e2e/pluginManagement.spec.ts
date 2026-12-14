@@ -25,6 +25,7 @@ test("management uploads, reviews, installs, and removes a package with its reta
       isEnabled: false,
       isConnected: false,
       whenConnected: async () => {},
+      whenSettled: async () => {},
       publish: async () => {},
       subscribe: async () => {},
       close: async () => {},

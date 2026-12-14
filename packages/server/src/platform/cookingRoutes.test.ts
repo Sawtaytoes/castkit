@@ -24,6 +24,7 @@ const setup = async ({
     isEnabled: true,
     isConnected: true,
     whenConnected,
+    whenSettled: async () => {},
     publish: vi.fn(async () => {}),
     subscribe: vi.fn(
       async ({ handler }: { handler: CommandHandler }) => {

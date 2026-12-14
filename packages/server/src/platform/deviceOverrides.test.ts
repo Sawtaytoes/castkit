@@ -201,6 +201,7 @@ const createFixture = async () => {
       isEnabled: true,
       isConnected: true,
       whenConnected: async () => {},
+      whenSettled: async () => {},
       publish: async () => {},
       subscribe: async ({ handler }) => {
         handlers.push(handler)

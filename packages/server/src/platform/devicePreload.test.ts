@@ -33,6 +33,7 @@ test("configured device views prepare with their properties, remain read-only, a
       isEnabled: false,
       isConnected: false,
       whenConnected: async () => {},
+      whenSettled: async () => {},
       publish: vi.fn(async () => undefined),
       subscribe: vi.fn(async () => undefined),
       close: async () => undefined,

@@ -87,6 +87,7 @@ const createFixture = async ({
     isEnabled,
     isConnected: isEnabled,
     whenConnected: async () => {},
+    whenSettled: async () => {},
     publish: vi.fn(
       async ({
         topic,

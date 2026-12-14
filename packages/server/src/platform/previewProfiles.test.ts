@@ -29,6 +29,7 @@ const fixture = async () => {
     isEnabled: true,
     isConnected: true,
     whenConnected: async () => {},
+    whenSettled: async () => {},
     publish: vi.fn(async () => {}),
     subscribe: vi.fn(async () => {}),
     close: async () => {},

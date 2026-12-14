@@ -202,6 +202,7 @@ describe("health", () => {
       isEnabled: true,
       isConnected: false,
       whenConnected: async () => {},
+      whenSettled: async () => {},
       publish: async () => {},
       subscribe: async () => {},
       close: async () => {},

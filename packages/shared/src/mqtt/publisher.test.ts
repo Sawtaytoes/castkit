@@ -551,3 +551,71 @@ test("closing gives up on the offline publish when the broker stops answering", 
     vi.useRealTimers()
   }
 })
+
+test("a refused connection with an empty message logs its code", async () => {
+  const publisher = await buildUnconnectedPublisher()
+  const consoleError = vi
+    .spyOn(console, "error")
+    .mockImplementation(() => {})
+  // What Node raises for a host name with both IPv4 and IPv6 addresses.
+  const error = Object.assign(new AggregateError([], ""), {
+    code: "ECONNREFUSED",
+  })
+  fakeClient.emit("error", error)
+  expect(consoleError).toHaveBeenCalledWith(
+    "[mqtt] broker connection failed (ECONNREFUSED); retrying in 1 s",
+  )
+  await publisher.close()
+})
+
+/** Whether `promise` has settled, without waiting for it. */
+const getIsSettled = async (promise: Promise<void>) => {
+  const state = { isSettled: false }
+  void promise.then(() => {
+    state.isSettled = true
+  })
+  await vi.advanceTimersByTimeAsync(0)
+  return state.isSettled
+}
+
+test("whenSettled waits for the connection to stay up for the whole window", async () => {
+  vi.useFakeTimers()
+  try {
+    const publisher = await buildUnconnectedPublisher()
+    const settled = publisher.whenSettled(5_000)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await getIsSettled(settled)).toBe(false)
+
+    connectBroker()
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(await getIsSettled(settled)).toBe(false)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(await getIsSettled(settled)).toBe(true)
+    await publisher.close()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test("whenSettled starts its window again after a drop inside it", async () => {
+  vi.useFakeTimers()
+  try {
+    const publisher = await buildPublisher()
+    const settled = publisher.whenSettled(5_000)
+    await vi.advanceTimersByTimeAsync(3_000)
+    // The broker drops before its retained values could all arrive.
+    fakeClient.connected = false
+    fakeClient.emit("close")
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(await getIsSettled(settled)).toBe(false)
+
+    connectBroker()
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(await getIsSettled(settled)).toBe(false)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(await getIsSettled(settled)).toBe(true)
+    await publisher.close()
+  } finally {
+    vi.useRealTimers()
+  }
+})

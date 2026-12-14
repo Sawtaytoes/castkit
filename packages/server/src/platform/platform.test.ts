@@ -38,6 +38,7 @@ const createFixture = async () => {
     isEnabled: false,
     isConnected: false,
     whenConnected: async () => {},
+    whenSettled: async () => {},
     publish: vi.fn(async () => {}),
     subscribe: vi.fn(async () => {}),
     close: async () => {},

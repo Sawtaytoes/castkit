@@ -445,9 +445,11 @@ export const attachCookingRoutes = ({
   // A broker that is down at startup drops that first state, and the check
   // above would then skip it until a session changes. Send it again when the
   // broker first answers.
-  void platform.publisher.whenConnected().then(() => {
-    lastState = ""
-    publishState()
-  })
+  if (platform.publisher.isEnabled) {
+    void platform.publisher.whenConnected().then(() => {
+      lastState = ""
+      publishState()
+    })
+  }
   return { start, present }
 }

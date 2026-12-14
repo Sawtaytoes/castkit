@@ -66,6 +66,7 @@ const createFixture = async (
       isEnabled: false,
       isConnected: false,
       whenConnected: async () => {},
+      whenSettled: async () => {},
       publish: async () => {},
       subscribe: async () => {},
       close: async () => {},

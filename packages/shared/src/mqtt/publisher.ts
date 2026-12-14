@@ -43,6 +43,14 @@ export type MqttPublisher = {
    * waits for this. It also resolves at once when MQTT is disabled.
    */
   whenConnected: () => Promise<void>
+  /**
+   * Resolves once the connection has stayed up, without a break, for
+   * `settleMilliseconds` counted from this call. That is the window the
+   * broker gets to replay retained values, so work that seeds defaults for
+   * missing values waits for this. A drop restarts the count at the next
+   * connection. It resolves at once when MQTT is disabled.
+   */
+  whenSettled: (settleMilliseconds: number) => Promise<void>
   publish: (params: {
     topic: string
     payload: string | Uint8Array
@@ -74,6 +82,18 @@ const runHandler = async ({
   await handler({ topic, payload })
 }
 
+/*
+ * A refused connection to a host name with both IPv4 and IPv6 addresses is an
+ * `AggregateError` whose message is empty; its `code` still names the cause.
+ */
+const describeError = (
+  error: Error & { code?: string | number },
+) =>
+  error.message ||
+  (error.code === undefined
+    ? error.name
+    : String(error.code))
+
 /** The delay before the first retry of a refused or dropped connection. */
 const FIRST_RETRY_MILLISECONDS = 1_000
 
@@ -94,6 +114,7 @@ const createNoopPublisher = (): MqttPublisher => ({
   isEnabled: false,
   isConnected: false,
   whenConnected: async () => {},
+  whenSettled: async () => {},
   publish: async () => {},
   subscribe: async () => {},
   close: async () => {},
@@ -145,7 +166,7 @@ export const createMqttPublisher = async ({
    */
   client.on("error", (error) => {
     console.error(
-      `[mqtt] broker connection failed (${error.message}); retrying in ${Math.round(client.options.reconnectPeriod ?? FIRST_RETRY_MILLISECONDS) / 1000} s`,
+      `[mqtt] broker connection failed (${describeError(error)}); retrying in ${Math.round(client.options.reconnectPeriod ?? FIRST_RETRY_MILLISECONDS) / 1000} s`,
     )
   })
 
@@ -242,6 +263,7 @@ export const createMqttPublisher = async ({
   const connectionState = {
     hasConnected: false,
     droppedPublishCount: 0,
+    connectedAt: 0,
   }
 
   // Runs on the first connection and on every reconnect: re-assert
@@ -261,6 +283,7 @@ export const createMqttPublisher = async ({
       )
     }
     connectionState.hasConnected = true
+    connectionState.connectedAt = Date.now()
     publishOnline().catch((error: unknown) => {
       console.error(
         "[mqtt] publishing availability failed",
@@ -305,6 +328,26 @@ export const createMqttPublisher = async ({
       return client.connected
     },
     whenConnected: () => firstConnection.promise,
+    whenSettled: async (settleMilliseconds) => {
+      const calledAt = Date.now()
+      await firstConnection.promise
+      // Re-checked after each wait: the connection must have been up for the
+      // whole window, so a drop and reconnect inside it starts the count again.
+      const getRemainingMilliseconds = () =>
+        client.connected
+          ? settleMilliseconds -
+            (Date.now() -
+              Math.max(
+                calledAt,
+                connectionState.connectedAt,
+              ))
+          : settleMilliseconds
+      while (getRemainingMilliseconds() > 0) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, getRemainingMilliseconds())
+        })
+      }
+    },
     /*
      * Before the first connection a publish is dropped and resolves, so a
      * caller never waits on, or fails because of, a broker that has not
@@ -318,7 +361,7 @@ export const createMqttPublisher = async ({
     }) => {
       if (!connectionState.hasConnected) {
         if (connectionState.droppedPublishCount === 0) {
-          console.error(
+          console.log(
             `[mqtt] not connected yet; dropping publishes until the broker answers (first: ${topic})`,
           )
         }

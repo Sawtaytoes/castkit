@@ -487,7 +487,11 @@ const main = async () => {
   })
   renderTokenStore.startSweeper()
 
+  // Set once the broker has had its window to replay the saved settings; see
+  // `seedAfterRetainedSettle`. Without MQTT there is nothing to wait for.
+  const retainedState = { isRead: !publisher.isEnabled }
   const pushController = createPushController({
+    getIsRetainedStateRead: () => retainedState.isRead,
     getPlatformFrameKey: (deviceId) =>
       readPlatformFrameKey({
         platform,
@@ -1896,21 +1900,20 @@ const main = async () => {
     // caught even if it beats this window. This delay is what stops the wasted
     // render; that re-check is what makes it correct.
     //
-    // The window opens at the first broker connection, not at startup. With
-    // the broker down, no retained value can arrive, so a window counted from
+    // The window is counted on the broker connection, not from startup, and
+    // it restarts if the connection drops inside it (`whenSettled`). With the
+    // broker down, no retained value can arrive, so a window counted from
     // startup would close on defaults alone and then seed those defaults over
     // the owner's saved settings the moment the broker came back.
     const seedAfterRetainedSettle = () => {
+      // Image pushes were held until now; see `getIsRetainedStateRead`.
+      retainedState.isRead = true
       // Populate each HA image entity with a first frame. Not awaited: the
       // image topic is retained, so a panel is already showing its last frame
-      // and nothing downstream needs this to finish. Forced, because a push
-      // made before the broker answered was dropped but still recorded an
-      // HTTP-pull panel's frame as delivered.
+      // and nothing downstream needs this to finish.
       void Promise.all(
         config.devices.map((device) =>
-          pushController.pushDevice(device.id, {
-            isForced: true,
-          }),
+          pushController.pushDevice(device.id),
         ),
       )
 
@@ -2121,10 +2124,9 @@ const main = async () => {
           error,
         )
       })
-      setTimeout(
-        seedAfterRetainedSettle,
-        RETAINED_SETTLE_MILLISECONDS,
-      )
+      void publisher
+        .whenSettled(RETAINED_SETTLE_MILLISECONDS)
+        .then(seedAfterRetainedSettle)
     })
   }
 

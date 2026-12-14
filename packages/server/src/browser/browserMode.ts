@@ -1360,7 +1360,8 @@ export const createBrowserMode = ({
 
     // Seed retained state for knobs/views with no retained value yet (any
     // retained restore lands within the first seconds of the subscription).
-    setTimeout(() => {
+    // `whenSettled` restarts the window if the connection drops inside it.
+    void publisher.whenSettled(5_000).then(() => {
       devices.forEach((device) => {
         const topics = topicsByDeviceId.get(device.id)
         if (!topics) {
@@ -1418,7 +1419,7 @@ export const createBrowserMode = ({
               .catch(() => {})
           })
       })
-    }, 5_000)
+    })
   }
 
   /** Attach `/d/:id`, its WebSocket, and the SPA assets to the HTTP app. */

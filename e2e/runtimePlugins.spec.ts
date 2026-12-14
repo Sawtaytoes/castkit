@@ -69,6 +69,7 @@ test("installs and replaces browser packages on a live display without a build o
     isEnabled: false,
     isConnected: false,
     whenConnected: async () => {},
+    whenSettled: async () => {},
     publish: async () => {},
     subscribe: async () => {},
     close: async () => {},

@@ -48,6 +48,12 @@ const createRecordingPublisher = ({
     isEnabled: true,
     isConnected: true,
     whenConnected,
+    whenSettled: async (settleMilliseconds) => {
+      await whenConnected()
+      await new Promise((resolve) => {
+        setTimeout(resolve, settleMilliseconds)
+      })
+    },
     publish: async ({ topic, payload, isRetained }) => {
       published.push({
         topic,

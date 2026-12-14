@@ -51,6 +51,7 @@ test("management controls and the device endpoint work with MQTT disabled and pe
         isEnabled: false,
         isConnected: false,
         whenConnected: async () => {},
+        whenSettled: async () => {},
         publish: async () => {
           throw new Error("MQTT is unavailable")
         },

@@ -19,11 +19,10 @@ const availabilityTopic = "castkit/bridge/availability"
 
 const cleanups: (() => Promise<void>)[] = []
 
-// In reverse order, so the publisher closes before its broker does.
+// In the order they were added, so the publisher closes before its broker.
 afterEach(async () => {
   await cleanups
     .splice(0)
-    .reverse()
     .reduce(
       (previous, cleanup) => previous.then(cleanup),
       Promise.resolve(),
