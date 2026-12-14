@@ -199,6 +199,9 @@ const createFixture = async () => {
     apiToken: "test-machine-token",
     publisher: {
       isEnabled: true,
+      isConnected: true,
+      whenConnected: async () => {},
+      whenSettled: async () => {},
       publish: async () => {},
       subscribe: async ({ handler }) => {
         handlers.push(handler)

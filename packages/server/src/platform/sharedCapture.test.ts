@@ -64,6 +64,9 @@ const createFixture = async (
   const platform = await createPlatform({
     publisher: {
       isEnabled: false,
+      isConnected: false,
+      whenConnected: async () => {},
+      whenSettled: async () => {},
       publish: async () => {},
       subscribe: async () => {},
       close: async () => {},

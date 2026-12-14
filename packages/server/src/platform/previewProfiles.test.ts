@@ -27,6 +27,9 @@ afterEach(() => {
 const fixture = async () => {
   const publisher = {
     isEnabled: true,
+    isConnected: true,
+    whenConnected: async () => {},
+    whenSettled: async () => {},
     publish: vi.fn(async () => {}),
     subscribe: vi.fn(async () => {}),
     close: async () => {},

@@ -32,7 +32,11 @@ const topicsFor = (deviceId: string) => ({
   availability: `castkit/${deviceId}/backlight/available`,
 })
 
-const createRecordingPublisher = () => {
+const createRecordingPublisher = ({
+  whenConnected = async () => {},
+}: {
+  whenConnected?: () => Promise<void>
+} = {}) => {
   const published: {
     topic: string
     payload: string
@@ -42,6 +46,14 @@ const createRecordingPublisher = () => {
 
   const publisher: MqttPublisher = {
     isEnabled: true,
+    isConnected: true,
+    whenConnected,
+    whenSettled: async (settleMilliseconds) => {
+      await whenConnected()
+      await new Promise((resolve) => {
+        setTimeout(resolve, settleMilliseconds)
+      })
+    },
     publish: async ({ topic, payload, isRetained }) => {
       published.push({
         topic,
@@ -58,7 +70,11 @@ const createRecordingPublisher = () => {
   return { publisher, published, handlers }
 }
 
-const startBrowserMode = async () => {
+const startBrowserMode = async ({
+  whenConnected,
+}: {
+  whenConnected?: () => Promise<void>
+} = {}) => {
   const configDir = mkdtempSync(
     join(tmpdir(), "castkit-backlight-test-"),
   )
@@ -91,7 +107,7 @@ const startBrowserMode = async () => {
     MQTT_BASE_TOPIC: "castkit",
   })
   const { publisher, published, handlers } =
-    createRecordingPublisher()
+    createRecordingPublisher({ whenConnected })
   const browserMode = createBrowserMode({
     config,
     publisher,
@@ -100,7 +116,12 @@ const startBrowserMode = async () => {
       isNumericDate: false,
     }),
   })
-  await browserMode.start()
+  // With a pending broker connection, `start` cannot finish; the caller
+  // awaits `starting` once it lets the broker answer.
+  const starting = browserMode.start()
+  if (!whenConnected) {
+    await starting
+  }
 
   const receive = async ({
     topic,
@@ -124,6 +145,7 @@ const startBrowserMode = async () => {
     published,
     publishedTo,
     receive,
+    starting,
   }
 }
 
@@ -515,4 +537,33 @@ test("navigation broadcasts before MQTT persistence and cannot replay an older d
     browserMode.stop()
     vi.restoreAllMocks()
   }
+})
+
+describe("a broker that is down at startup", () => {
+  test("waits for the first connection before discovery and the retained-default seeds", async () => {
+    vi.useFakeTimers()
+    const connection = Promise.withResolvers<void>()
+    const { published, publishedTo, starting } =
+      await startBrowserMode({
+        whenConnected: () => connection.promise,
+      })
+    /*
+     * Longer than the seeding window. Counted from startup, it would close
+     * with no retained value read and seed defaults over the saved ones.
+     */
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(published).toEqual([])
+
+    connection.resolve()
+    await starting
+    expect(
+      published.some((message) =>
+        message.topic.startsWith("homeassistant/"),
+      ),
+    ).toBe(true)
+    const viewState = `castkit/${BACKLIT_ID}/view`
+    expect(publishedTo(viewState)).toEqual([])
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(publishedTo(viewState)).toHaveLength(1)
+  })
 })

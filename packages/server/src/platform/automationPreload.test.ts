@@ -46,6 +46,9 @@ const fixture = async () => {
     browserDevices: [device],
     publisher: {
       isEnabled: false,
+      isConnected: false,
+      whenConnected: async () => {},
+      whenSettled: async () => {},
       publish: vi.fn(async () => undefined),
       subscribe: vi.fn(async () => undefined),
       close: async () => undefined,

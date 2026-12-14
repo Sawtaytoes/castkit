@@ -14,10 +14,17 @@ afterEach(() => {
   for (const platform of platforms) platform.dispose()
   vi.unstubAllGlobals()
 })
-const setup = async () => {
+const setup = async ({
+  whenConnected = async () => {},
+}: {
+  whenConnected?: () => Promise<void>
+} = {}) => {
   const handlers: CommandHandler[] = []
   const publisher = {
     isEnabled: true,
+    isConnected: true,
+    whenConnected,
+    whenSettled: async () => {},
     publish: vi.fn(async () => {}),
     subscribe: vi.fn(
       async ({ handler }: { handler: CommandHandler }) => {
@@ -305,4 +312,23 @@ test("browser kiosk targets are refused before fetching or importing a recipe", 
   expect(response.status).toBe(400)
   expect(fetchMock).not.toHaveBeenCalled()
   expect(platform.cooking.list()).toEqual([])
+})
+
+test("the cooking state is sent again when a broker that was down first answers", async () => {
+  const connection = Promise.withResolvers<void>()
+  const { publisher, platform } = await setup({
+    whenConnected: () => connection.promise,
+  })
+  const stateTopic = `${platform.topicPrefix}/cooking/state`
+  const getStatePublishCount = () =>
+    publisher.publish.mock.calls.filter(
+      (call: unknown[]) =>
+        (call[0] as { topic: string }).topic === stateTopic,
+    ).length
+  // The publisher drops this first one while the broker is down.
+  expect(getStatePublishCount()).toBe(1)
+  connection.resolve()
+  await connection.promise
+  await Promise.resolve()
+  expect(getStatePublishCount()).toBe(2)
 })

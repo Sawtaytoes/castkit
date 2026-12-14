@@ -85,6 +85,9 @@ const createFixture = async ({
   const subscriptions: string[] = []
   const publisher = {
     isEnabled,
+    isConnected: isEnabled,
+    whenConnected: async () => {},
+    whenSettled: async () => {},
     publish: vi.fn(
       async ({
         topic,

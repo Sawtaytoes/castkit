@@ -96,7 +96,14 @@ export const createPushController = ({
   renderPlatform,
   getPlatformSelection,
   getPlatformFrameKey,
+  getIsRetainedStateRead,
 }: {
+  /**
+   * Whether the broker has had its window to replay the saved `updates` and
+   * `view` values. Until then a push would read defaults, so it is skipped;
+   * omitted, pushes are never held.
+   */
+  getIsRetainedStateRead?: () => boolean
   /**
    * What a display's platform frame is drawn from (`readPlatformFrameKey`),
    * naming no device, or `undefined` when it cannot be kept.
@@ -419,6 +426,16 @@ export const createPushController = ({
     if (
       !isRequested &&
       deviceById.get(deviceId)?.renderOn === "request"
+    ) {
+      return false
+    }
+    // Before the saved values are read, `updates` reads as on and `view` as
+    // the default. With the broker down at startup, a push started then could
+    // finish just after it connects and reach a paused display. Silent: the
+    // clock and the platform scheduler call this every second until then.
+    if (
+      getIsRetainedStateRead &&
+      !getIsRetainedStateRead()
     ) {
       return false
     }

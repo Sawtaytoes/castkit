@@ -11,6 +11,7 @@ import {
   type InkcastConfig,
   parseDeviceDefinition,
 } from "./config/env.ts"
+import type { MqttPublisher } from "./mqtt/publisher.ts"
 import type { Platform } from "./platform/platform.ts"
 import { buildLandingPage } from "./platform/platformPages.ts"
 import { attachPlatformRoutes } from "./platform/platformRoutes.ts"
@@ -38,6 +39,18 @@ const MANAGEMENT_ASSETS_PATH_PREFIX = "/manage/assets/"
  * Image-delivery endpoint: `/render/<token>.png` is public (no token needed);
  * `/api/devices/:id/render` is token-gated and mints single-use render tokens.
  */
+/** The broker connection as `/health` reports it. */
+export const getMqttStatus = (
+  publisher: MqttPublisher | undefined,
+) => {
+  if (!publisher?.isEnabled) {
+    return "disabled"
+  }
+  return publisher.isConnected
+    ? "connected"
+    : "disconnected"
+}
+
 export const createApp = ({
   config,
   deviceStore,
@@ -112,7 +125,11 @@ export const createApp = ({
   }
 
   app.get("/health", (context) =>
-    context.json({ status: "ok", views: VIEW_NAMES }),
+    context.json({
+      status: "ok",
+      views: VIEW_NAMES,
+      mqtt: getMqttStatus(platform?.publisher),
+    }),
   )
 
   // The desktop app scans the network for this answer to find CastKit

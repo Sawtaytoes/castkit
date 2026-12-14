@@ -28,7 +28,9 @@ const makeController = ({
   renderPlatform,
   getPlatformFrameKey,
   getPlatformSelection,
+  getIsRetainedStateRead,
 }: {
+  getIsRetainedStateRead?: () => boolean
   getPlatformSelection?: (
     deviceId: string,
   ) => string | undefined
@@ -66,6 +68,7 @@ const makeController = ({
   }
 
   const pushController = createPushController({
+    getIsRetainedStateRead,
     renderPlatform,
     getPlatformFrameKey,
     getPlatformSelection,
@@ -275,6 +278,36 @@ describe("pushDevice — the Updates pause switch", () => {
       isEnabled: true,
     })
 
+    expect(
+      await pushController.pushDevice(IMPRESSION_DEVICE.id),
+    ).toBe(true)
+    expect(publishedTopics).toContain(
+      `castkit/${IMPRESSION_DEVICE.id}/image`,
+    )
+  })
+})
+
+describe("pushDevice — before the saved settings are read", () => {
+  test("renders and publishes nothing until the broker has replayed them", async () => {
+    const retainedState = { isRead: false }
+    const {
+      pushController,
+      publishedTopics,
+      renderedViews,
+    } = makeController({
+      getIsRetainedStateRead: () => retainedState.isRead,
+    })
+    /*
+     * A broker that was down at startup: `updates` still reads as on and the
+     * view as the default, so a frame now could reach a paused display.
+     */
+    expect(
+      await pushController.pushDevice(IMPRESSION_DEVICE.id),
+    ).toBe(false)
+    expect(renderedViews).toEqual([])
+    expect(publishedTopics).toEqual([])
+
+    retainedState.isRead = true
     expect(
       await pushController.pushDevice(IMPRESSION_DEVICE.id),
     ).toBe(true)

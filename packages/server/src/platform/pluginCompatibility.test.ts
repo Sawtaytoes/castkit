@@ -37,6 +37,9 @@ test.each([
     file: join(directory, "platform.json"),
     publisher: {
       isEnabled: false,
+      isConnected: false,
+      whenConnected: async () => {},
+      whenSettled: async () => {},
       publish: async () => {},
       subscribe: async () => {},
       close: async () => {},

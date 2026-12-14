@@ -62,6 +62,9 @@ const createRecordingPublisher = () => {
 
   const publisher: MqttPublisher = {
     isEnabled: true,
+    isConnected: true,
+    whenConnected: async () => {},
+    whenSettled: async () => {},
     publish: async ({ topic, payload }) => {
       published.push({
         topic,
