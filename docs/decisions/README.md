@@ -1,4 +1,5 @@
 # CastKit decision records
+- [2026-12-14: Gray panels get a tonal role scale](2026-12-14-gray-panels-get-a-tonal-role-scale.md)
 - [2026-12-14: Camera alert pages share one camera still per second](2026-12-14-camera-alert-pages-share-one-camera-still-per-second.md)
 - [2026-12-14: UC8179 panels on the gray4 driver get four gray levels](2026-12-14-uc8179-panels-on-the-gray4-driver-get-four-gray-levels.md)
 - [2026-12-10: Camera alert overlays take priority above announcements and music](2026-12-10-camera-alert-overlays-take-priority-above-announcements-and-music.md)

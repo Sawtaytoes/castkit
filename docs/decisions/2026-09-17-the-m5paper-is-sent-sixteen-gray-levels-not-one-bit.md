@@ -4,7 +4,7 @@
 - **Date:** 2026-09-17
 - **Type:** Device capabilities / Render pipeline
 - **Supersedes:** [2026-07-08-m5paper-image-plus-touch-plus-fast-update.md](2026-07-08-m5paper-image-plus-touch-plus-fast-update.md) — point 1 only, the 1-bit render. Touch and fast-update stand.
-- **Superseded by:** —
+- **Superseded by:** [2026-12-14-gray-panels-get-a-tonal-role-scale.md](2026-12-14-gray-panels-get-a-tonal-role-scale.md) — only the point that a view lays out for `grayscale` exactly as it does for `monochrome`. The palette, decode, and driver patch stand.
 
 ## Decision
 
