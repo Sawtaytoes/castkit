@@ -116,6 +116,8 @@ The owner then chose a combination of B and C.
 
 — owner, 2026-12-14, the request.
 
+- Before and after, Clock (Agenda), sample data, every color mode:
+  ![Clock (Agenda) before and after on monochrome, grayscale4, grayscale, the M5Paper, and Spectra 6](../images/2026-12-14-clock-agenda-gray-tone-roles-before-after.png)
 - Renders through the real pipeline (`renderDeviceImage`, floyd-steinberg,
   supersample 2) hold only palette levels: 2 values on monochrome, 4 on
   `grayscale4`, and 16 on `grayscale`. At 4x zoom, gray text interiors are
