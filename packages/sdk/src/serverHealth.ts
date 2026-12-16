@@ -258,49 +258,49 @@ const evaluateCpuIssues = ({
 }: {
   host: ServerHost
   thresholds: ServerHealthThresholds
-}): ServerHealthIssue[] => {
+}) => {
   const load15 = host.cpu?.load15
   const cores = host.cores
-  if (
-    load15 === undefined ||
-    cores === undefined ||
-    cores <= 0
-  ) {
-    return []
-  }
   const hasSmt = host.hasSmt === true
-  const threads = hasSmt ? cores * 2 : cores
-  const loadPerCore = load15 / cores
-  const loadPerThread = load15 / threads
-  if (loadPerThread > thresholds.loadAttentionPerThread) {
-    return [
-      {
-        hostId: host.id,
-        hostName: host.name,
-        level: "attention",
-        category: "cpu",
-        summary: `${host.name} CPU overloaded`,
-        detail: `15-min load ${loadPerThread.toFixed(2)} per thread; work is waiting`,
-        ageLabel: host.ageLabel,
-        actionUrl: host.actionUrl,
-      },
-    ]
-  }
-  if (hasSmt && loadPerCore > thresholds.loadWatchPerCore) {
-    return [
-      {
-        hostId: host.id,
-        hostName: host.name,
-        level: "watch",
-        category: "cpu",
-        summary: `${host.name} using second threads`,
-        detail: `15-min load ${loadPerCore.toFixed(2)} per core`,
-        ageLabel: host.ageLabel,
-        actionUrl: host.actionUrl,
-      },
-    ]
-  }
-  return []
+  const hasValidLoad =
+    load15 !== undefined && cores !== undefined && cores > 0
+  const threads = hasValidLoad
+    ? hasSmt
+      ? cores * 2
+      : cores
+    : 1
+  const loadPerCore = hasValidLoad ? load15 / cores : 0
+  const loadPerThread = hasValidLoad ? load15 / threads : 0
+  const issues: ServerHealthIssue[] = !hasValidLoad
+    ? []
+    : loadPerThread > thresholds.loadAttentionPerThread
+      ? [
+          {
+            hostId: host.id,
+            hostName: host.name,
+            level: "attention",
+            category: "cpu",
+            summary: `${host.name} CPU overloaded`,
+            detail: `15-min load ${loadPerThread.toFixed(2)} per thread; work is waiting`,
+            ageLabel: host.ageLabel,
+            actionUrl: host.actionUrl,
+          },
+        ]
+      : hasSmt && loadPerCore > thresholds.loadWatchPerCore
+        ? [
+            {
+              hostId: host.id,
+              hostName: host.name,
+              level: "watch",
+              category: "cpu",
+              summary: `${host.name} using second threads`,
+              detail: `15-min load ${loadPerCore.toFixed(2)} per core`,
+              ageLabel: host.ageLabel,
+              actionUrl: host.actionUrl,
+            },
+          ]
+        : []
+  return issues
 }
 
 const evaluateStorageIssues = ({
@@ -309,7 +309,7 @@ const evaluateStorageIssues = ({
 }: {
   host: ServerHost
   thresholds: ServerHealthThresholds
-}): ServerHealthIssue[] => {
+}) => {
   const poolIssues = (host.pools ?? []).flatMap((pool) => {
     const capacityIssue: ServerHealthIssue[] =
       pool.usedPercent >= thresholds.storageAttentionPercent
@@ -358,7 +358,7 @@ const evaluateStorageIssues = ({
             detail:
               (pool.diskErrors ?? 0) > 0
                 ? `${pool.diskErrors} disk errors reported`
-                : `Pool status ${pool.statusText ?? "degraded"}`,
+                : `Pool status ${normalizedStatus || "degraded"}`,
             ageLabel: host.poolsAgeLabel ?? host.ageLabel,
             actionUrl: host.actionUrl,
           },
@@ -419,57 +419,53 @@ const evaluateMemoryIssues = ({
 }: {
   host: ServerHost
   thresholds: ServerHealthThresholds
-}): ServerHealthIssue[] => {
+}) => {
   const memory = host.memory
-  if (!memory) {
-    return []
-  }
-  const hasSwapInUse = (memory.swapUsedGiB ?? 0) > 0
+  const hasSwapInUse = (memory?.swapUsedGiB ?? 0) > 0
   // Only evaluate percentage alerts when service usage is separated from cache.
   const servicePercent =
+    memory &&
     memory.totalGiB !== undefined &&
     memory.totalGiB > 0 &&
     memory.servicesGiB !== undefined
       ? (memory.servicesGiB / memory.totalGiB) * 100
       : undefined
-  if (
-    hasSwapInUse ||
-    (servicePercent !== undefined &&
-      servicePercent >= thresholds.memoryAttentionPercent)
-  ) {
-    return [
-      {
-        hostId: host.id,
-        hostName: host.name,
-        level: "attention",
-        category: "memory",
-        summary: `${host.name} memory full`,
-        detail: hasSwapInUse
-          ? `Swap in use (${memory.swapUsedGiB?.toFixed(1)} GiB)`
-          : `${Math.round(servicePercent ?? 0)}% used by services`,
-        ageLabel: memory.ageLabel ?? host.ageLabel,
-        actionUrl: host.actionUrl,
-      },
-    ]
-  }
-  if (
-    servicePercent !== undefined &&
-    servicePercent >= thresholds.memoryWatchPercent
-  ) {
-    return [
-      {
-        hostId: host.id,
-        hostName: host.name,
-        level: "watch",
-        category: "memory",
-        summary: `${host.name} memory high`,
-        detail: `${Math.round(servicePercent)}% used by services`,
-        ageLabel: memory.ageLabel ?? host.ageLabel,
-        actionUrl: host.actionUrl,
-      },
-    ]
-  }
-  return []
+  const issues: ServerHealthIssue[] = !memory
+    ? []
+    : hasSwapInUse ||
+        (servicePercent !== undefined &&
+          servicePercent >=
+            thresholds.memoryAttentionPercent)
+      ? [
+          {
+            hostId: host.id,
+            hostName: host.name,
+            level: "attention",
+            category: "memory",
+            summary: `${host.name} memory full`,
+            detail: hasSwapInUse
+              ? `Swap in use (${memory.swapUsedGiB?.toFixed(1)} GiB)`
+              : `${Math.round(servicePercent ?? 0)}% used by services`,
+            ageLabel: memory.ageLabel ?? host.ageLabel,
+            actionUrl: host.actionUrl,
+          },
+        ]
+      : servicePercent !== undefined &&
+          servicePercent >= thresholds.memoryWatchPercent
+        ? [
+            {
+              hostId: host.id,
+              hostName: host.name,
+              level: "watch",
+              category: "memory",
+              summary: `${host.name} memory high`,
+              detail: `${Math.round(servicePercent)}% used by services`,
+              ageLabel: memory.ageLabel ?? host.ageLabel,
+              actionUrl: host.actionUrl,
+            },
+          ]
+        : []
+  return issues
 }
 
 const evaluateTemperatureIssues = ({
@@ -478,7 +474,7 @@ const evaluateTemperatureIssues = ({
 }: {
   host: ServerHost
   thresholds: ServerHealthThresholds
-}): ServerHealthIssue[] => {
+}) => {
   const cpuAttentionC =
     host.cpuTempAttentionC ?? thresholds.cpuTempAttentionC
   const cpuWatchC =
@@ -548,9 +544,7 @@ const evaluateTemperatureIssues = ({
   return cpuIssues.concat(diskIssues)
 }
 
-const evaluateAlertAndPowerIssues = (
-  host: ServerHost,
-): ServerHealthIssue[] => {
+const evaluateAlertAndPowerIssues = (host: ServerHost) => {
   const systemAlerts: ServerHealthIssue[] =
     (host.alerts?.critical ?? 0) > 0
       ? [
@@ -638,54 +632,53 @@ const evaluateFreshnessIssues = ({
   host: ServerHost
   thresholds: ServerHealthThresholds
   nowMs?: number
-}): ServerHealthIssue[] => {
-  if (
-    nowMs === undefined ||
-    host.isOffline === true ||
-    host.isStaleMonitored === false ||
-    (host.isNotReporting === true &&
-      host.isPartialReporting !== true) ||
-    !host.updatedAt
-  ) {
-    return []
-  }
-  const parsedUpdatedAt = Date.parse(host.updatedAt)
-  if (Number.isNaN(parsedUpdatedAt)) {
-    return []
-  }
-  const ageMinutes = Math.max(
-    0,
-    (nowMs - parsedUpdatedAt) / 60_000,
-  )
-  if (ageMinutes >= thresholds.staleAttentionMinutes) {
-    return [
-      {
-        hostId: host.id,
-        hostName: host.name,
-        level: "attention",
-        category: "freshness",
-        summary: `${host.name} not reporting`,
-        detail: `No new reading for ${Math.round(ageMinutes)} min`,
-        ageLabel: `${Math.round(ageMinutes)}m ago`,
-        actionUrl: host.actionUrl,
-      },
-    ]
-  }
-  if (ageMinutes >= thresholds.staleWatchMinutes) {
-    return [
-      {
-        hostId: host.id,
-        hostName: host.name,
-        level: "watch",
-        category: "freshness",
-        summary: `${host.name} reading stale`,
-        detail: `No new reading for ${Math.round(ageMinutes)} min`,
-        ageLabel: `${Math.round(ageMinutes)}m ago`,
-        actionUrl: host.actionUrl,
-      },
-    ]
-  }
-  return []
+}) => {
+  const parsedUpdatedAt =
+    nowMs !== undefined &&
+    host.isOffline !== true &&
+    host.isStaleMonitored !== false &&
+    !(
+      host.isNotReporting === true &&
+      host.isPartialReporting !== true
+    ) &&
+    host.updatedAt
+      ? Date.parse(host.updatedAt)
+      : Number.NaN
+  const ageMinutes =
+    nowMs !== undefined && !Number.isNaN(parsedUpdatedAt)
+      ? Math.max(0, (nowMs - parsedUpdatedAt) / 60_000)
+      : undefined
+  const issues: ServerHealthIssue[] =
+    ageMinutes === undefined
+      ? []
+      : ageMinutes >= thresholds.staleAttentionMinutes
+        ? [
+            {
+              hostId: host.id,
+              hostName: host.name,
+              level: "attention",
+              category: "freshness",
+              summary: `${host.name} not reporting`,
+              detail: `No new reading for ${Math.round(ageMinutes)} min`,
+              ageLabel: `${Math.round(ageMinutes)}m ago`,
+              actionUrl: host.actionUrl,
+            },
+          ]
+        : ageMinutes >= thresholds.staleWatchMinutes
+          ? [
+              {
+                hostId: host.id,
+                hostName: host.name,
+                level: "watch",
+                category: "freshness",
+                summary: `${host.name} reading stale`,
+                detail: `No new reading for ${Math.round(ageMinutes)} min`,
+                ageLabel: `${Math.round(ageMinutes)}m ago`,
+                actionUrl: host.actionUrl,
+              },
+            ]
+          : []
+  return issues
 }
 
 /** Evaluate all attention and watch rules for a single host. */

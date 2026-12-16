@@ -257,4 +257,21 @@ test("blank or whitespace-padded pool statusText does not trigger false attentio
   })
   expect(paddedOnline.level).toBe("ok")
   expect(paddedOnline.issues).toEqual([])
+
+  const whitespaceDegraded = evaluateServerHost({
+    host: createHealthyServer({
+      pools: [
+        {
+          name: "media",
+          usedPercent: 70,
+          isHealthy: false,
+          statusText: "   ",
+        },
+      ],
+    }),
+  })
+  expect(whitespaceDegraded.level).toBe("attention")
+  expect(whitespaceDegraded.issues[0]?.detail).toBe(
+    "Pool status degraded",
+  )
 })

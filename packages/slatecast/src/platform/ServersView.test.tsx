@@ -248,3 +248,92 @@ test("overrides stale live ageLabel, avoids tinting usedPercentOnly memory bars,
   ).getAllByRole("cell")
   expect(cells[6]?.textContent).toBe("—")
 })
+
+test("opens focus when clicking a metric bar, keeps CPU temp tile neutral during disk temp alerts, uses phrasing inside alert buttons, and marks label-only sub-reading age stale", async () => {
+  const user = userEvent.setup()
+  const fixture = createServersHealthyFixture(now)
+  const diskHotHost = {
+    ...fixture.hosts[0],
+    temperatureC: 52,
+    temperatureAgeLabel: "45m ago",
+    diskMaxTempC: 58,
+    pools: [
+      {
+        name: "media",
+        usedPercent: 70,
+        isHealthy: false,
+        statusText: "   ",
+      },
+    ],
+  }
+
+  const { unmount } = renderInsidePanel(
+    <ServersView
+      data={{ hosts: [diskHotHost] }}
+      settings={{ presentation: "alerts" }}
+      now={now}
+    />,
+  )
+  const alertButtons = screen.getAllByRole("button")
+  expect(alertButtons.length).toBeGreaterThan(0)
+  for (const button of alertButtons) {
+    expect(button.querySelector("div")).toBeNull()
+  }
+  unmount()
+
+  renderInsidePanel(
+    <ServersView
+      data={{ hosts: [diskHotHost] }}
+      settings={{ presentation: "overview" }}
+      now={now}
+    />,
+  )
+
+  const primaryCard = screen
+    .getByText("Primary NAS")
+    .closest("article")
+  expect(primaryCard).not.toBeNull()
+  const firstBar = (
+    primaryCard as HTMLElement
+  ).querySelector(".servers-bar")
+  expect(firstBar).not.toBeNull()
+  ;(firstBar as HTMLElement).scrollIntoView({
+    block: "center",
+  })
+  const barRect = (
+    firstBar as HTMLElement
+  ).getBoundingClientRect()
+  const hitTarget = document.elementFromPoint(
+    barRect.left + barRect.width / 2,
+    barRect.top + barRect.height / 2,
+  )
+  expect(hitTarget).toBeInstanceOf(HTMLButtonElement)
+  expect(hitTarget?.className).toContain(
+    "servers-card-trigger",
+  )
+  await user.click(hitTarget as HTMLElement)
+
+  expect(
+    screen.getByText("Threads on each physical core"),
+  ).toBeVisible()
+  const cpuTempTile = screen
+    .getByText("CPU temperature")
+    .closest(".servers-stat-tile")
+  expect(cpuTempTile).not.toBeNull()
+  expect(cpuTempTile?.getAttribute("data-level")).toBeNull()
+
+  const staleTempAge = screen.getByText("45m ago")
+  expect(staleTempAge.getAttribute("data-stale")).toBe(
+    "true",
+  )
+  expect(
+    screen.getByText(/Pool status degraded/),
+  ).toBeVisible()
+  const poolRow = screen
+    .getByText("media")
+    .closest(".servers-pool-row")
+  expect(poolRow).not.toBeNull()
+  expect(
+    within(poolRow as HTMLElement).getByText(/degraded/),
+  ).toBeVisible()
+})

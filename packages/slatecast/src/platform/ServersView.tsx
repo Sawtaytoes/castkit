@@ -73,9 +73,12 @@ const formatAge = ({
     }
   }
   if (ageLabel) {
+    const normalized = ageLabel.trim().toLowerCase()
     return {
       text: ageLabel,
-      isStale: false,
+      isStale:
+        !normalized.startsWith("live") &&
+        !normalized.startsWith("simulated"),
     }
   }
   return undefined
@@ -477,9 +480,18 @@ const HostFocusView = ({
   const cpuIssueLevel = evaluated.issues.find(
     (issue) => issue.category === "cpu",
   )?.level
-  const tempIssueLevel = evaluated.issues.find(
-    (issue) => issue.category === "temperature",
-  )?.level
+  const cpuTempAttentionC =
+    host.cpuTempAttentionC ?? thresholds.cpuTempAttentionC
+  const cpuTempWatchC =
+    host.cpuTempWatchC ?? thresholds.cpuTempWatchC
+  const cpuTempIssueLevel =
+    host.temperatureC === undefined
+      ? undefined
+      : host.temperatureC >= cpuTempAttentionC
+        ? "attention"
+        : host.temperatureC >= cpuTempWatchC
+          ? "watch"
+          : undefined
   const age = formatAge({
     ageLabel: host.ageLabel,
     updatedAt: host.updatedAt,
@@ -488,13 +500,17 @@ const HostFocusView = ({
   })
   const powerAge = formatAge({
     ageLabel: host.power?.ageLabel,
-    updatedAt: host.power?.updatedAt ?? host.updatedAt,
+    updatedAt:
+      host.power?.updatedAt ??
+      (host.power?.ageLabel ? undefined : host.updatedAt),
     now,
     staleWatchMinutes: thresholds.staleWatchMinutes,
   })
   const tempAge = formatAge({
     ageLabel: host.temperatureAgeLabel,
-    updatedAt: host.updatedAt,
+    updatedAt: host.temperatureAgeLabel
+      ? undefined
+      : host.updatedAt,
     now,
     staleWatchMinutes: thresholds.staleWatchMinutes,
   })
@@ -675,7 +691,7 @@ const HostFocusView = ({
         {host.temperatureC !== undefined ? (
           <div
             class="servers-stat-tile"
-            data-level={tempIssueLevel}
+            data-level={cpuTempIssueLevel}
           >
             <div class="servers-stat-title">
               CPU temperature
@@ -788,7 +804,7 @@ const HostFocusView = ({
                 const healthSuffix = isPoolUnhealthy
                   ? (pool.diskErrors ?? 0) > 0
                     ? `${pool.diskErrors} disk errors`
-                    : (trimmedStatus ?? "degraded")
+                    : trimmedStatus || "degraded"
                   : pool.isScrubOverdue === true
                     ? "scrub overdue"
                     : undefined
@@ -1358,12 +1374,14 @@ const CompactAlertsPanel = ({
                 size="12px"
               />
             </span>
-            <div>
-              <div>{issue.summary}</div>
-              <div class="servers-alerts-why">
+            <span class="servers-alerts-copy">
+              <span class="servers-alerts-summary">
+                {issue.summary}
+              </span>
+              <span class="servers-alerts-why">
                 {issue.detail}
-              </div>
-            </div>
+              </span>
+            </span>
             {issue.ageLabel ? (
               <span class="servers-age">
                 {issue.ageLabel}

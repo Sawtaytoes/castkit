@@ -33,7 +33,7 @@ const buildCoreThreads = ({
  */
 export const createServersHealthyFixture = (
   nowMs = Date.now(),
-): ContractData["servers.v1"] => {
+) => {
   const freshTimestamp = new Date(
     nowMs - 30_000,
   ).toISOString()
@@ -238,13 +238,13 @@ export const createServersHealthyFixture = (
         ageLabel: "live · 8:30 AM",
       },
     ],
-  }
+  } satisfies ContractData["servers.v1"]
 }
 
 /** Anonymized fleet snapshot with Attention-level CPU overload and full pool. */
 export const createServersAttentionFixture = (
   nowMs = Date.now(),
-): ContractData["servers.v1"] => {
+) => {
   const base = createServersHealthyFixture(nowMs)
   return {
     ...base,
@@ -288,5 +288,5 @@ export const createServersAttentionFixture = (
           }
         : host,
     ),
-  }
+  } satisfies ContractData["servers.v1"]
 }
