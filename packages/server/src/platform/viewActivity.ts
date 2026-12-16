@@ -11,6 +11,7 @@ import {
   readScanSeconds,
 } from "@castkit/sdk/kidsPointsScan"
 import { selectPanelData } from "@castkit/sdk/panelSelection"
+import { hasServerAttention } from "@castkit/sdk/serverHealth"
 import {
   getTemporaryViewSeconds,
   type RepaintGrade,
@@ -38,6 +39,7 @@ export const isChannelActive = (
   channel: ChannelSnapshot | undefined,
   isRecentlyPaused: IsRecentlyPaused = () => false,
   scanSeconds = DEFAULT_SCAN_SECONDS,
+  panelSettings?: Record<string, unknown>,
 ): boolean | undefined => {
   if (!channel) return false
   if (channel.data === null) return false
@@ -113,6 +115,12 @@ export const isChannelActive = (
         (channel.data as ContractData["queue.v1"]).items
           .length > 0
       )
+    case "servers.v1":
+      return hasServerAttention({
+        data: channel.data as ContractData["servers.v1"],
+        settings: panelSettings,
+        nowMs: Date.now(),
+      })
     default:
       return undefined
   }
@@ -163,6 +171,7 @@ export const isPanelActive = ({
           repaint,
           requestedSeconds: readScanSeconds(panel.settings),
         }) ?? 0,
+        panel.settings,
       )
 }
 

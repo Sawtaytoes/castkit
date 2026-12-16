@@ -1055,6 +1055,102 @@ const viewSpecs: ViewSpec[] = [
       },
     ],
   },
+  {
+    ...view({
+      id: "servers",
+      name: "Servers",
+      type: "servers.v1",
+    }),
+    renderers: ["browser"],
+    settings: [
+      {
+        key: "presentation",
+        label: "Presentation",
+        type: "select",
+        defaultValue: "overview",
+        options: [
+          {
+            value: "overview",
+            label: "Grouped cards with focus view",
+          },
+          {
+            value: "alerts",
+            label: "Compact attention alerts",
+          },
+        ],
+      },
+      {
+        key: "isWatchIncludedInAlerts",
+        label: "Include Watch items when room permits",
+        type: "boolean",
+        defaultValue: true,
+        description:
+          "Compact alerts only appear while an Attention item is active, and can list Watch items below them.",
+      },
+      {
+        key: "loadWatchPerCore",
+        label: "CPU Watch threshold (15-min load per core)",
+        type: "number",
+        defaultValue: 1,
+      },
+      {
+        key: "loadAttentionPerThread",
+        label:
+          "CPU Attention threshold (15-min load per thread)",
+        type: "number",
+        defaultValue: 1,
+      },
+      {
+        key: "storageWatchPercent",
+        label: "Storage Watch threshold (percent full)",
+        type: "number",
+        defaultValue: 90,
+      },
+      {
+        key: "storageAttentionPercent",
+        label: "Storage Attention threshold (percent full)",
+        type: "number",
+        defaultValue: 95,
+      },
+      {
+        key: "memoryWatchPercent",
+        label: "Service memory Watch threshold (percent)",
+        type: "number",
+        defaultValue: 85,
+      },
+      {
+        key: "memoryAttentionPercent",
+        label:
+          "Service memory Attention threshold (percent)",
+        type: "number",
+        defaultValue: 95,
+      },
+      {
+        key: "cpuTempWatchC",
+        label: "CPU temperature Watch (°C)",
+        type: "number",
+        defaultValue: 85,
+      },
+      {
+        key: "cpuTempAttentionC",
+        label: "CPU temperature Attention (°C)",
+        type: "number",
+        defaultValue: 90,
+      },
+      {
+        key: "staleWatchMinutes",
+        label: "Stale reading Watch (minutes)",
+        type: "number",
+        defaultValue: 10,
+      },
+      {
+        key: "staleAttentionMinutes",
+        label: "Stale reading Attention (minutes)",
+        type: "number",
+        defaultValue: 30,
+      },
+    ],
+  },
   view({
     id: "entities",
     name: "Entity controls",
@@ -1627,6 +1723,11 @@ const viewGroups = [
     specs: ["ai-usage"],
   },
   {
+    id: "servers",
+    name: "Servers",
+    specs: ["servers"],
+  },
+  {
     id: "home-controls",
     name: "Home controls and history",
     specs: [
@@ -1661,6 +1762,24 @@ const presetsByGroup: Record<
       panels: [
         { id: "agenda", specId: "calendar" },
         { id: "photos", specId: "photo-frame" },
+      ],
+    },
+  ],
+  servers: [
+    {
+      id: "servers-overview",
+      name: "Servers overview",
+      description:
+        "Grouped host cards with two-row physical and SMT core strips and an in-place focus view.",
+      layout: "single",
+      panels: [
+        {
+          id: "servers",
+          specId: "servers",
+          settings: {
+            presentation: "overview",
+          },
+        },
       ],
     },
   ],

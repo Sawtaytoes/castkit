@@ -28,6 +28,7 @@ export const CONTRACT_TYPES = [
   "music-player.v1",
   "announcements.v1",
   "camera-alert.v1",
+  "servers.v1",
 ] as const
 /** An independently configured provider; secrets never belong in this DTO. */
 export type SourceDefinition = {
@@ -645,6 +646,119 @@ const cameraAlert = z.object({
     .optional(),
   expiresAtMs: finiteNumber.optional(),
 })
+const serverCoreThread = z.object({
+  primaryPercent: finiteNumber.min(0).max(100),
+  secondaryPercent: finiteNumber
+    .min(0)
+    .max(100)
+    .nullable()
+    .optional(),
+})
+const serverPool = z.object({
+  name: z.string().min(1).max(120),
+  usedPercent: finiteNumber.min(0).max(100),
+  detailText: z.string().max(160).optional(),
+  statusText: z.string().max(60).optional(),
+  isHealthy: z.boolean().optional(),
+  isScrubOverdue: z.boolean().optional(),
+  diskErrors: finiteNumber.int().min(0).optional(),
+})
+const serverAlertItem = z.object({
+  level: z.enum(["critical", "warning", "info"]),
+  message: z.string().min(1).max(300),
+  createdAt: z.string().optional(),
+})
+const serverLoadHistoryPoint = z.object({
+  time: z.string(),
+  loadPerCore: finiteNumber.min(0),
+})
+const serverHost = z.object({
+  id: z.string().min(1).max(120),
+  name: z.string().min(1).max(120),
+  group: z.string().min(1).max(120),
+  groupSubtitle: z.string().max(160).optional(),
+  presentation: z.enum(["card", "compact-row"]).optional(),
+  os: z.string().max(120).optional(),
+  cpuName: z.string().max(120).optional(),
+  cores: finiteNumber.int().positive().max(1024).optional(),
+  hasSmt: z.boolean().optional(),
+  uptimeText: z.string().max(120).optional(),
+  modeText: z.string().max(120).optional(),
+  sourceLabel: z.string().max(160).optional(),
+  updatedAt: z.string().optional(),
+  ageLabel: z.string().max(80).optional(),
+  isOffline: z.boolean().optional(),
+  offlineLabel: z.string().max(60).optional(),
+  isNotReporting: z.boolean().optional(),
+  isPartialReporting: z.boolean().optional(),
+  notReportingReason: z.string().max(400).optional(),
+  isStaleMonitored: z.boolean().optional(),
+  actionUrl: safeUrl.optional(),
+  cpu: z
+    .object({
+      load1: finiteNumber.min(0).optional(),
+      load5: finiteNumber.min(0).optional(),
+      load15: finiteNumber.min(0).optional(),
+      busyPercent: finiteNumber.min(0).max(100).optional(),
+      coreThreads: z
+        .array(serverCoreThread)
+        .max(256)
+        .optional(),
+      isCoreMapSimulated: z.boolean().optional(),
+      loadHistory: z
+        .array(serverLoadHistoryPoint)
+        .max(168)
+        .optional(),
+      loadHistoryLabel: z.string().max(160).optional(),
+    })
+    .optional(),
+  memory: z
+    .object({
+      totalGiB: finiteNumber.positive().optional(),
+      servicesGiB: finiteNumber.min(0).optional(),
+      cacheGiB: finiteNumber.min(0).optional(),
+      freeGiB: finiteNumber.min(0).optional(),
+      usedPercentOnly: finiteNumber
+        .min(0)
+        .max(100)
+        .optional(),
+      swapUsedGiB: finiteNumber.min(0).optional(),
+      label: z.string().max(80).optional(),
+      updatedAt: z.string().optional(),
+      ageLabel: z.string().max(80).optional(),
+    })
+    .optional(),
+  pools: z.array(serverPool).max(64).optional(),
+  poolsAgeLabel: z.string().max(80).optional(),
+  diskPercent: finiteNumber.min(0).max(100).optional(),
+  power: z
+    .object({
+      watts: finiteNumber.min(0).nullable().optional(),
+      methodLabel: z.string().max(80).optional(),
+      isEstimated: z.boolean().optional(),
+      note: z.string().max(400).optional(),
+      updatedAt: z.string().optional(),
+      ageLabel: z.string().max(80).optional(),
+    })
+    .optional(),
+  temperatureC: finiteNumber.optional(),
+  temperatureAgeLabel: z.string().max(80).optional(),
+  diskMaxTempC: finiteNumber.optional(),
+  cpuTempWatchC: finiteNumber.optional(),
+  cpuTempAttentionC: finiteNumber.optional(),
+  alerts: z
+    .object({
+      critical: finiteNumber.int().min(0),
+      warning: finiteNumber.int().min(0),
+      info: finiteNumber.int().min(0),
+      items: z.array(serverAlertItem).max(64).optional(),
+      ageLabel: z.string().max(80).optional(),
+    })
+    .optional(),
+  hasUnderVoltage: z.boolean().optional(),
+  hasRecentThrottle: z.boolean().optional(),
+  isOnBattery: z.boolean().optional(),
+})
 export const builtinContractSchemas = {
   "recipe.v1": z.union([
     recipeDisplaySchema,
@@ -886,6 +1000,10 @@ export const builtinContractSchemas = {
     }),
     spools: z.array(spool),
     printers: z.array(spoolsPrinter),
+  }),
+  "servers.v1": z.object({
+    updatedAt: z.string().optional(),
+    hosts: z.array(serverHost).max(128),
   }),
 } satisfies Record<string, z.ZodType>
 /** Inferred consumer data for each built-in channel type. */

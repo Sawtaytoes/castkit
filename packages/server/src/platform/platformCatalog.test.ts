@@ -258,3 +258,27 @@ test("an extension cannot replace a built-in factory through an undeclared expor
     }),
   ).toThrow("declared adapters")
 })
+
+test("the servers view specification binds servers.v1 and exposes editable thresholds", () => {
+  const catalog = createPlatformCatalog()
+  const spec = catalog.getViewSpec("servers")
+  expect(spec).toMatchObject({
+    id: "servers",
+    name: "Servers",
+    inputs: [{ key: "data", type: "servers.v1" }],
+    renderers: ["browser"],
+  })
+  expect(
+    spec?.settings.map((setting) => setting.key),
+  ).toEqual(
+    expect.arrayContaining([
+      "presentation",
+      "loadWatchPerCore",
+      "loadAttentionPerThread",
+      "storageWatchPercent",
+      "storageAttentionPercent",
+      "memoryWatchPercent",
+      "memoryAttentionPercent",
+    ]),
+  )
+})

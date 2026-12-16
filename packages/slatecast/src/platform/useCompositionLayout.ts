@@ -187,13 +187,16 @@ export const useCompositionLayout = ({
             Number(panel.settings.priority),
           )
             ? Number(panel.settings.priority)
-            : isPrinter
-              ? 3
-              : panel.specId === "rip-deck"
-                ? 2
-                : panel.specId === "music-player"
-                  ? 0
-                  : 1,
+            : panel.specId === "servers" &&
+                panel.settings.presentation === "alerts"
+              ? 4
+              : isPrinter
+                ? 3
+                : panel.specId === "rip-deck"
+                  ? 2
+                  : panel.specId === "music-player"
+                    ? 0
+                    : 1,
           aspectRatio: isPrinter
             ? image instanceof HTMLVideoElement &&
               image.videoWidth &&
@@ -208,15 +211,26 @@ export const useCompositionLayout = ({
           usageRows,
           insetWidth,
           insetHeight: insetHeight + ripHeadingHeight,
-          minimumWidth: isPrinter ? 180 : usage ? 160 : 240,
+          minimumWidth: isPrinter
+            ? 180
+            : usage
+              ? 160
+              : panel.specId === "servers" &&
+                  panel.settings.presentation === "alerts"
+                ? 220
+                : 240,
           minimumHeight: isPrinter
             ? 0
             : panel.specId === "ai-usage"
               ? 104
-              : panel.specId === "music-player" &&
-                  panel.settings.presentation === "compact"
-                ? 112 + insetHeight
-                : 180,
+              : panel.specId === "servers" &&
+                  panel.settings.presentation === "alerts"
+                ? 120
+                : panel.specId === "music-player" &&
+                    panel.settings.presentation ===
+                      "compact"
+                  ? 112 + insetHeight
+                  : 180,
         }
       })
       const measured = new Map<string, number>()
