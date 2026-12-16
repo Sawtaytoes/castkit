@@ -275,3 +275,27 @@ test("blank or whitespace-padded pool statusText does not trigger false attentio
     "Pool status degraded",
   )
 })
+
+test("evaluates custom CPU Watch threshold on non-SMT hosts", () => {
+  const host = createHealthyServer({
+    name: "Edge Node",
+    cores: 4,
+    hasSmt: false,
+    cpu: { load15: 3.2, busyPercent: 72 },
+  })
+  const evaluated = evaluateServerHost({
+    host,
+    thresholds: readServerThresholds({
+      loadWatchPerCore: 0.5,
+      loadAttentionPerThread: 1.0,
+    }),
+  })
+  expect(evaluated.level).toBe("watch")
+  expect(evaluated.issues).toHaveLength(1)
+  expect(evaluated.issues[0]?.summary).toBe(
+    "Edge Node CPU busy",
+  )
+  expect(evaluated.issues[0]?.detail).toBe(
+    "15-min load 0.80 per core",
+  )
+})

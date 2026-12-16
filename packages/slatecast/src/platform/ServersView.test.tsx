@@ -443,3 +443,48 @@ test("overrides stale host updatedAt on focus sub-readings, overrides shorter ba
     ),
   ).toHaveAttribute("data-stale", "false")
 })
+
+test("renders custom CPU Watch state, bar tint, and watch tick on non-SMT hosts", () => {
+  const fixture = createServersHealthyFixture(now)
+  const nonSmtBusyHost = {
+    ...fixture.hosts[1],
+    cores: 4,
+    hasSmt: false,
+    cpu: {
+      load15: 3.2,
+      busyPercent: 72,
+    },
+  }
+
+  renderInsidePanel(
+    <ServersView
+      data={{ hosts: [nonSmtBusyHost] }}
+      settings={{
+        presentation: "overview",
+        loadWatchPerCore: 0.5,
+        loadAttentionPerThread: 1,
+      }}
+      now={now}
+    />,
+  )
+
+  expect(
+    screen.getByText("Backup NAS CPU busy"),
+  ).toBeVisible()
+  const card = screen
+    .getByText("Backup NAS")
+    .closest("article")
+  expect(card).not.toBeNull()
+  expect(card?.getAttribute("data-level")).toBe("watch")
+  const loadBar = (card as HTMLElement).querySelector(
+    ".servers-bar",
+  )
+  expect(
+    loadBar
+      ?.querySelector(".servers-bar-fill")
+      ?.getAttribute("data-intent"),
+  ).toBe("watch")
+  expect(
+    loadBar?.querySelector(".servers-bar-tick"),
+  ).not.toBeNull()
+})

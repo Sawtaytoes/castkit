@@ -435,7 +435,7 @@ const LoadHistoryChart = ({
               </text>
             </g>
           ))}
-          {hasSmt ? (
+          {watchLine > 0 && watchLine < attentionLine ? (
             <>
               <line
                 x1={left}
@@ -1083,8 +1083,10 @@ const HostCard = ({
           (loadPerCore / attentionPerCore) * 100,
         )
       : undefined
-  const smtWatchTickPercent =
-    hasSmt && attentionPerCore > 0
+  const watchTickPercent =
+    attentionPerCore > 0 &&
+    thresholds.loadWatchPerCore > 0 &&
+    thresholds.loadWatchPerCore < attentionPerCore
       ? Math.min(
           100,
           (thresholds.loadWatchPerCore / attentionPerCore) *
@@ -1095,8 +1097,7 @@ const HostCard = ({
     loadPerThread !== undefined &&
     loadPerThread > thresholds.loadAttentionPerThread
       ? "attention"
-      : hasSmt &&
-          loadPerCore !== undefined &&
+      : loadPerCore !== undefined &&
           loadPerCore > thresholds.loadWatchPerCore
         ? "watch"
         : undefined
@@ -1200,11 +1201,11 @@ const HostCard = ({
                 inlineSize: `${loadFillPercent}%`,
               }}
             />
-            {smtWatchTickPercent !== undefined ? (
+            {watchTickPercent !== undefined ? (
               <span
                 class="servers-bar-tick"
                 style={{
-                  insetInlineStart: `${smtWatchTickPercent}%`,
+                  insetInlineStart: `${watchTickPercent}%`,
                 }}
               />
             ) : null}

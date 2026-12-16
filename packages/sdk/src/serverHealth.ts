@@ -286,14 +286,16 @@ const evaluateCpuIssues = ({
             actionUrl: host.actionUrl,
           },
         ]
-      : hasSmt && loadPerCore > thresholds.loadWatchPerCore
+      : loadPerCore > thresholds.loadWatchPerCore
         ? [
             {
               hostId: host.id,
               hostName: host.name,
               level: "watch",
               category: "cpu",
-              summary: `${host.name} using second threads`,
+              summary: hasSmt
+                ? `${host.name} using second threads`
+                : `${host.name} CPU busy`,
               detail: `15-min load ${loadPerCore.toFixed(2)} per core`,
               ageLabel: host.ageLabel,
               actionUrl: host.actionUrl,
