@@ -4,6 +4,10 @@ import type {
   StoryObj,
 } from "@storybook/preact-vite"
 import {
+  createServersAttentionFixture,
+  createServersHealthyFixture,
+} from "./__fixtures__/serversFixture.ts"
+import {
   aiUsageFixture,
   compositionFixture,
   kidsPointsFixture,
@@ -921,6 +925,126 @@ export const CameraWall: Story = {
                   },
                 ],
               },
+            },
+          },
+        }}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>
+  ),
+}
+/** Grouped server cards with two-row SMT core strips when all hosts are healthy. */
+export const ServersOverviewHealthy: Story = {
+  render: () => (
+    <main class="platform">
+      <DisplayComposition
+        snapshot={{
+          ...storySnapshot,
+          view: {
+            ...storySnapshot.view,
+            id: "servers-overview-healthy",
+            name: "Servers",
+            layout: "single",
+            isActiveOnly: false,
+            panels: [
+              {
+                id: "servers",
+                specId: "servers",
+                bindings: { data: "servers" },
+                settings: { presentation: "overview" },
+              },
+            ],
+          },
+          channels: {
+            servers: {
+              id: "servers",
+              type: "servers.v1",
+              status: "ready",
+              data: createServersHealthyFixture(),
+            },
+          },
+        }}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>
+  ),
+}
+/** Grouped server cards surfacing Attention items above host groups. */
+export const ServersOverviewAttention: Story = {
+  render: () => (
+    <main class="platform">
+      <DisplayComposition
+        snapshot={{
+          ...storySnapshot,
+          view: {
+            ...storySnapshot.view,
+            id: "servers-overview-attention",
+            name: "Servers",
+            layout: "single",
+            isActiveOnly: false,
+            panels: [
+              {
+                id: "servers",
+                specId: "servers",
+                bindings: { data: "servers" },
+                settings: { presentation: "overview" },
+              },
+            ],
+          },
+          channels: {
+            servers: {
+              id: "servers",
+              type: "servers.v1",
+              status: "ready",
+              data: createServersAttentionFixture(),
+            },
+          },
+        }}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>
+  ),
+}
+/** Active-only Activity composition showing compact Server alerts beside active jobs. */
+export const ServersActivityAlerts: Story = {
+  render: () => (
+    <main class="platform">
+      <DisplayComposition
+        snapshot={{
+          ...storySnapshot,
+          view: {
+            ...storySnapshot.view,
+            id: "working-servers-alert",
+            name: "Activity",
+            layout: "adaptive",
+            isActiveOnly: true,
+            panels: [
+              {
+                id: "servers",
+                specId: "servers",
+                bindings: { data: "servers" },
+                settings: {
+                  presentation: "alerts",
+                  priority: 4,
+                },
+              },
+              ...storySnapshot.view.panels,
+            ],
+          },
+          panelActivity: {
+            ...storySnapshot.panelActivity,
+            servers: true,
+          },
+          channels: {
+            ...storySnapshot.channels,
+            servers: {
+              id: "servers",
+              type: "servers.v1",
+              status: "ready",
+              data: createServersAttentionFixture(),
             },
           },
         }}

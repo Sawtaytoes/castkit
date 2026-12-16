@@ -1,0 +1,277 @@
+import { expect, test } from "vitest"
+import type { ContractData } from "./contracts.ts"
+import {
+  evaluateServerHost,
+  evaluateServers,
+  getServiceMemoryPercent,
+  hasServerAttention,
+  readServerThresholds,
+  summarizeCoreThreads,
+} from "./serverHealth.ts"
+
+type ServerHost =
+  ContractData["servers.v1"]["hosts"][number]
+
+const createHealthyServer = (
+  overrides: Partial<ServerHost> = {},
+): ServerHost => ({
+  id: "nas-primary",
+  name: "Primary NAS",
+  group: "Servers",
+  cores: 32,
+  hasSmt: true,
+  updatedAt: "2026-12-16T12:00:00Z",
+  cpu: {
+    load15: 8.6,
+    busyPercent: 18,
+  },
+  memory: {
+    totalGiB: 256,
+    servicesGiB: 108,
+    cacheGiB: 72,
+    freeGiB: 76,
+  },
+  pools: [
+    {
+      name: "media",
+      usedPercent: 84,
+      isHealthy: true,
+      statusText: "ONLINE",
+    },
+  ],
+  power: {
+    watts: 350,
+    methodLabel: "IPMI",
+  },
+  temperatureC: 66,
+  alerts: {
+    critical: 0,
+    warning: 0,
+    info: 11,
+  },
+  ...overrides,
+})
+
+test("healthy server with info-only alerts and high ZFS cache stays OK", () => {
+  const evaluated = evaluateServerHost({
+    host: createHealthyServer(),
+    nowMs: Date.parse("2026-12-16T12:01:00Z"),
+  })
+  expect(evaluated.level).toBe("ok")
+  expect(evaluated.issues).toEqual([])
+  expect(
+    Math.round(
+      getServiceMemoryPercent(
+        createHealthyServer().memory,
+      ) ?? 0,
+    ),
+  ).toBe(42)
+})
+
+test("CPU load above 1.0 per core is watch for SMT hosts and above 1.0 per thread is attention", () => {
+  const watchHost = evaluateServerHost({
+    host: createHealthyServer({
+      cpu: { load15: 40, busyPercent: 55 },
+    }),
+  })
+  expect(watchHost.level).toBe("watch")
+  expect(watchHost.issues[0]?.summary).toContain(
+    "using second threads",
+  )
+
+  const attentionHost = evaluateServerHost({
+    host: createHealthyServer({
+      cpu: { load15: 74.9, busyPercent: 71 },
+    }),
+  })
+  expect(attentionHost.level).toBe("attention")
+  expect(attentionHost.issues[0]?.summary).toContain(
+    "CPU overloaded",
+  )
+
+  const nonSmtHost = evaluateServerHost({
+    host: createHealthyServer({
+      id: "nas-backup",
+      name: "Backup NAS",
+      cores: 8,
+      hasSmt: false,
+      cpu: { load15: 8.5, busyPercent: 80 },
+    }),
+  })
+  expect(nonSmtHost.level).toBe("attention")
+})
+
+test("storage, memory, swap, alerts, temperature, under-voltage, UPS, and staleness trigger expected levels", () => {
+  const poolWatch = evaluateServerHost({
+    host: createHealthyServer({
+      pools: [{ name: "archive", usedPercent: 91 }],
+    }),
+  })
+  expect(poolWatch.level).toBe("watch")
+
+  const poolFull = evaluateServerHost({
+    host: createHealthyServer({
+      pools: [{ name: "archive", usedPercent: 96 }],
+    }),
+  })
+  expect(poolFull.level).toBe("attention")
+
+  const swapActive = evaluateServerHost({
+    host: createHealthyServer({
+      memory: {
+        totalGiB: 64,
+        servicesGiB: 32,
+        swapUsedGiB: 0.4,
+      },
+    }),
+  })
+  expect(swapActive.level).toBe("attention")
+  expect(swapActive.issues[0]?.detail).toContain("Swap")
+
+  const piHot = evaluateServerHost({
+    host: createHealthyServer({
+      id: "sbc-dns",
+      name: "DNS Node",
+      temperatureC: 77,
+      cpuTempWatchC: 75,
+      cpuTempAttentionC: 80,
+      hasUnderVoltage: true,
+    }),
+  })
+  expect(piHot.level).toBe("attention")
+  expect(
+    piHot.issues.map((issue) => issue.category),
+  ).toEqual(["power-supply", "temperature"])
+
+  const staleServer = evaluateServerHost({
+    host: createHealthyServer({
+      updatedAt: "2026-12-16T11:20:00Z",
+    }),
+    nowMs: Date.parse("2026-12-16T12:00:00Z"),
+  })
+  expect(staleServer.level).toBe("attention")
+  expect(staleServer.issues[0]?.category).toBe("freshness")
+})
+
+test("offline workstations and planned unconfigured hosts are never flagged", () => {
+  const offlinePc = evaluateServerHost({
+    host: {
+      id: "workstation-1",
+      name: "Workstation",
+      group: "Workstations",
+      isOffline: true,
+      offlineLabel: "Off",
+      updatedAt: "2026-12-15T00:00:00Z",
+    },
+    nowMs: Date.parse("2026-12-16T12:00:00Z"),
+  })
+  expect(offlinePc.level).toBe("none")
+  expect(offlinePc.issues).toEqual([])
+
+  const plannedHost = evaluateServerHost({
+    host: {
+      id: "compute-1",
+      name: "Compute Node",
+      group: "Servers",
+      isNotReporting: true,
+      notReportingReason: "Metrics agent planned",
+      power: { watts: null, isEstimated: true },
+    },
+    nowMs: Date.parse("2026-12-16T12:00:00Z"),
+  })
+  expect(plannedHost.level).toBe("none")
+  expect(plannedHost.issues).toEqual([])
+})
+
+test("summarizeCoreThreads distinguishes spread physical cores from SMT-packed cores at 50% CPU", () => {
+  const spread = summarizeCoreThreads({
+    coreThreads: Array.from({ length: 32 }, () => ({
+      primaryPercent: 100,
+      secondaryPercent: 0,
+    })),
+    hasSmt: true,
+  })
+  expect(spread).toEqual({
+    totalCores: 32,
+    idleCount: 0,
+    singleThreadCount: 32,
+    bothThreadsCount: 0,
+    inUseCount: 32,
+  })
+
+  const packed = summarizeCoreThreads({
+    coreThreads: Array.from({ length: 32 }, (_, index) =>
+      index < 16
+        ? { primaryPercent: 100, secondaryPercent: 100 }
+        : { primaryPercent: 0, secondaryPercent: 0 },
+    ),
+    hasSmt: true,
+  })
+  expect(packed).toEqual({
+    totalCores: 32,
+    idleCount: 16,
+    singleThreadCount: 0,
+    bothThreadsCount: 16,
+    inUseCount: 16,
+  })
+})
+
+test("hasServerAttention respects custom panel threshold overrides", () => {
+  const data: ContractData["servers.v1"] = {
+    hosts: [
+      createHealthyServer({
+        pools: [{ name: "media", usedPercent: 92 }],
+      }),
+    ],
+  }
+  expect(hasServerAttention({ data })).toBe(false)
+  expect(
+    hasServerAttention({
+      data,
+      settings: { storageAttentionPercent: 90 },
+    }),
+  ).toBe(true)
+  expect(
+    readServerThresholds({ storageAttentionPercent: "92" })
+      .storageAttentionPercent,
+  ).toBe(92)
+  expect(evaluateServers({ data }).watchCount).toBe(1)
+})
+
+test("blank or whitespace-padded pool statusText does not trigger false attention alerts", () => {
+  const paddedOnline = evaluateServerHost({
+    host: createHealthyServer({
+      pools: [
+        {
+          name: "media",
+          usedPercent: 70,
+          statusText: " ONLINE ",
+        },
+        {
+          name: "apps",
+          usedPercent: 40,
+          statusText: "   ",
+        },
+      ],
+    }),
+  })
+  expect(paddedOnline.level).toBe("ok")
+  expect(paddedOnline.issues).toEqual([])
+
+  const whitespaceDegraded = evaluateServerHost({
+    host: createHealthyServer({
+      pools: [
+        {
+          name: "media",
+          usedPercent: 70,
+          isHealthy: false,
+          statusText: "   ",
+        },
+      ],
+    }),
+  })
+  expect(whitespaceDegraded.level).toBe("attention")
+  expect(whitespaceDegraded.issues[0]?.detail).toBe(
+    "Pool status degraded",
+  )
+})

@@ -1,5 +1,6 @@
 import type { ContractData } from "@castkit/sdk/contracts"
 import { selectPanelData } from "@castkit/sdk/panelSelection"
+import { hasServerAttention } from "@castkit/sdk/serverHealth"
 import { getEffectiveRepaint } from "@castkit/shared/panels/repaint"
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
@@ -145,6 +146,13 @@ export const DisplayComposition = ({
               (bay) => bay.jobId !== undefined,
             )),
       )
+    }
+    if (panel.specId === "servers" && data) {
+      return hasServerAttention({
+        data: data as ContractData["servers.v1"],
+        settings: panel.settings,
+        nowMs: Date.now(),
+      })
     }
     return false
   })

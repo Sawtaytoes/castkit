@@ -29,6 +29,7 @@ import { safeMediaUrl } from "./protocol.ts"
 import { QueuePicker } from "./QueuePicker.tsx"
 import { RecipeView } from "./RecipeView.tsx"
 import { ReportContent } from "./ReportContent.tsx"
+import { ServersView } from "./ServersView.tsx"
 import { TimersView } from "./TimersView.tsx"
 import { WeatherView } from "./WeatherView.tsx"
 
@@ -378,6 +379,14 @@ export const BuiltinView = ({
           data={data as ContractData["ai-usage.v1"]}
           now={now}
           settings={panel.settings}
+        />
+      )
+    case "servers":
+      return (
+        <ServersView
+          data={data as ContractData["servers.v1"]}
+          settings={panel.settings}
+          now={now}
         />
       )
     case "points-history":

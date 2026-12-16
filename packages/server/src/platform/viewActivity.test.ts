@@ -531,3 +531,65 @@ test("music announcements do not mark music or announcements channels active in 
     }),
   ).toEqual({ "camera-alert": false })
 })
+
+test("a servers channel is active only when a host has an attention issue", () => {
+  const healthyHost = {
+    id: "nas-primary",
+    name: "Primary NAS",
+    group: "Servers",
+    cores: 16,
+    hasSmt: true,
+    cpu: { load15: 6.4 },
+    pools: [{ name: "storage", usedPercent: 84 }],
+  }
+  expect(
+    isChannelActive(
+      channel("servers.v1", { hosts: [healthyHost] }),
+    ),
+  ).toBe(false)
+  expect(
+    isChannelActive(
+      channel("servers.v1", {
+        hosts: [
+          {
+            ...healthyHost,
+            pools: [{ name: "storage", usedPercent: 92 }],
+          },
+        ],
+      }),
+    ),
+  ).toBe(false)
+  expect(
+    isChannelActive(
+      channel("servers.v1", {
+        hosts: [
+          {
+            ...healthyHost,
+            pools: [{ name: "storage", usedPercent: 96 }],
+          },
+        ],
+      }),
+    ),
+  ).toBe(true)
+  const customThresholdView = view([
+    { id: "servers", channelId: "servers/live" },
+  ])
+  defined(customThresholdView.panels[0]).settings = {
+    storageAttentionPercent: 90,
+  }
+  expect(
+    getPanelActivity({
+      view: customThresholdView,
+      channels: {
+        "servers/live": channel("servers.v1", {
+          hosts: [
+            {
+              ...healthyHost,
+              pools: [{ name: "storage", usedPercent: 91 }],
+            },
+          ],
+        }),
+      },
+    }),
+  ).toEqual({ servers: true })
+})
