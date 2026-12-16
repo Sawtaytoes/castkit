@@ -260,10 +260,10 @@ describe("parseWeatherPayload", () => {
     })
   })
 
-  test("derives high and low from hourly rows when daily is absent and caps at 24 hours", () => {
+  test("derives high and low from hourly rows when daily is absent and caps at 48 hours", () => {
     const startEpoch = Date.parse("2026-12-14T14:00:00Z")
     const hourly = Array.from(
-      { length: 30 },
+      { length: 60 },
       (_, index) => ({
         datetime: new Date(
           startEpoch + index * 3_600_000,
@@ -277,9 +277,27 @@ describe("parseWeatherPayload", () => {
       condition: "sunny",
       hourly,
     })
-    expect(parsed?.forecast?.hourly).toHaveLength(24)
+    expect(parsed?.forecast?.hourly).toHaveLength(48)
     expect(parsed?.forecast?.lowTemperature).toBe(28)
-    expect(parsed?.forecast?.highTemperature).toBe(51)
+    expect(parsed?.forecast?.highTemperature).toBe(75)
+  })
+
+  test("drops numeric hourly timestamps outside JavaScript Date range", () => {
+    expect(
+      parseWeatherPayload({
+        temperature: 30,
+        condition: "sunny",
+        hourly: [
+          { startMs: 1e20, temperature: 31 },
+          { startMs: 1e20 + 1e8, temperature: 32 },
+          { startMs: -1e20, temperature: 29 },
+        ],
+      }),
+    ).toEqual({
+      temperatureText: "30°",
+      conditionText: "Sunny",
+      condition: "sunny",
+    })
   })
 
   test("omits forecast when fewer than two valid hourly entries arrive", () => {

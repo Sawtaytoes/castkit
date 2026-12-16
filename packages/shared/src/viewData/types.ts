@@ -94,7 +94,7 @@ export type WeatherForecastData = {
   highTemperature: number
   /** Today's low temperature (from `daily[0]` or derived from hourly + current). */
   lowTemperature: number
-  /** Upcoming hourly forecast rows, sorted ascending by `startMs` (capped at 24). */
+  /** Upcoming hourly forecast rows, sorted ascending by `startMs` (capped at 48). */
   hourly: readonly WeatherHourlyForecast[]
 }
 
