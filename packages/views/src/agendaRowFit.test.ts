@@ -719,4 +719,68 @@ describe("ClockAgendaView forecast layout on large panels", () => {
       getDrawnSummaries({ node, events: EVENTS }).length,
     ).toBe(3)
   })
+
+  test("caps and clamps rain bar widths inside the chart when only two upcoming hours exist", () => {
+    const collectSvgRects = (
+      node: ReactNode,
+    ): readonly { barX: number; barWidth: number }[] => {
+      if (Array.isArray(node)) {
+        return node.flatMap(collectSvgRects)
+      }
+      if (!isValidElement(node)) {
+        return []
+      }
+      const props = node.props as {
+        children?: ReactNode
+        x?: number
+        width?: number
+      }
+      const own =
+        node.type === "rect" &&
+        typeof props.x === "number" &&
+        typeof props.width === "number"
+          ? [{ barX: props.x, barWidth: props.width }]
+          : []
+      return own.concat(collectSvgRects(props.children))
+    }
+
+    const twoHourForecast: ClockAgendaForecast = {
+      ...SAMPLE_FORECAST,
+      hours: [
+        {
+          hourText: "9a",
+          temperature: 32,
+          temperatureText: "32°",
+          precipitationProbability: 40,
+        },
+        {
+          hourText: "10a",
+          temperature: 35,
+          temperatureText: "35°",
+          precipitationProbability: 60,
+        },
+      ],
+    }
+    const node = ClockAgendaView({
+      width: 800,
+      height: 480,
+      colorMode: "grayscale4",
+      time: "7:30a",
+      date: "Monday, December 14",
+      temperatureText: "30°",
+      conditionText: "Rainy",
+      forecast: twoHourForecast,
+      events: EVENTS.slice(0, 3),
+    })
+
+    const rects = collectSvgRects(node)
+    expect(rects).toHaveLength(2)
+    rects.forEach((bar) => {
+      expect(bar.barWidth).toBeLessThanOrEqual(28)
+      expect(bar.barX).toBeGreaterThanOrEqual(0)
+      expect(bar.barX + bar.barWidth).toBeLessThanOrEqual(
+        488,
+      )
+    })
+  })
 })

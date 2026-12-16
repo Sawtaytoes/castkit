@@ -355,8 +355,14 @@ export const ClockAgendaView = ({
     )
     const rainBarWidth = Math.max(
       8,
-      Math.round(
-        (plotWidth / Math.max(1, chartHours.length)) * 0.56,
+      Math.min(
+        28,
+        Math.round(horizontalPlotInset * 1.6),
+        Math.round(
+          (plotWidth / Math.max(1, chartHours.length)) *
+            0.56,
+        ),
+        Math.round(stepX * 0.56),
       ),
     )
     const labelBoxWidth = 64
@@ -742,13 +748,18 @@ export const ClockAgendaView = ({
                           (rainTrackHeight - 6),
                       ),
                     )
+                    const barX = Math.max(
+                      0,
+                      Math.min(
+                        svgWidth - rainBarWidth,
+                        point.coordinateX -
+                          rainBarWidth / 2,
+                      ),
+                    )
                     return (
                       <rect
                         key={`rain-${hour.hourText}-${point.coordinateX.toFixed(1)}`}
-                        x={
-                          point.coordinateX -
-                          rainBarWidth / 2
-                        }
+                        x={barX}
                         y={rainBaselineY - barHeight}
                         width={rainBarWidth}
                         height={barHeight}

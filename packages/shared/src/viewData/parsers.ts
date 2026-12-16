@@ -287,7 +287,9 @@ const parseWeatherForecast = ({
       (entry): entry is WeatherHourlyForecast =>
         entry !== null,
     )
-    .sort((first, second) => first.startMs - second.startMs)
+    .toSorted(
+      (first, second) => first.startMs - second.startMs,
+    )
     .slice(0, MAX_FORECAST_HOURS)
 
   if (hourly.length < 2) {
