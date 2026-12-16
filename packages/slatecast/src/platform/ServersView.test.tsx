@@ -338,14 +338,14 @@ test("opens focus when clicking a metric bar, keeps CPU temp tile neutral during
   ).toBeVisible()
 })
 
-test("overrides stale host updatedAt on focus sub-readings, keeps fresh relative labels non-stale, ignores blank labels, and keeps offline CPU temperature tiles neutral", async () => {
+test("overrides stale host updatedAt on focus sub-readings, overrides shorter baked stale labels, keeps fresh relative labels non-stale, ignores blank labels, and keeps offline CPU temperature tiles neutral", async () => {
   const user = userEvent.setup()
-  const staleTime = Date.parse("2026-12-16T13:45:00Z")
+  const fourHoursAgo = now - 4 * 60 * 60 * 1000
   const fixture = createServersHealthyFixture(now)
   const staleLiveHost = {
     ...fixture.hosts[0],
-    updatedAt: new Date(staleTime).toISOString(),
-    ageLabel: "live · 8:30 AM",
+    updatedAt: new Date(fourHoursAgo).toISOString(),
+    ageLabel: "12m ago",
     power: {
       watts: 351,
       methodLabel: "IPMI",
@@ -362,33 +362,69 @@ test("overrides stale host updatedAt on focus sub-readings, keeps fresh relative
     temperatureAgeLabel: "2m ago",
     ageLabel: "   ",
   }
+  const labelOnlyHost = {
+    ...fixture.hosts[2],
+    updatedAt: undefined,
+    ageLabel: "2m ago",
+  }
 
   renderInsidePanel(
     <ServersView
-      data={{ hosts: [staleLiveHost, offlineHotHost] }}
+      data={{
+        hosts: [
+          staleLiveHost,
+          offlineHotHost,
+          labelOnlyHost,
+        ],
+      }}
       settings={{ presentation: "overview" }}
       now={now}
     />,
   )
+
+  const backupCard = screen
+    .getByText("Backup NAS")
+    .closest("article")
+  expect(backupCard).not.toBeNull()
+  expect(
+    within(backupCard as HTMLElement).getByText("2m ago"),
+  ).toHaveAttribute("data-stale", "false")
+
+  const computeCard = screen
+    .getByText("Compute Node")
+    .closest("article")
+  expect(computeCard).not.toBeNull()
+  expect(
+    within(computeCard as HTMLElement).getByText("2m ago"),
+  ).toHaveAttribute("data-stale", "false")
 
   await user.click(
     screen.getByRole("button", {
       name: "Inspect Primary NAS",
     }),
   )
+  const loadTile = screen
+    .getByText("CPU load (15 min)")
+    .closest(".servers-stat-tile")
+  expect(loadTile).not.toBeNull()
+  expect(
+    within(loadTile as HTMLElement).getByText("4h ago"),
+  ).toHaveAttribute("data-stale", "true")
+
   const powerTile = screen
     .getByText("Power")
     .closest(".servers-stat-tile")
   expect(powerTile).not.toBeNull()
   expect(
-    within(powerTile as HTMLElement).getByText("46m ago"),
+    within(powerTile as HTMLElement).getByText("4h ago"),
   ).toHaveAttribute("data-stale", "true")
+
   const tempTile = screen
     .getByText("CPU temperature")
     .closest(".servers-stat-tile")
   expect(tempTile).not.toBeNull()
   expect(
-    within(tempTile as HTMLElement).getByText("46m ago"),
+    within(tempTile as HTMLElement).getByText("4h ago"),
   ).toHaveAttribute("data-stale", "true")
 
   await user.click(

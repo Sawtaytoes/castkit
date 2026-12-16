@@ -29,37 +29,37 @@ const MAX_COMPACT_ALERT_ROWS = 4
 const PRIMARY_WARM_THRESHOLD = 15
 const SECONDARY_WARM_THRESHOLD = 15
 
-const isAgeLabelStale = (
-  label: string,
-  staleWatchMinutes: number,
-) => {
+const parseAgeLabelMinutes = (label: string) => {
   const normalized = label.toLowerCase()
   if (
     normalized.startsWith("live") ||
     normalized.startsWith("simulated") ||
-    normalized === "just now"
+    normalized.startsWith("just now")
   ) {
-    return false
+    return 0
   }
-  const secondsMatch = /^(\d+)\s*s(?:\b|ec)/i.exec(
-    normalized,
-  )
+  const secondsMatch =
+    /^(\d+(?:\.\d+)?)\s*s(?:\b|ec)/i.exec(normalized)
   if (secondsMatch) {
-    return Number(secondsMatch[1]) / 60 >= staleWatchMinutes
+    return Number(secondsMatch[1]) / 60
   }
-  const minutesMatch = /^(\d+)\s*m(?:\b|in)/i.exec(
-    normalized,
-  )
+  const minutesMatch =
+    /^(\d+(?:\.\d+)?)\s*m(?:\b|in)/i.exec(normalized)
   if (minutesMatch) {
-    return Number(minutesMatch[1]) >= staleWatchMinutes
+    return Number(minutesMatch[1])
   }
-  const hoursMatch = /^(\d+)\s*h(?:\b|r|our)/i.exec(
+  const hoursMatch =
+    /^(\d+(?:\.\d+)?)\s*h(?:\b|r|our)/i.exec(normalized)
+  if (hoursMatch) {
+    return Number(hoursMatch[1]) * 60
+  }
+  const daysMatch = /^(\d+(?:\.\d+)?)\s*d(?:\b|ay)/i.exec(
     normalized,
   )
-  if (hoursMatch) {
-    return Number(hoursMatch[1]) * 60 >= staleWatchMinutes
+  if (daysMatch) {
+    return Number(daysMatch[1]) * 1440
   }
-  return true
+  return undefined
 }
 
 const formatAge = ({
@@ -74,6 +74,9 @@ const formatAge = ({
   staleWatchMinutes: number
 }) => {
   const trimmedLabel = ageLabel?.trim() || undefined
+  const labelAgeMinutes = trimmedLabel
+    ? parseAgeLabelMinutes(trimmedLabel)
+    : undefined
   if (updatedAt) {
     const parsed = Date.parse(updatedAt)
     if (!Number.isNaN(parsed)) {
@@ -84,7 +87,8 @@ const formatAge = ({
       if (ageMinutes >= staleWatchMinutes) {
         if (
           trimmedLabel &&
-          isAgeLabelStale(trimmedLabel, staleWatchMinutes)
+          labelAgeMinutes !== undefined &&
+          labelAgeMinutes >= ageMinutes
         ) {
           return {
             text: trimmedLabel,
@@ -103,10 +107,9 @@ const formatAge = ({
       if (trimmedLabel) {
         return {
           text: trimmedLabel,
-          isStale: isAgeLabelStale(
-            trimmedLabel,
-            staleWatchMinutes,
-          ),
+          isStale:
+            labelAgeMinutes !== undefined &&
+            labelAgeMinutes >= staleWatchMinutes,
         }
       }
       return {
@@ -121,10 +124,9 @@ const formatAge = ({
   if (trimmedLabel) {
     return {
       text: trimmedLabel,
-      isStale: isAgeLabelStale(
-        trimmedLabel,
-        staleWatchMinutes,
-      ),
+      isStale:
+        labelAgeMinutes === undefined ||
+        labelAgeMinutes >= staleWatchMinutes,
     }
   }
   return undefined
