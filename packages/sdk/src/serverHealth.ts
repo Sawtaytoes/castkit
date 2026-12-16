@@ -122,7 +122,7 @@ const readPositiveNumber = ({
 /** Read panel threshold overrides safely, falling back to defaults. */
 export const readServerThresholds = (
   settings?: Record<string, unknown>,
-): ServerHealthThresholds => ({
+) => ({
   loadWatchPerCore: readPositiveNumber({
     value: settings?.loadWatchPerCore,
     fallback: DEFAULT_SERVER_THRESHOLDS.loadWatchPerCore,
@@ -193,7 +193,7 @@ export const summarizeCoreThreads = ({
   >
   hasSmt?: boolean
   busyThresholdPercent?: number
-}): CoreThreadSummary => {
+}) => {
   const states = coreThreads.map((core) => {
     const isPrimaryBusy =
       core.primaryPercent >= busyThresholdPercent
@@ -225,6 +225,15 @@ export const summarizeCoreThreads = ({
     inUseCount: singleThreadCount + bothThreadsCount,
   }
 }
+
+/** Whether a memory reading separates service usage from reclaimable cache. */
+export const hasMemoryServiceSplit = (
+  memory: ServerHost["memory"],
+) =>
+  memory !== undefined &&
+  memory.totalGiB !== undefined &&
+  memory.totalGiB > 0 &&
+  memory.servicesGiB !== undefined
 
 /** Calculate the service memory percentage excluding reclaimable filesystem cache. */
 export const getServiceMemoryPercent = (
@@ -331,10 +340,12 @@ const evaluateStorageIssues = ({
               },
             ]
           : []
+    const normalizedStatus = pool.statusText?.trim()
     const isPoolUnhealthy =
       pool.isHealthy === false ||
-      (pool.statusText !== undefined &&
-        pool.statusText.toUpperCase() !== "ONLINE") ||
+      (normalizedStatus !== undefined &&
+        normalizedStatus !== "" &&
+        normalizedStatus.toUpperCase() !== "ONLINE") ||
       (pool.diskErrors ?? 0) > 0
     const healthIssue: ServerHealthIssue[] = isPoolUnhealthy
       ? [
@@ -686,12 +697,12 @@ export const evaluateServerHost = ({
   host: ServerHost
   thresholds?: ServerHealthThresholds
   nowMs?: number
-}): EvaluatedServerHost => {
+}) => {
   if (host.isOffline === true) {
     return {
       hostId: host.id,
-      level: "none",
-      issues: [],
+      level: "none" as ServerHealthLevel,
+      issues: [] as ServerHealthIssue[],
     }
   }
   const issues = evaluateCpuIssues({ host, thresholds })
@@ -702,7 +713,7 @@ export const evaluateServerHost = ({
     .concat(
       evaluateFreshnessIssues({ host, thresholds, nowMs }),
     )
-    .sort(
+    .toSorted(
       (first, second) =>
         SERVER_HEALTH_RANK[second.level] -
         SERVER_HEALTH_RANK[first.level],
@@ -741,7 +752,7 @@ export const evaluateServers = ({
   data: ContractData["servers.v1"]
   thresholds?: ServerHealthThresholds
   nowMs?: number
-}): EvaluatedServers => {
+}) => {
   const evaluatedHosts = data.hosts.map((host) =>
     evaluateServerHost({ host, thresholds, nowMs }),
   )
@@ -753,7 +764,7 @@ export const evaluateServers = ({
   )
   const issues = evaluatedHosts
     .flatMap((evaluated) => evaluated.issues)
-    .sort(
+    .toSorted(
       (first, second) =>
         SERVER_HEALTH_RANK[second.level] -
         SERVER_HEALTH_RANK[first.level],

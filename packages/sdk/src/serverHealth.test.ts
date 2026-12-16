@@ -237,3 +237,24 @@ test("hasServerAttention respects custom panel threshold overrides", () => {
   ).toBe(92)
   expect(evaluateServers({ data }).watchCount).toBe(1)
 })
+
+test("blank or whitespace-padded pool statusText does not trigger false attention alerts", () => {
+  const paddedOnline = evaluateServerHost({
+    host: createHealthyServer({
+      pools: [
+        {
+          name: "media",
+          usedPercent: 70,
+          statusText: " ONLINE ",
+        },
+        {
+          name: "apps",
+          usedPercent: 40,
+          statusText: "   ",
+        },
+      ],
+    }),
+  })
+  expect(paddedOnline.level).toBe("ok")
+  expect(paddedOnline.issues).toEqual([])
+})

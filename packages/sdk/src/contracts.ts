@@ -658,7 +658,7 @@ const serverPool = z.object({
   name: z.string().min(1).max(120),
   usedPercent: finiteNumber.min(0).max(100),
   detailText: z.string().max(160).optional(),
-  statusText: z.string().max(60).optional(),
+  statusText: z.string().trim().min(1).max(60).optional(),
   isHealthy: z.boolean().optional(),
   isScrubOverdue: z.boolean().optional(),
   diskErrors: finiteNumber.int().min(0).optional(),

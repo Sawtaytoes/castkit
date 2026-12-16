@@ -151,6 +151,7 @@ export const DisplayComposition = ({
       return hasServerAttention({
         data: data as ContractData["servers.v1"],
         settings: panel.settings,
+        nowMs: Date.now(),
       })
     }
     return false

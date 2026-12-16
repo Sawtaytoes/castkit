@@ -13,7 +13,11 @@ const buildCoreThreads = ({
 }) =>
   Array.from({ length: cores }, (_, index) => ({
     primaryPercent:
-      index < busyCount ? 78 : index < busyCount + 2 ? 22 : 4,
+      index < busyCount
+        ? 78
+        : index < busyCount + 2
+          ? 22
+          : 4,
     secondaryPercent: hasSmt
       ? index < bothCount
         ? 72
@@ -23,10 +27,21 @@ const buildCoreThreads = ({
       : null,
   }))
 
-/** Anonymized healthy fleet snapshot used by unit tests and Storybook stories. */
-export const serversHealthyFixture: ContractData["servers.v1"] =
-  {
-    updatedAt: "2026-12-16T14:30:00Z",
+/**
+ * Anonymized healthy fleet snapshot derived from `nowMs` so Storybook stays
+ * current for interactive viewers and pinned under automated clock freezing.
+ */
+export const createServersHealthyFixture = (
+  nowMs = Date.now(),
+): ContractData["servers.v1"] => {
+  const freshTimestamp = new Date(
+    nowMs - 30_000,
+  ).toISOString()
+  const recentTimestamp = new Date(
+    nowMs - 90_000,
+  ).toISOString()
+  return {
+    updatedAt: freshTimestamp,
     hosts: [
       {
         id: "nas-primary",
@@ -39,7 +54,7 @@ export const serversHealthyFixture: ContractData["servers.v1"] =
         hasSmt: true,
         uptimeText: "up 19 days",
         sourceLabel: "TrueNAS + IPMI",
-        updatedAt: "2026-12-16T14:30:00Z",
+        updatedAt: freshTimestamp,
         ageLabel: "live · 8:30 AM",
         cpu: {
           load1: 11.2,
@@ -117,7 +132,7 @@ export const serversHealthyFixture: ContractData["servers.v1"] =
         hasSmt: false,
         uptimeText: "up 15 days",
         sourceLabel: "Remote TrueNAS",
-        updatedAt: "2026-12-16T14:29:00Z",
+        updatedAt: recentTimestamp,
         ageLabel: "live · 8:29 AM",
         cpu: {
           load15: 2.24,
@@ -177,6 +192,7 @@ export const serversHealthyFixture: ContractData["servers.v1"] =
         notReportingReason:
           "Enable System Monitor CPU and memory sensors for full detail.",
         sourceLabel: "System Monitor",
+        updatedAt: freshTimestamp,
         ageLabel: "live · 8:30 AM",
       },
       {
@@ -202,6 +218,7 @@ export const serversHealthyFixture: ContractData["servers.v1"] =
         diskPercent: 28,
         temperatureC: 49,
         sourceLabel: "MQTT reporter",
+        updatedAt: freshTimestamp,
         ageLabel: "live · 8:30 AM",
       },
       {
@@ -217,16 +234,21 @@ export const serversHealthyFixture: ContractData["servers.v1"] =
         diskPercent: 31,
         temperatureC: 52,
         sourceLabel: "MQTT reporter",
+        updatedAt: freshTimestamp,
         ageLabel: "live · 8:30 AM",
       },
     ],
   }
+}
 
 /** Anonymized fleet snapshot with Attention-level CPU overload and full pool. */
-export const serversAttentionFixture: ContractData["servers.v1"] =
-  {
-    ...serversHealthyFixture,
-    hosts: serversHealthyFixture.hosts.map((host) =>
+export const createServersAttentionFixture = (
+  nowMs = Date.now(),
+): ContractData["servers.v1"] => {
+  const base = createServersHealthyFixture(nowMs)
+  return {
+    ...base,
+    hosts: base.hosts.map((host) =>
       host.id === "nas-primary"
         ? {
             ...host,
@@ -267,3 +289,4 @@ export const serversAttentionFixture: ContractData["servers.v1"] =
         : host,
     ),
   }
+}

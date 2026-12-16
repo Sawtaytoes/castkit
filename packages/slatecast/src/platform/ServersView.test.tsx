@@ -4,24 +4,32 @@ import {
   within,
 } from "@testing-library/preact"
 import userEvent from "@testing-library/user-event"
-import { expect, test } from "vitest"
+import type { JSX } from "preact"
+import { expect, test, vi } from "vitest"
 import {
-  serversAttentionFixture,
-  serversHealthyFixture,
+  createServersAttentionFixture,
+  createServersHealthyFixture,
 } from "./__fixtures__/serversFixture.ts"
+import { CompositionNavigation } from "./CompositionNavigation.ts"
+import { DisplayPropertiesContext } from "./displayProperties.ts"
 import { ServersView } from "./ServersView.tsx"
 
 const now = Date.parse("2026-12-16T14:30:30Z")
 
-test("renders Option A grouped cards, two-row SMT strips, compact rows, and all-clear notice", () => {
+const renderInsidePanel = (ui: JSX.Element) =>
   render(
     <main class="platform">
-      <ServersView
-        data={serversHealthyFixture}
-        settings={{ presentation: "overview" }}
-        now={now}
-      />
+      <section class="platform-panel">{ui}</section>
     </main>,
+  )
+
+test("renders Option A grouped cards, two-row SMT strips, compact rows, and all-clear notice", () => {
+  renderInsidePanel(
+    <ServersView
+      data={createServersHealthyFixture(now)}
+      settings={{ presentation: "overview" }}
+      now={now}
+    />,
   )
 
   expect(
@@ -41,19 +49,19 @@ test("renders Option A grouped cards, two-row SMT strips, compact rows, and all-
     screen.getByText("3 of 8 cores · no SMT"),
   ).toBeVisible()
   expect(
-    screen.getByLabelText(
-      "Primary NAS primary CPU threads",
-    ),
+    screen.getByRole("img", {
+      name: "Primary NAS primary CPU threads",
+    }),
   ).toBeVisible()
   expect(
-    screen.getByLabelText(
-      "Primary NAS secondary SMT threads",
-    ),
+    screen.getByRole("img", {
+      name: "Primary NAS secondary SMT threads",
+    }),
   ).toBeVisible()
   expect(
-    screen.queryByLabelText(
-      "Backup NAS secondary SMT threads",
-    ),
+    screen.queryByRole("img", {
+      name: "Backup NAS secondary SMT threads",
+    }),
   ).toBeNull()
   expect(screen.getByText("est., planned")).toBeVisible()
   expect(screen.getByText("Off")).toBeVisible()
@@ -69,16 +77,14 @@ test("renders Option A grouped cards, two-row SMT strips, compact rows, and all-
   ).toBeVisible()
 })
 
-test("opens a host focus view from an attention item, switches hosts via tabs, and returns", async () => {
+test("opens a host focus view from an attention item, labels info alerts as Info, switches tabs, and returns", async () => {
   const user = userEvent.setup()
-  render(
-    <main class="platform">
-      <ServersView
-        data={serversAttentionFixture}
-        settings={{ presentation: "overview" }}
-        now={now}
-      />
-    </main>,
+  renderInsidePanel(
+    <ServersView
+      data={createServersAttentionFixture(now)}
+      settings={{ presentation: "overview" }}
+      now={now}
+    />,
   )
 
   const cpuAlertButton = screen.getByRole("button", {
@@ -103,9 +109,18 @@ test("opens a host focus view from an attention item, switches hosts via tabs, a
       name: "Primary NAS CPU load per core history",
     }),
   ).toBeVisible()
+  const infoAlertRow = screen
+    .getByText("App updates are available.")
+    .closest("li")
+  expect(infoAlertRow).not.toBeNull()
   expect(
-    screen.getByText("App updates are available."),
+    within(infoAlertRow as HTMLElement).getByText("Info"),
   ).toBeVisible()
+  expect(
+    within(infoAlertRow as HTMLElement).queryByText(
+      "Not reporting yet",
+    ),
+  ).toBeNull()
 
   await user.click(
     screen.getByRole("button", { name: "Backup NAS" }),
@@ -123,16 +138,26 @@ test("opens a host focus view from an attention item, switches hosts via tabs, a
   ).toBeVisible()
 })
 
-test("renders compact attention alerts for active-only views and drills into host details", async () => {
+test("compact attention alerts notify CompositionNavigation when drilling in and out", async () => {
   const user = userEvent.setup()
-  render(
-    <main class="platform">
+  const navigate = vi.fn(
+    (update: () => void, _isDetail: boolean) => update(),
+  )
+  const release = vi.fn()
+  renderInsidePanel(
+    <CompositionNavigation.Provider
+      value={{
+        navigate,
+        release,
+        isDetailFocused: true,
+      }}
+    >
       <ServersView
-        data={serversAttentionFixture}
+        data={createServersAttentionFixture(now)}
         settings={{ presentation: "alerts" }}
         now={now}
       />
-    </main>,
+    </CompositionNavigation.Provider>,
   )
 
   expect(screen.getByText("Servers")).toBeVisible()
@@ -142,19 +167,84 @@ test("renders compact attention alerts for active-only views and drills into hos
   expect(alertRow).toBeVisible()
 
   await user.click(alertRow)
+  expect(navigate).toHaveBeenCalledWith(
+    expect.any(Function),
+    true,
+  )
   expect(
     screen.getByRole("button", { name: "Alerts" }),
-  ).toBeVisible()
-  expect(
-    screen.getByText("Threads on each physical core"),
   ).toBeVisible()
 
   await user.click(
     screen.getByRole("button", { name: "Alerts" }),
   )
-  expect(
-    screen.getByRole("button", {
-      name: /Primary NAS CPU overloaded/i,
-    }),
-  ).toBeVisible()
+  expect(navigate).toHaveBeenCalledWith(
+    expect.any(Function),
+    false,
+  )
+})
+
+test("overrides stale live ageLabel, avoids tinting usedPercentOnly memory bars, marks offline compact power supply as dash, and respects non-interactive displays", () => {
+  const staleTime = Date.parse("2026-12-16T13:45:00Z")
+  const fixture = createServersHealthyFixture(now)
+  const hosts = [
+    {
+      ...fixture.hosts[0],
+      updatedAt: new Date(staleTime).toISOString(),
+      ageLabel: "live · 8:30 AM",
+    },
+    {
+      ...fixture.hosts[1],
+      memory: {
+        totalGiB: 32,
+        usedPercentOnly: 92,
+      },
+    },
+    {
+      id: "sbc-offline",
+      name: "Offline Node",
+      group: "Single-board computers",
+      presentation: "compact-row" as const,
+      isOffline: true,
+      offlineLabel: "Off",
+    },
+  ]
+
+  renderInsidePanel(
+    <DisplayPropertiesContext.Provider
+      value={{
+        delivery: "browser",
+        repaint: "instant",
+        hasTouch: false,
+      }}
+    >
+      <ServersView
+        data={{ hosts }}
+        settings={{ presentation: "overview" }}
+        now={now}
+      />
+    </DisplayPropertiesContext.Provider>,
+  )
+
+  expect(screen.getByText("46m ago")).toBeVisible()
+  expect(screen.queryByText("live · 8:30 AM")).toBeNull()
+  expect(screen.queryByRole("button")).toBeNull()
+
+  const backupCard = screen
+    .getByText("Backup NAS")
+    .closest("article")
+  expect(backupCard).not.toBeNull()
+  const memoryFill = (backupCard as HTMLElement)
+    .querySelectorAll(".servers-bar-fill")
+    .item(1)
+  expect(memoryFill?.getAttribute("data-intent")).toBeNull()
+
+  const offlineRow = screen
+    .getByText("Offline Node")
+    .closest("tr")
+  expect(offlineRow).not.toBeNull()
+  const cells = within(
+    offlineRow as HTMLElement,
+  ).getAllByRole("cell")
+  expect(cells[6]?.textContent).toBe("—")
 })

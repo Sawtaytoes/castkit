@@ -1138,6 +1138,18 @@ const viewSpecs: ViewSpec[] = [
         defaultValue: 90,
       },
       {
+        key: "diskTempWatchC",
+        label: "Disk temperature Watch (°C)",
+        type: "number",
+        defaultValue: 50,
+      },
+      {
+        key: "diskTempAttentionC",
+        label: "Disk temperature Attention (°C)",
+        type: "number",
+        defaultValue: 55,
+      },
+      {
         key: "staleWatchMinutes",
         label: "Stale reading Watch (minutes)",
         type: "number",
@@ -1148,6 +1160,12 @@ const viewSpecs: ViewSpec[] = [
         label: "Stale reading Attention (minutes)",
         type: "number",
         defaultValue: 30,
+      },
+      {
+        key: "threadBusyThresholdPercent",
+        label: "Busy thread cutoff (percent)",
+        type: "number",
+        defaultValue: 50,
       },
     ],
   },

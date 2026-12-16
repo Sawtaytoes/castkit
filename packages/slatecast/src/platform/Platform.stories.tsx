@@ -4,8 +4,8 @@ import type {
   StoryObj,
 } from "@storybook/preact-vite"
 import {
-  serversAttentionFixture,
-  serversHealthyFixture,
+  createServersAttentionFixture,
+  createServersHealthyFixture,
 } from "./__fixtures__/serversFixture.ts"
 import {
   aiUsageFixture,
@@ -961,7 +961,7 @@ export const ServersOverviewHealthy: Story = {
               id: "servers",
               type: "servers.v1",
               status: "ready",
-              data: serversHealthyFixture,
+              data: createServersHealthyFixture(),
             },
           },
         }}
@@ -998,7 +998,7 @@ export const ServersOverviewAttention: Story = {
               id: "servers",
               type: "servers.v1",
               status: "ready",
-              data: serversAttentionFixture,
+              data: createServersAttentionFixture(),
             },
           },
         }}
@@ -1044,7 +1044,7 @@ export const ServersActivityAlerts: Story = {
               id: "servers",
               type: "servers.v1",
               status: "ready",
-              data: serversAttentionFixture,
+              data: createServersAttentionFixture(),
             },
           },
         }}

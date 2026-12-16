@@ -279,6 +279,13 @@ test("the servers view specification binds servers.v1 and exposes editable thres
       "storageAttentionPercent",
       "memoryWatchPercent",
       "memoryAttentionPercent",
+      "cpuTempWatchC",
+      "cpuTempAttentionC",
+      "diskTempWatchC",
+      "diskTempAttentionC",
+      "staleWatchMinutes",
+      "staleAttentionMinutes",
+      "threadBusyThresholdPercent",
     ]),
   )
 })
