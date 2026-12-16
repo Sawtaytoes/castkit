@@ -3,12 +3,14 @@ import { describe, expect, test } from "vitest"
 import { AgendaView } from "./AgendaView.tsx"
 import {
   type ClockAgendaEvent,
+  type ClockAgendaForecast,
   ClockAgendaView,
 } from "./ClockAgendaView.tsx"
 import {
   PhotoAgendaView,
   splitDateLines,
 } from "./PhotoAgendaView.tsx"
+import { getToneRoles } from "./toneRoles.ts"
 import { countRowsThatFit } from "./viewStyles.ts"
 
 /**
@@ -468,5 +470,317 @@ describe("PhotoAgendaView shows the whole date", () => {
     const text = collectText(node)
     expect(text).toContain("Wednesday")
     expect(text).toContain("September 30")
+  })
+})
+
+const SAMPLE_FORECAST: ClockAgendaForecast = {
+  currentTemperature: 30,
+  condition: "partlycloudy",
+  highTemperature: 42,
+  lowTemperature: 29,
+  highText: "42°",
+  lowText: "29°",
+  hours: [
+    {
+      hourText: "8a",
+      temperature: 30,
+      temperatureText: "30°",
+      precipitationProbability: 0,
+    },
+    {
+      hourText: "9a",
+      temperature: 32,
+      temperatureText: "32°",
+      precipitationProbability: 0,
+    },
+    {
+      hourText: "10a",
+      temperature: 35,
+      temperatureText: "35°",
+      precipitationProbability: 5,
+    },
+    {
+      hourText: "11a",
+      temperature: 37,
+      temperatureText: "37°",
+      precipitationProbability: 10,
+    },
+    {
+      hourText: "12p",
+      temperature: 39,
+      temperatureText: "39°",
+      precipitationProbability: 20,
+    },
+    {
+      hourText: "1p",
+      temperature: 41,
+      temperatureText: "41°",
+      precipitationProbability: 35,
+    },
+    {
+      hourText: "2p",
+      temperature: 42,
+      temperatureText: "42°",
+      precipitationProbability: 50,
+    },
+    {
+      hourText: "3p",
+      temperature: 41,
+      temperatureText: "41°",
+      precipitationProbability: 60,
+    },
+    {
+      hourText: "4p",
+      temperature: 39,
+      temperatureText: "39°",
+      precipitationProbability: 60,
+    },
+    {
+      hourText: "5p",
+      temperature: 37,
+      temperatureText: "37°",
+      precipitationProbability: 45,
+    },
+    {
+      hourText: "6p",
+      temperature: 35,
+      temperatureText: "35°",
+      precipitationProbability: 30,
+    },
+    {
+      hourText: "7p",
+      temperature: 34,
+      temperatureText: "34°",
+      precipitationProbability: 20,
+    },
+    {
+      hourText: "8p",
+      temperature: 33,
+      temperatureText: "33°",
+      precipitationProbability: 10,
+    },
+    {
+      hourText: "9p",
+      temperature: 32,
+      temperatureText: "32°",
+      precipitationProbability: 5,
+    },
+    {
+      hourText: "10p",
+      temperature: 31,
+      temperatureText: "31°",
+      precipitationProbability: 0,
+    },
+  ],
+}
+
+const findStyleOfText = ({
+  node,
+  text,
+}: {
+  node: ReactNode
+  text: string
+}): Record<string, unknown> | undefined => {
+  if (Array.isArray(node)) {
+    return node
+      .map((child) =>
+        findStyleOfText({ node: child, text }),
+      )
+      .find((style) => style !== undefined)
+  }
+  if (!isValidElement(node)) {
+    return undefined
+  }
+  const props = node.props as {
+    children?: ReactNode
+    style?: Record<string, unknown>
+  }
+  if (props.children === text) {
+    return props.style
+  }
+  return findStyleOfText({ node: props.children, text })
+}
+
+describe("ClockAgendaView forecast layout on large panels", () => {
+  test.each([
+    "grayscale4",
+    "monochrome",
+    "spectra6",
+  ] as const)("draws three agenda rows and the black weekday pill at 800x480 on %s", (colorMode) => {
+    const node = ClockAgendaView({
+      width: 800,
+      height: 480,
+      colorMode,
+      time: "7:30a",
+      date: "Monday, December 14",
+      temperatureText: "30°",
+      conditionText: "Partly cloudy",
+      forecast: SAMPLE_FORECAST,
+      events: EVENTS,
+    })
+
+    expect(
+      getDrawnSummaries({ node, events: EVENTS }),
+    ).toEqual(["First", "Second", "Third"])
+    const pillStyle = findStyleOfText({ node, text: "MON" })
+    const expectedTones = getToneRoles({ colorMode })
+    expect(pillStyle?.backgroundColor).toBe(
+      expectedTones.ink,
+    )
+    expect(pillStyle?.color).toBe(expectedTones.paper)
+    const drawn = collectText(node)
+    expect(drawn).toContain("Dec 14")
+    expect(drawn).toContain("60%")
+    expect(drawn).toContain("42°")
+    expect(drawn).toContain("29°")
+  })
+
+  test("draws four agenda rows on the 960x540 sixteen-gray M5Paper", () => {
+    const node = ClockAgendaView({
+      ...M5PAPER,
+      colorMode: "grayscale",
+      time: "7:30a",
+      date: "Monday, December 14",
+      temperatureText: "30°",
+      conditionText: "Partly cloudy",
+      forecast: SAMPLE_FORECAST,
+      events: EVENTS,
+    })
+
+    expect(
+      getDrawnSummaries({ node, events: EVENTS }),
+    ).toEqual(["First", "Second", "Third", "Fourth"])
+    expect(
+      findStyleOfText({ node, text: ":" })?.color,
+    ).toBe("#555555")
+    expect(
+      findStyleOfText({ node, text: "a" })?.color,
+    ).toBe("#555555")
+  })
+
+  test("omits rain percentages on a dry day below 20%", () => {
+    const dryForecast: ClockAgendaForecast = {
+      ...SAMPLE_FORECAST,
+      hours: SAMPLE_FORECAST.hours.map((hour) => ({
+        ...hour,
+        precipitationProbability: 15,
+      })),
+    }
+    const node = ClockAgendaView({
+      width: 800,
+      height: 480,
+      colorMode: "grayscale4",
+      time: "7:30a",
+      date: "Wednesday, December 16",
+      temperatureText: "27°",
+      conditionText: "Clear",
+      forecast: dryForecast,
+      events: EVENTS.slice(0, 3),
+    })
+
+    const drawn = collectText(node)
+    expect(drawn.some((text) => text.endsWith("%"))).toBe(
+      false,
+    )
+  })
+
+  test("leaves a 32-character summary enough width in the forecast layout", () => {
+    const summary = "Neighborhood Book Club Gathering"
+    const node = ClockAgendaView({
+      width: 800,
+      height: 480,
+      colorMode: "grayscale4",
+      time: "7:30a",
+      date: "Monday, December 14",
+      temperatureText: "30°",
+      conditionText: "Partly cloudy",
+      forecast: SAMPLE_FORECAST,
+      events: [{ timeText: "12:40p", summary }],
+    })
+
+    expect(
+      findMaxWidthOfText({ node, text: summary }),
+    ).toBeGreaterThanOrEqual(565)
+  })
+
+  test("stays on the classic compact layout below 640x400 even when forecast data arrives", () => {
+    const node = ClockAgendaView({
+      ...PHAT,
+      time: "7:30a",
+      date: "Mo-14",
+      temperatureText: "30°",
+      conditionText: "Clear",
+      forecast: SAMPLE_FORECAST,
+      events: EVENTS,
+    })
+
+    expect(collectText(node)).not.toContain("60%")
+    expect(
+      getDrawnSummaries({ node, events: EVENTS }).length,
+    ).toBe(3)
+  })
+
+  test("caps and clamps rain bar widths inside the chart when only two upcoming hours exist", () => {
+    const collectSvgRects = (
+      node: ReactNode,
+    ): readonly { barX: number; barWidth: number }[] => {
+      if (Array.isArray(node)) {
+        return node.flatMap(collectSvgRects)
+      }
+      if (!isValidElement(node)) {
+        return []
+      }
+      const props = node.props as {
+        children?: ReactNode
+        x?: number
+        width?: number
+      }
+      const own =
+        node.type === "rect" &&
+        typeof props.x === "number" &&
+        typeof props.width === "number"
+          ? [{ barX: props.x, barWidth: props.width }]
+          : []
+      return own.concat(collectSvgRects(props.children))
+    }
+
+    const twoHourForecast: ClockAgendaForecast = {
+      ...SAMPLE_FORECAST,
+      hours: [
+        {
+          hourText: "9a",
+          temperature: 32,
+          temperatureText: "32°",
+          precipitationProbability: 40,
+        },
+        {
+          hourText: "10a",
+          temperature: 35,
+          temperatureText: "35°",
+          precipitationProbability: 60,
+        },
+      ],
+    }
+    const node = ClockAgendaView({
+      width: 800,
+      height: 480,
+      colorMode: "grayscale4",
+      time: "7:30a",
+      date: "Monday, December 14",
+      temperatureText: "30°",
+      conditionText: "Rainy",
+      forecast: twoHourForecast,
+      events: EVENTS.slice(0, 3),
+    })
+
+    const rects = collectSvgRects(node)
+    expect(rects).toHaveLength(2)
+    rects.forEach((bar) => {
+      expect(bar.barWidth).toBeLessThanOrEqual(28)
+      expect(bar.barX).toBeGreaterThanOrEqual(0)
+      expect(bar.barX + bar.barWidth).toBeLessThanOrEqual(
+        488,
+      )
+    })
   })
 })

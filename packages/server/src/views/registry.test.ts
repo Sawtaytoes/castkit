@@ -219,3 +219,116 @@ describe("renderViewElement — clock config", () => {
     expect(time).toBe("11:00p")
   })
 })
+
+describe("renderViewElement — Clock (Agenda) forecast slice", () => {
+  const now = new Date("2026-12-14T07:30:00-06:00")
+  const weather = {
+    temperatureText: "30°",
+    conditionText: "Partly cloudy",
+    condition: "partlycloudy" as const,
+    forecast: {
+      currentTemperature: 30,
+      highTemperature: 42,
+      lowTemperature: 29,
+      hourly: [
+        {
+          startMs: Date.parse("2026-12-14T07:00:00-06:00"),
+          temperature: 29,
+          precipitationProbability: 0,
+        },
+        {
+          startMs: Date.parse("2026-12-14T08:00:00-06:00"),
+          temperature: 31,
+          precipitationProbability: 10,
+        },
+        {
+          startMs: Date.parse("2026-12-14T12:00:00-06:00"),
+          temperature: 39,
+          precipitationProbability: 45,
+        },
+      ],
+    },
+  }
+
+  test("filters past hours, formats hour labels in panel timezone, and passes header date parts", () => {
+    const props = renderViewElement({
+      viewName: "Clock (Agenda)",
+      device: IMPRESSION_DEVICE,
+      now,
+      clock: CHICAGO_CLOCK,
+      weather,
+    }).props as {
+      weekdayShort?: string
+      shortDate?: string
+      forecast?: {
+        highText: string
+        lowText: string
+        condition?: string
+        hours: readonly {
+          hourText: string
+          temperatureText: string
+          precipitationProbability?: number
+        }[]
+      }
+    }
+
+    expect(props.weekdayShort).toBe("MON")
+    expect(props.shortDate).toBe("Dec 14")
+    expect(props.forecast).toEqual({
+      currentTemperature: 30,
+      condition: "partlycloudy",
+      highTemperature: 42,
+      lowTemperature: 29,
+      highText: "42°",
+      lowText: "29°",
+      hours: [
+        {
+          hourText: "8a",
+          temperature: 31,
+          temperatureText: "31°",
+          precipitationProbability: 10,
+        },
+        {
+          hourText: "12p",
+          temperature: 39,
+          temperatureText: "39°",
+          precipitationProbability: 45,
+        },
+      ],
+    })
+  })
+
+  test("formats forecast hours as 24-hour and keeps numeric shortDate when configured", () => {
+    const props = renderViewElement({
+      viewName: "Clock (Agenda)",
+      device: IMPRESSION_DEVICE,
+      now,
+      clock: {
+        timeZone: "America/Chicago",
+        isTwelveHour: false,
+        isNumericDate: true,
+      },
+      weather,
+    }).props as {
+      shortDate?: string
+      forecast?: { hours: readonly { hourText: string }[] }
+    }
+
+    expect(props.shortDate).toBe("12/14/2026")
+    expect(
+      props.forecast?.hours.map((hour) => hour.hourText),
+    ).toEqual(["08", "12"])
+  })
+
+  test("omits forecast props on compact panels", () => {
+    const props = renderViewElement({
+      viewName: "Clock (Agenda)",
+      device: PHAT_DEVICE,
+      now,
+      clock: CHICAGO_CLOCK,
+      weather,
+    }).props as { forecast?: unknown }
+
+    expect(props.forecast).toBeUndefined()
+  })
+})

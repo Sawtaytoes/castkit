@@ -64,3 +64,22 @@ const LOSSY_PHOTO_VIEW_NAMES: ReadonlySet<ViewName> =
 export const getIsLossyEncodableView = (
   viewName: ViewName,
 ) => LOSSY_PHOTO_VIEW_NAMES.has(viewName)
+
+/**
+ * Pure text and vector views — no photos or album artwork. On panels using
+ * software dithering, quantizing these with `threshold` (nearest exact palette
+ * tone, zero error diffusion) keeps text edges sharp without stray speckles
+ * around glyphs. Panels with panel-side dithering (`algorithm: "off"`) stay
+ * untouched.
+ */
+export const TEXT_ONLY_VIEW_NAMES: ReadonlySet<ViewName> =
+  new Set([
+    "Clock",
+    "Clock (Weather)",
+    "Clock (Agenda)",
+    "Agenda",
+  ])
+
+/** True when a view carries only typography and vector graphics (no photos or artwork). */
+export const getIsTextOnlyView = (viewName: ViewName) =>
+  TEXT_ONLY_VIEW_NAMES.has(viewName)

@@ -6,7 +6,10 @@ import {
   test,
   vi,
 } from "vitest"
-import { createPushController } from "./pushController.ts"
+import {
+  createPushController,
+  resolveViewDitherAlgorithm,
+} from "./pushController.ts"
 import { createDeviceConfigStore } from "./state/deviceConfigStore.ts"
 import { createViewDataStore } from "./state/viewDataStore.ts"
 
@@ -59,6 +62,7 @@ const makeController = ({
   }[] = []
   const renderedEncodings: unknown[] = []
   const renderedViews: unknown[] = []
+  const renderedDitherAlgorithms: unknown[] = []
   const currentView = { value: activeView }
 
   const device = {
@@ -86,12 +90,17 @@ const makeController = ({
     } as never,
     renderService: {
       renderDevice: async ({
+        device: renderedDevice,
         fullColorEncoding,
         viewName,
       }: {
+        device: { ditherProfile: { algorithm: unknown } }
         fullColorEncoding: unknown
         viewName: unknown
       }) => {
+        renderedDitherAlgorithms.push(
+          renderedDevice.ditherProfile.algorithm,
+        )
         renderedEncodings.push(fullColorEncoding)
         renderedViews.push(viewName)
         await onRender?.()
@@ -131,6 +140,7 @@ const makeController = ({
     publishedPayloads,
     renderedEncodings,
     renderedViews,
+    renderedDitherAlgorithms,
     currentView,
   }
 }
@@ -1061,7 +1071,7 @@ describe("pushDevice — identical displays share frames", () => {
     await fleet.pushController.pushDevice("hallway")
     fleet.deviceConfigStore.setDitherAlgorithm({
       deviceId: "kitchen",
-      algorithm: "atkinson",
+      algorithm: "off",
     })
     await fleet.pushController.pushDevice("kitchen")
 
@@ -1177,6 +1187,72 @@ describe("pushDevice — identical displays share frames", () => {
     expect(fleet.captures).toEqual([
       "watch-one",
       "watch-two",
+    ])
+  })
+})
+
+describe("per-view dither resolution for crisp text views", () => {
+  test("uses threshold on text-only views when a device uses software dithering, keeps off on hardware-dithered panels, and keeps software dithering on photo/now-playing views", () => {
+    expect(
+      resolveViewDitherAlgorithm({
+        deviceAlgorithm: "atkinson",
+        viewName: "Clock (Agenda)",
+      }),
+    ).toBe("threshold")
+    expect(
+      resolveViewDitherAlgorithm({
+        deviceAlgorithm: "floyd-steinberg",
+        viewName: "Clock",
+      }),
+    ).toBe("threshold")
+    expect(
+      resolveViewDitherAlgorithm({
+        deviceAlgorithm: "off",
+        viewName: "Clock (Agenda)",
+      }),
+    ).toBe("off")
+    expect(
+      resolveViewDitherAlgorithm({
+        deviceAlgorithm: "atkinson",
+        viewName: "Now Playing (Dashboard)",
+      }),
+    ).toBe("atkinson")
+    expect(
+      resolveViewDitherAlgorithm({
+        deviceAlgorithm: "floyd-steinberg",
+        viewName: "Photo Frame (Agenda)",
+      }),
+    ).toBe("floyd-steinberg")
+  })
+
+  test("planFrame passes threshold to renderDevice for Clock (Agenda) on software-dithered devices and preserves off and Now Playing", async () => {
+    const {
+      pushController,
+      deviceConfigStore,
+      currentView,
+      renderedDitherAlgorithms,
+    } = makeController({ activeView: "Clock (Agenda)" })
+
+    deviceConfigStore.setDitherAlgorithm({
+      deviceId: IMPRESSION_DEVICE.id,
+      algorithm: "atkinson",
+    })
+    await pushController.renderDevice(IMPRESSION_DEVICE.id)
+
+    currentView.value = "Now Playing (Dashboard)"
+    await pushController.renderDevice(IMPRESSION_DEVICE.id)
+
+    currentView.value = "Clock (Agenda)"
+    deviceConfigStore.setDitherAlgorithm({
+      deviceId: IMPRESSION_DEVICE.id,
+      algorithm: "off",
+    })
+    await pushController.renderDevice(IMPRESSION_DEVICE.id)
+
+    expect(renderedDitherAlgorithms).toEqual([
+      "threshold",
+      "atkinson",
+      "off",
     ])
   })
 })

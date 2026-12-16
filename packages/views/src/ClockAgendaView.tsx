@@ -1,5 +1,19 @@
 /** @jsxRuntime automatic @jsxImportSource react */
+import { WEATHER_MARK_SHAPES } from "@castkit/shared/viewData/weatherMarks"
 import type { CSSProperties } from "react"
+import {
+  buildSmoothAreaPath,
+  buildSmoothLinePath,
+  type ChartPoint,
+  type ClockAgendaForecast,
+  deriveHeaderDateParts,
+  FORECAST_MIN_HEIGHT,
+  FORECAST_MIN_WIDTH,
+  MAX_FORECAST_CHART_HOURS,
+  RAIN_CHANCE_SHOWN_FROM,
+  selectForecastLabelIndices,
+  splitClockTimeSegments,
+} from "./clockAgendaForecast.ts"
 import { getToneRoles } from "./toneRoles.ts"
 import type { PanelViewProps } from "./viewProps.ts"
 import {
@@ -45,11 +59,22 @@ export type ClockAgendaEvent = {
 export type ClockAgendaViewProps = PanelViewProps & {
   time: string
   date: string
+  /** Optional 3-letter uppercase weekday for the header pill (e.g. "MON"). */
+  weekdayShort?: string
+  /** Optional short date label beside the weekday pill (e.g. "Dec 14"). */
+  shortDate?: string
   temperatureText?: string
   conditionText?: string
+  /** Optional daily + hourly forecast rendered on large panels (>= 640x400). */
+  forecast?: ClockAgendaForecast
   /** Upcoming events, already sorted and sliced to the panel's budget. */
   events: readonly ClockAgendaEvent[]
 }
+
+export type {
+  ClockAgendaForecast,
+  ClockAgendaForecastHour,
+} from "./clockAgendaForecast.ts"
 
 const COMPACT_PANEL_MAX_HEIGHT = 200
 
@@ -77,8 +102,11 @@ export const ClockAgendaView = ({
   colorMode,
   time,
   date,
+  weekdayShort,
+  shortDate,
   temperatureText,
   conditionText,
+  forecast,
   events,
 }: ClockAgendaViewProps) => {
   const tones = getToneRoles({ colorMode })
@@ -93,6 +121,820 @@ export const ClockAgendaView = ({
   const horizontalPadding = Math.round(width * 0.04)
   const availableWidth = width - horizontalPadding * 2
   const readableFloor = READABLE_FONT_FLOOR_PX[colorMode]
+
+  const isForecastLayout =
+    width >= FORECAST_MIN_WIDTH &&
+    height >= FORECAST_MIN_HEIGHT &&
+    forecast !== undefined &&
+    forecast.hours.length >= 2
+
+  if (isForecastLayout) {
+    const isSixteenGray = colorMode === "grayscale"
+    const isFourGray = colorMode === "grayscale4"
+    const isMonochrome = colorMode === "monochrome"
+    const isOutlinedBars =
+      isMonochrome || colorMode === "spectra6"
+    const subtleRule = tones.rule ?? tones.ink
+    const areaFill = isSixteenGray ? "#DDDDDD" : "none"
+    const barFill = isSixteenGray
+      ? "#CCCCCC"
+      : isFourGray
+        ? "#909090"
+        : "none"
+
+    const topPadding = Math.round(height * 0.024)
+    const bottomBreathingRoom = Math.round(height * 0.02)
+    const fittedForecastTime = fitText({
+      baseFontSize: Math.round(height * 0.212),
+      minimumFontSize: readableFloor,
+      availableWidth: Math.round(availableWidth * 0.56),
+      text: time,
+    })
+    const headerHeight = Math.max(
+      fittedForecastTime.fontSize,
+      Math.round(height * 0.19),
+    )
+    const headerDividerCost = 10
+    const headerBottomGap = Math.round(
+      height * (hasEvents ? 0.02 : 0.045),
+    )
+    const middleHeight = Math.round(
+      height * (hasEvents ? 0.34 : 0.46),
+    )
+    const forecastAgendaGap = Math.round(height * 0.022)
+    const forecastEventFontSize = Math.round(height * 0.056)
+    const forecastEventRowGap = Math.round(height * 0.008)
+    const forecastRowPaddingVertical = Math.round(
+      height * 0.006,
+    )
+    const forecastRowPaddingHorizontal = Math.round(
+      width * 0.009,
+    )
+    const forecastMarkerWidth = Math.max(
+      4,
+      Math.round(width * 0.006),
+    )
+    const forecastEventRowHeight =
+      forecastEventRowGap +
+      forecastRowPaddingVertical * 2 +
+      Math.ceil(forecastEventFontSize * EVENT_LINE_HEIGHT)
+    const usedHeight =
+      topPadding +
+      headerHeight +
+      headerDividerCost +
+      headerBottomGap +
+      middleHeight +
+      forecastAgendaGap +
+      8
+    const visibleForecastEvents = events.slice(
+      0,
+      countRowsThatFit({
+        availableHeight:
+          height - usedHeight - bottomBreathingRoom,
+        rowHeight: forecastEventRowHeight,
+      }),
+    )
+    const hasVisibleForecastEvents =
+      visibleForecastEvents.length > 0
+
+    const forecastEventTimeWidth = Math.ceil(
+      forecastEventFontSize * EVENT_TIME_COLUMN_EM,
+    )
+    const forecastSummaryGap = Math.round(width * 0.018)
+    const forecastSummaryMaxWidth = Math.max(
+      0,
+      availableWidth -
+        forecastMarkerWidth -
+        forecastRowPaddingHorizontal * 2 -
+        forecastEventTimeWidth -
+        forecastSummaryGap,
+    )
+
+    const { weekdayPill, dateLabel } =
+      deriveHeaderDateParts({
+        date,
+        weekdayShort,
+        shortDate,
+      })
+    const timeSegments = splitClockTimeSegments(time)
+    const pillFontSize = Math.max(
+      readableFloor,
+      Math.round(height * 0.044),
+    )
+    const headerDateFontSize = Math.round(height * 0.088)
+
+    // Left hero weather + Low-High thermometer range bar
+    const leftColumnWidth = Math.round(
+      availableWidth * 0.31,
+    )
+    const rightColumnWidth =
+      availableWidth - leftColumnWidth - 20
+    const heroTemperatureSize = Math.round(height * 0.135)
+    const heroConditionSize = Math.max(
+      readableFloor,
+      Math.round(height * 0.048),
+    )
+    const heroRangeFontSize = Math.max(
+      readableFloor,
+      Math.round(height * 0.042),
+    )
+    const heroIconSize = Math.round(height * 0.105)
+    const conditionShapes = forecast.condition
+      ? WEATHER_MARK_SHAPES[forecast.condition]
+      : undefined
+    const rangeSpan = Math.max(
+      1,
+      forecast.highTemperature - forecast.lowTemperature,
+    )
+    const clampedRangeFraction = Math.max(
+      0,
+      Math.min(
+        1,
+        (forecast.currentTemperature -
+          forecast.lowTemperature) /
+          rangeSpan,
+      ),
+    )
+    const rangeTrackWidth = Math.max(
+      44,
+      leftColumnWidth - Math.round(width * 0.145),
+    )
+    const rangeDotRadius = Math.max(
+      5,
+      Math.round(height * 0.012),
+    )
+    const rangeTrackHeight = Math.max(
+      6,
+      Math.round(height * 0.016),
+    )
+    const rangeDotLeft = Math.round(
+      clampedRangeFraction *
+        Math.max(0, rangeTrackWidth - rangeDotRadius * 2),
+    )
+
+    // Right dual-track chart: temperature curve above, rain bars below when >= 20%
+    const chartHours = forecast.hours.slice(
+      0,
+      MAX_FORECAST_CHART_HOURS,
+    )
+    const peakRainProbability = chartHours.reduce(
+      (highest, hour) =>
+        Math.max(
+          highest,
+          hour.precipitationProbability ?? 0,
+        ),
+      0,
+    )
+    const hasRain =
+      peakRainProbability >= RAIN_CHANCE_SHOWN_FROM
+    const smallLabelFontSize = Math.max(
+      readableFloor,
+      Math.round(height * 0.042),
+    )
+    const chartTempFontSize = Math.max(
+      readableFloor,
+      Math.round(height * 0.048),
+    )
+    const rainLabelFontSize = Math.max(
+      readableFloor,
+      Math.round(height * 0.036),
+    )
+
+    const svgWidth = rightColumnWidth
+    const svgHeight = middleHeight
+    const bottomAxisHeight = smallLabelFontSize + 8
+    const rainTrackHeight = hasRain
+      ? Math.round(middleHeight * 0.27)
+      : 0
+    const trackGapHeight = hasRain
+      ? rainLabelFontSize + 8
+      : 0
+    const rainBaselineY = svgHeight - bottomAxisHeight
+    const tempBaselineY =
+      rainBaselineY - rainTrackHeight - trackGapHeight
+    const curveTopY = chartTempFontSize + 10
+    const curveBottomY = Math.max(
+      curveTopY + 14,
+      tempBaselineY - 12,
+    )
+    const curveSpanY = Math.max(
+      14,
+      curveBottomY - curveTopY,
+    )
+
+    const plottedTemperatures = chartHours.map(
+      (hour) => hour.temperature,
+    )
+    const minimumTemp = Math.min(...plottedTemperatures)
+    const maximumTemp = Math.max(...plottedTemperatures)
+    const temperatureSpan = Math.max(
+      2,
+      maximumTemp - minimumTemp,
+    )
+    const horizontalPlotInset = Math.round(svgWidth * 0.055)
+    const plotWidth = Math.max(
+      1,
+      svgWidth - horizontalPlotInset * 2,
+    )
+    const stepX =
+      chartHours.length > 1
+        ? plotWidth / (chartHours.length - 1)
+        : 0
+    const chartPoints: readonly ChartPoint[] =
+      chartHours.map((hour, index) => ({
+        coordinateX: horizontalPlotInset + index * stepX,
+        coordinateY:
+          curveTopY +
+          (1 -
+            (hour.temperature - minimumTemp) /
+              temperatureSpan) *
+            curveSpanY,
+      }))
+    const labeledIndices = selectForecastLabelIndices(
+      chartHours.length,
+    )
+    const rainBarWidth = Math.max(
+      8,
+      Math.min(
+        28,
+        Math.round(horizontalPlotInset * 1.6),
+        Math.round(
+          (plotWidth / Math.max(1, chartHours.length)) *
+            0.56,
+        ),
+        Math.round(stepX * 0.56),
+      ),
+    )
+    const labelBoxWidth = 64
+
+    const buildForecastEventRowStyle = (
+      isNextEvent: boolean,
+    ): CSSProperties => ({
+      display: "flex",
+      flexDirection: "row",
+      alignItems: "baseline",
+      marginTop: forecastEventRowGap,
+      paddingTop: forecastRowPaddingVertical,
+      paddingBottom: forecastRowPaddingVertical,
+      paddingLeft: forecastRowPaddingHorizontal,
+      paddingRight: forecastRowPaddingHorizontal,
+      borderLeftWidth: forecastMarkerWidth,
+      borderLeftStyle: "solid",
+      borderLeftColor: !isNextEvent
+        ? tones.paper
+        : (tones.band ?? tones.ink),
+      ...(isNextEvent && tones.band !== null
+        ? {
+            backgroundColor: tones.band,
+            borderRadius: Math.round(height * 0.012),
+          }
+        : {}),
+    })
+
+    return (
+      <div
+        style={{
+          ...buildPanelRootStyle({
+            width,
+            height,
+            colorMode,
+          }),
+          alignItems: "center",
+          justifyContent: hasVisibleForecastEvents
+            ? "flex-start"
+            : "center",
+          paddingTop: hasVisibleForecastEvents
+            ? topPadding
+            : 0,
+          paddingLeft: horizontalPadding,
+          paddingRight: horizontalPadding,
+        }}
+      >
+        {/* Header: Time left (gray punctuation on gray panels), black weekday pill + date right */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            width: availableWidth,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              width: availableWidth,
+              height: headerHeight,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "baseline",
+                fontSize: fittedForecastTime.fontSize,
+                letterSpacing:
+                  fittedForecastTime.letterSpacing,
+                fontWeight: 700,
+                lineHeight: 1,
+                whiteSpace: "nowrap",
+                color: tones.anchor,
+              }}
+            >
+              {timeSegments.map((segment) => (
+                <span
+                  key={segment.role}
+                  style={{
+                    color: segment.isSecondary
+                      ? tones.secondaryText
+                      : tones.anchor,
+                  }}
+                >
+                  {segment.text}
+                </span>
+              ))}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
+              {weekdayPill !== "" ? (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    paddingLeft: Math.round(width * 0.016),
+                    paddingRight: Math.round(width * 0.016),
+                    paddingTop: Math.round(height * 0.014),
+                    paddingBottom: Math.round(
+                      height * 0.014,
+                    ),
+                    borderRadius: Math.round(height * 0.02),
+                    backgroundColor: tones.ink,
+                    color: tones.paper,
+                    fontSize: pillFontSize,
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    letterSpacing: "0.08em",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {weekdayPill}
+                </div>
+              ) : null}
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: headerDateFontSize,
+                  fontWeight: 700,
+                  lineHeight: 1,
+                  whiteSpace: "nowrap",
+                  color: tones.secondaryText,
+                  marginLeft:
+                    weekdayPill !== ""
+                      ? Math.round(width * 0.018)
+                      : 0,
+                }}
+              >
+                {dateLabel}
+              </div>
+            </div>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              width: availableWidth,
+              height: 2,
+              backgroundColor: subtleRule,
+              marginTop: 8,
+            }}
+          />
+        </div>
+
+        {/* Middle band: current weather + range bar left, dual-track temp & rain graph right */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            width: availableWidth,
+            height: middleHeight,
+            marginTop: headerBottomGap,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              alignItems: "flex-start",
+              width: leftColumnWidth,
+              height: middleHeight,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
+              {conditionShapes ? (
+                <svg
+                  width={heroIconSize}
+                  height={heroIconSize}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke={tones.ink}
+                  strokeWidth={2.1}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  {conditionShapes.map((shape) => (
+                    <path
+                      key={shape.pathData}
+                      d={shape.pathData}
+                      transform={shape.transform}
+                      strokeWidth={shape.strokeWidth}
+                    />
+                  ))}
+                </svg>
+              ) : null}
+              {hasTemperature ? (
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: heroTemperatureSize,
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    whiteSpace: "nowrap",
+                    color: tones.anchor,
+                    marginLeft: conditionShapes ? 10 : 0,
+                  }}
+                >
+                  {temperatureText}
+                </div>
+              ) : null}
+            </div>
+            {hasCondition ? (
+              <div
+                style={{
+                  display: "block",
+                  fontSize: heroConditionSize,
+                  fontWeight: 700,
+                  lineHeight: 1.1,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  maxWidth: leftColumnWidth,
+                  color: tones.secondaryText,
+                  marginTop: Math.round(height * 0.02),
+                }}
+              >
+                {conditionText}
+              </div>
+            ) : null}
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                marginTop: Math.round(height * 0.022),
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: heroRangeFontSize,
+                  fontWeight: 700,
+                  lineHeight: 1,
+                  whiteSpace: "nowrap",
+                  color: tones.secondaryText,
+                }}
+              >
+                {forecast.lowText}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  position: "relative",
+                  alignItems: "center",
+                  width: rangeTrackWidth,
+                  height: rangeDotRadius * 2,
+                  marginLeft: 8,
+                  marginRight: 8,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    width: rangeTrackWidth,
+                    height: rangeTrackHeight,
+                    borderRadius: rangeTrackHeight,
+                    backgroundColor: subtleRule,
+                  }}
+                />
+                <div
+                  style={{
+                    display: "flex",
+                    position: "absolute",
+                    left: rangeDotLeft,
+                    top: 0,
+                    width: rangeDotRadius * 2,
+                    height: rangeDotRadius * 2,
+                    borderRadius: rangeDotRadius * 2,
+                    backgroundColor: tones.ink,
+                  }}
+                />
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: heroRangeFontSize,
+                  fontWeight: 700,
+                  lineHeight: 1,
+                  whiteSpace: "nowrap",
+                  color: tones.ink,
+                }}
+              >
+                {forecast.highText}
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              position: "relative",
+              width: svgWidth,
+              height: svgHeight,
+            }}
+          >
+            <svg
+              width={svgWidth}
+              height={svgHeight}
+              viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+              style={{
+                position: "absolute",
+                left: 0,
+                top: 0,
+              }}
+              aria-hidden="true"
+            >
+              {isSixteenGray ? (
+                <path
+                  d={buildSmoothAreaPath({
+                    points: chartPoints,
+                    baselineY: tempBaselineY,
+                  })}
+                  fill={areaFill}
+                />
+              ) : null}
+              <line
+                x1={0}
+                y1={tempBaselineY}
+                x2={svgWidth}
+                y2={tempBaselineY}
+                stroke={subtleRule}
+                strokeWidth={2}
+              />
+              <path
+                d={buildSmoothLinePath(chartPoints)}
+                fill="none"
+                stroke={tones.ink}
+                strokeWidth={4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {labeledIndices.map((index) => {
+                const point = chartPoints[index]
+                if (!point) {
+                  return null
+                }
+                return (
+                  <circle
+                    key={`dot-${index}`}
+                    cx={point.coordinateX}
+                    cy={point.coordinateY}
+                    r={5}
+                    fill={tones.ink}
+                  />
+                )
+              })}
+              {hasRain ? (
+                <g>
+                  {chartHours.map((hour, index) => {
+                    const rainProbability =
+                      hour.precipitationProbability ?? 0
+                    const point = chartPoints[index]
+                    if (
+                      rainProbability <
+                        RAIN_CHANCE_SHOWN_FROM ||
+                      !point
+                    ) {
+                      return null
+                    }
+                    const barHeight = Math.max(
+                      5,
+                      Math.round(
+                        (rainProbability / 100) *
+                          (rainTrackHeight - 6),
+                      ),
+                    )
+                    const barX = Math.max(
+                      0,
+                      Math.min(
+                        svgWidth - rainBarWidth,
+                        point.coordinateX -
+                          rainBarWidth / 2,
+                      ),
+                    )
+                    return (
+                      <rect
+                        key={`rain-${hour.hourText}-${point.coordinateX.toFixed(1)}`}
+                        x={barX}
+                        y={rainBaselineY - barHeight}
+                        width={rainBarWidth}
+                        height={barHeight}
+                        rx={2}
+                        fill={barFill}
+                        stroke={
+                          isOutlinedBars
+                            ? tones.ink
+                            : "none"
+                        }
+                        strokeWidth={
+                          isOutlinedBars ? 1.5 : 0
+                        }
+                      />
+                    )
+                  })}
+                  <line
+                    x1={0}
+                    y1={rainBaselineY}
+                    x2={svgWidth}
+                    y2={rainBaselineY}
+                    stroke={subtleRule}
+                    strokeWidth={2}
+                  />
+                </g>
+              ) : null}
+            </svg>
+            {labeledIndices.map((index) => {
+              const hour = chartHours[index]
+              const point = chartPoints[index]
+              if (!hour || !point) {
+                return null
+              }
+              const rainProbability =
+                hour.precipitationProbability ?? 0
+              const hasRainLabel =
+                hasRain &&
+                rainProbability >= RAIN_CHANCE_SHOWN_FROM
+              return (
+                <div
+                  key={`stop-${index}-${hour.hourText}`}
+                  style={{ display: "flex" }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: chartTempFontSize,
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      whiteSpace: "nowrap",
+                      color: tones.ink,
+                      position: "absolute",
+                      left:
+                        point.coordinateX -
+                        labelBoxWidth / 2,
+                      top: Math.max(
+                        0,
+                        point.coordinateY -
+                          chartTempFontSize -
+                          8,
+                      ),
+                      width: labelBoxWidth,
+                      justifyContent: "center",
+                    }}
+                  >
+                    {hour.temperatureText}
+                  </div>
+                  {hasRainLabel ? (
+                    <div
+                      style={{
+                        display: "flex",
+                        fontSize: rainLabelFontSize,
+                        fontWeight: 700,
+                        lineHeight: 1,
+                        whiteSpace: "nowrap",
+                        color: tones.secondaryText,
+                        position: "absolute",
+                        left:
+                          point.coordinateX -
+                          labelBoxWidth / 2,
+                        top: tempBaselineY + 4,
+                        width: labelBoxWidth,
+                        justifyContent: "center",
+                      }}
+                    >
+                      {`${rainProbability}%`}
+                    </div>
+                  ) : null}
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: smallLabelFontSize,
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      whiteSpace: "nowrap",
+                      color: tones.secondaryText,
+                      position: "absolute",
+                      left:
+                        point.coordinateX -
+                        labelBoxWidth / 2,
+                      top: rainBaselineY + 6,
+                      width: labelBoxWidth,
+                      justifyContent: "center",
+                    }}
+                  >
+                    {hour.hourText}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Open unboxed editorial agenda */}
+        {!hasVisibleForecastEvents ? null : (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "stretch",
+              width: availableWidth,
+              marginTop: forecastAgendaGap,
+              paddingTop: 6,
+              borderTopWidth: 2,
+              borderTopStyle: "solid",
+              borderTopColor: subtleRule,
+            }}
+          >
+            {visibleForecastEvents.map(
+              (event, eventIndex) => (
+                <div
+                  key={`${event.timeText}-${event.summary}`}
+                  style={buildForecastEventRowStyle(
+                    eventIndex === 0,
+                  )}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: forecastEventFontSize,
+                      fontWeight: 700,
+                      lineHeight: EVENT_LINE_HEIGHT,
+                      whiteSpace: "nowrap",
+                      color: tones.label,
+                      width: forecastEventTimeWidth,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {event.timeText}
+                  </div>
+                  <div
+                    style={{
+                      display: "block",
+                      fontSize: forecastEventFontSize,
+                      fontWeight: 700,
+                      lineHeight: EVENT_LINE_HEIGHT,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      minWidth: 0,
+                      maxWidth: forecastSummaryMaxWidth,
+                      marginLeft: forecastSummaryGap,
+                      color: tones.ink,
+                    }}
+                  >
+                    {event.summary}
+                  </div>
+                </div>
+              ),
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   // With an event present the time cedes height to the agenda; without one the
   // proportions match ClockWeatherView. On the compact pHAT the time shrinks
