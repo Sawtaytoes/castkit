@@ -337,3 +337,73 @@ test("opens focus when clicking a metric bar, keeps CPU temp tile neutral during
     within(poolRow as HTMLElement).getByText(/degraded/),
   ).toBeVisible()
 })
+
+test("overrides stale host updatedAt on focus sub-readings, keeps fresh relative labels non-stale, ignores blank labels, and keeps offline CPU temperature tiles neutral", async () => {
+  const user = userEvent.setup()
+  const staleTime = Date.parse("2026-12-16T13:45:00Z")
+  const fixture = createServersHealthyFixture(now)
+  const staleLiveHost = {
+    ...fixture.hosts[0],
+    updatedAt: new Date(staleTime).toISOString(),
+    ageLabel: "live · 8:30 AM",
+    power: {
+      watts: 351,
+      methodLabel: "IPMI",
+      ageLabel: "live · 8:30 AM",
+    },
+    temperatureC: 66,
+    temperatureAgeLabel: "live · 8:30 AM",
+  }
+  const offlineHotHost = {
+    ...fixture.hosts[1],
+    isOffline: true,
+    offlineLabel: "Off",
+    temperatureC: 94,
+    temperatureAgeLabel: "2m ago",
+    ageLabel: "   ",
+  }
+
+  renderInsidePanel(
+    <ServersView
+      data={{ hosts: [staleLiveHost, offlineHotHost] }}
+      settings={{ presentation: "overview" }}
+      now={now}
+    />,
+  )
+
+  await user.click(
+    screen.getByRole("button", {
+      name: "Inspect Primary NAS",
+    }),
+  )
+  const powerTile = screen
+    .getByText("Power")
+    .closest(".servers-stat-tile")
+  expect(powerTile).not.toBeNull()
+  expect(
+    within(powerTile as HTMLElement).getByText("46m ago"),
+  ).toHaveAttribute("data-stale", "true")
+  const tempTile = screen
+    .getByText("CPU temperature")
+    .closest(".servers-stat-tile")
+  expect(tempTile).not.toBeNull()
+  expect(
+    within(tempTile as HTMLElement).getByText("46m ago"),
+  ).toHaveAttribute("data-stale", "true")
+
+  await user.click(
+    screen.getByRole("button", { name: "Backup NAS" }),
+  )
+  const offlineTempTile = screen
+    .getByText("CPU temperature")
+    .closest(".servers-stat-tile")
+  expect(offlineTempTile).not.toBeNull()
+  expect(
+    offlineTempTile?.getAttribute("data-level"),
+  ).toBeNull()
+  expect(
+    within(offlineTempTile as HTMLElement).getByText(
+      "2m ago",
+    ),
+  ).toHaveAttribute("data-stale", "false")
+})

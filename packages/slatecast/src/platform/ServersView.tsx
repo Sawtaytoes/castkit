@@ -29,6 +29,39 @@ const MAX_COMPACT_ALERT_ROWS = 4
 const PRIMARY_WARM_THRESHOLD = 15
 const SECONDARY_WARM_THRESHOLD = 15
 
+const isAgeLabelStale = (
+  label: string,
+  staleWatchMinutes: number,
+) => {
+  const normalized = label.toLowerCase()
+  if (
+    normalized.startsWith("live") ||
+    normalized.startsWith("simulated") ||
+    normalized === "just now"
+  ) {
+    return false
+  }
+  const secondsMatch = /^(\d+)\s*s(?:\b|ec)/i.exec(
+    normalized,
+  )
+  if (secondsMatch) {
+    return Number(secondsMatch[1]) / 60 >= staleWatchMinutes
+  }
+  const minutesMatch = /^(\d+)\s*m(?:\b|in)/i.exec(
+    normalized,
+  )
+  if (minutesMatch) {
+    return Number(minutesMatch[1]) >= staleWatchMinutes
+  }
+  const hoursMatch = /^(\d+)\s*h(?:\b|r|our)/i.exec(
+    normalized,
+  )
+  if (hoursMatch) {
+    return Number(hoursMatch[1]) * 60 >= staleWatchMinutes
+  }
+  return true
+}
+
 const formatAge = ({
   ageLabel,
   updatedAt,
@@ -40,6 +73,7 @@ const formatAge = ({
   now: number
   staleWatchMinutes: number
 }) => {
+  const trimmedLabel = ageLabel?.trim() || undefined
   if (updatedAt) {
     const parsed = Date.parse(updatedAt)
     if (!Number.isNaN(parsed)) {
@@ -48,6 +82,15 @@ const formatAge = ({
         (now - parsed) / 60_000,
       )
       if (ageMinutes >= staleWatchMinutes) {
+        if (
+          trimmedLabel &&
+          isAgeLabelStale(trimmedLabel, staleWatchMinutes)
+        ) {
+          return {
+            text: trimmedLabel,
+            isStale: true,
+          }
+        }
         const roundedMinutes = Math.round(ageMinutes)
         return {
           text:
@@ -57,10 +100,13 @@ const formatAge = ({
           isStale: true,
         }
       }
-      if (ageLabel) {
+      if (trimmedLabel) {
         return {
-          text: ageLabel,
-          isStale: false,
+          text: trimmedLabel,
+          isStale: isAgeLabelStale(
+            trimmedLabel,
+            staleWatchMinutes,
+          ),
         }
       }
       return {
@@ -72,13 +118,13 @@ const formatAge = ({
       }
     }
   }
-  if (ageLabel) {
-    const normalized = ageLabel.trim().toLowerCase()
+  if (trimmedLabel) {
     return {
-      text: ageLabel,
-      isStale:
-        !normalized.startsWith("live") &&
-        !normalized.startsWith("simulated"),
+      text: trimmedLabel,
+      isStale: isAgeLabelStale(
+        trimmedLabel,
+        staleWatchMinutes,
+      ),
     }
   }
   return undefined
@@ -485,6 +531,7 @@ const HostFocusView = ({
   const cpuTempWatchC =
     host.cpuTempWatchC ?? thresholds.cpuTempWatchC
   const cpuTempIssueLevel =
+    host.isOffline === true ||
     host.temperatureC === undefined
       ? undefined
       : host.temperatureC >= cpuTempAttentionC
@@ -500,17 +547,13 @@ const HostFocusView = ({
   })
   const powerAge = formatAge({
     ageLabel: host.power?.ageLabel,
-    updatedAt:
-      host.power?.updatedAt ??
-      (host.power?.ageLabel ? undefined : host.updatedAt),
+    updatedAt: host.power?.updatedAt ?? host.updatedAt,
     now,
     staleWatchMinutes: thresholds.staleWatchMinutes,
   })
   const tempAge = formatAge({
     ageLabel: host.temperatureAgeLabel,
-    updatedAt: host.temperatureAgeLabel
-      ? undefined
-      : host.updatedAt,
+    updatedAt: host.updatedAt,
     now,
     staleWatchMinutes: thresholds.staleWatchMinutes,
   })
