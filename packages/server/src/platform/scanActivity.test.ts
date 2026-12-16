@@ -209,3 +209,81 @@ test("a cancelled timer's undo window refreshes targets when it closes", () => {
   expect(onExpire).toHaveBeenCalledTimes(1)
   activity.dispose()
 })
+
+test("a quiet servers.v1 channel triggers onExpire at Watch and Attention staleness thresholds", () => {
+  vi.useFakeTimers()
+  const startMs = Date.parse("2026-12-16T14:00:00Z")
+  vi.setSystemTime(startMs)
+  const onExpire = vi.fn()
+  const serversView: ViewDefinition = {
+    ...view,
+    id: "activity",
+    panels: [
+      {
+        id: "servers-alerts",
+        specId: "servers",
+        bindings: { data: "servers/live" },
+        settings: {
+          presentation: "alerts",
+          staleWatchMinutes: 15,
+          staleAttentionMinutes: 30,
+        },
+      },
+    ],
+  }
+  const activity = createScanActivity({
+    getViews: () => [serversView],
+    onExpire,
+  })
+  const makeSnapshot = (
+    updatedAtMs: number,
+  ): ChannelSnapshot => ({
+    id: "servers/live",
+    type: "servers.v1",
+    status: "ready",
+    data: {
+      hosts: [
+        {
+          id: "nas-primary",
+          name: "Primary NAS",
+          group: "Servers",
+          updatedAt: new Date(updatedAtMs).toISOString(),
+        },
+        {
+          id: "workstation-off",
+          name: "Workstation",
+          group: "PCs",
+          isOffline: true,
+          updatedAt: new Date(
+            updatedAtMs - 10 * 60_000,
+          ).toISOString(),
+        },
+      ],
+    },
+  })
+
+  activity.observe(makeSnapshot(startMs))
+  vi.advanceTimersByTime(15 * 60_000 - 1)
+  expect(onExpire).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1)
+  expect(onExpire).toHaveBeenCalledTimes(1)
+
+  vi.advanceTimersByTime(15 * 60_000 - 1)
+  expect(onExpire).toHaveBeenCalledTimes(1)
+  vi.advanceTimersByTime(1)
+  expect(onExpire).toHaveBeenCalledTimes(2)
+
+  // A fresh publish replaces old timers and resets staleness deadlines.
+  const refreshedMs = Date.now()
+  activity.observe(makeSnapshot(refreshedMs))
+  vi.advanceTimersByTime(10 * 60_000)
+  activity.observe(makeSnapshot(Date.now()))
+  vi.advanceTimersByTime(10 * 60_000)
+  expect(onExpire).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(5 * 60_000)
+  expect(onExpire).toHaveBeenCalledTimes(3)
+
+  activity.dispose()
+  vi.advanceTimersByTime(30 * 60_000)
+  expect(onExpire).toHaveBeenCalledTimes(3)
+})

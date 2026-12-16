@@ -629,6 +629,19 @@ const evaluateAlertAndPowerIssues = (host: ServerHost) => {
     .concat(upsIssues)
 }
 
+const readMonitoredHostUpdatedAt = (host: ServerHost) => {
+  if (
+    host.isOffline === true ||
+    host.isStaleMonitored === false ||
+    (host.isNotReporting === true &&
+      host.isPartialReporting !== true) ||
+    !host.updatedAt
+  ) {
+    return Number.NaN
+  }
+  return Date.parse(host.updatedAt)
+}
+
 const evaluateFreshnessIssues = ({
   host,
   thresholds,
@@ -639,15 +652,8 @@ const evaluateFreshnessIssues = ({
   nowMs?: number
 }) => {
   const parsedUpdatedAt =
-    nowMs !== undefined &&
-    host.isOffline !== true &&
-    host.isStaleMonitored !== false &&
-    !(
-      host.isNotReporting === true &&
-      host.isPartialReporting !== true
-    ) &&
-    host.updatedAt
-      ? Date.parse(host.updatedAt)
+    nowMs !== undefined
+      ? readMonitoredHostUpdatedAt(host)
       : Number.NaN
   const ageMinutes =
     nowMs !== undefined && !Number.isNaN(parsedUpdatedAt)
@@ -805,3 +811,33 @@ export const hasServerAttention = ({
     thresholds: readServerThresholds(settings),
     nowMs,
   }).attentionCount > 0
+
+/** Epoch ms timestamps when monitored hosts cross Watch or Attention staleness thresholds. */
+export const getServerFreshnessDeadlines = ({
+  data,
+  thresholds = DEFAULT_SERVER_THRESHOLDS,
+}: {
+  data: ContractData["servers.v1"] | null | undefined
+  thresholds?: ServerHealthThresholds
+}) => {
+  if (!data?.hosts.length) {
+    return [] as number[]
+  }
+  const watchMs = thresholds.staleWatchMinutes * 60_000
+  const attentionMs =
+    thresholds.staleAttentionMinutes * 60_000
+  const deadlines = new Set<number>()
+  data.hosts.forEach((host) => {
+    const parsedUpdatedAt = readMonitoredHostUpdatedAt(host)
+    if (!Number.isFinite(parsedUpdatedAt)) {
+      return
+    }
+    if (watchMs > 0) {
+      deadlines.add(parsedUpdatedAt + watchMs)
+    }
+    if (attentionMs > 0) {
+      deadlines.add(parsedUpdatedAt + attentionMs)
+    }
+  })
+  return Array.from(deadlines)
+}
