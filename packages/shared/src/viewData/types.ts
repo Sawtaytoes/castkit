@@ -74,6 +74,30 @@ export const WEATHER_CONDITION_CODES = [
 export type WeatherConditionCode =
   (typeof WEATHER_CONDITION_CODES)[number]
 
+/** One hourly forecast entry pushed from Home Assistant `weather.get_forecasts`. */
+export type WeatherHourlyForecast = {
+  /** Forecast hour, epoch ms (from ISO `datetime`). */
+  startMs: number
+  /** Numeric temperature in the weather entity's unit. */
+  temperature: number
+  /** Chance of precipitation, 0–100, when present. */
+  precipitationProbability?: number
+  /** HA weather condition code, when known. */
+  condition?: WeatherConditionCode
+}
+
+/** Optional daily + hourly forecast carried beside current weather. */
+export type WeatherForecastData = {
+  /** Numeric current temperature for positioning along the daily range bar. */
+  currentTemperature: number
+  /** Today's high temperature (from `daily[0]` or derived from hourly + current). */
+  highTemperature: number
+  /** Today's low temperature (from `daily[0]` or derived from hourly + current). */
+  lowTemperature: number
+  /** Upcoming hourly forecast rows, sorted ascending by `startMs` (capped at 24). */
+  hourly: readonly WeatherHourlyForecast[]
+}
+
 /** Current-weather data for the weather-bearing views, pushed by HA. */
 export type WeatherData = {
   /** e.g. "79°" */
@@ -85,6 +109,11 @@ export type WeatherData = {
    * Absent when HA sent no condition, an unknown one, or `unavailable`.
    */
   condition?: WeatherConditionCode
+  /**
+   * Optional forecast slice parsed from HA `hourly`/`daily` forecast rows.
+   * Absent when the payload carries only current temperature and condition.
+   */
+  forecast?: WeatherForecastData
 }
 
 /** One calendar event on the agenda view, as pushed by Home Assistant. */

@@ -12,6 +12,8 @@ import {
   WEATHER_CONDITION_CODES,
   type WeatherConditionCode,
   type WeatherData,
+  type WeatherForecastData,
+  type WeatherHourlyForecast,
 } from "./types.ts"
 
 /**
@@ -214,10 +216,118 @@ const WEATHER_CONDITION_TEXT: Record<
   "windy-variant": "Windy",
 }
 
+/** Cap hourly forecast rows so a 168-hour push stays compact in memory. */
+const MAX_FORECAST_HOURS = 24
+
+const clampPrecipitationProbability = (value: unknown) => {
+  const numeric = readFiniteNumber(value)
+  if (numeric === undefined) {
+    return undefined
+  }
+  return Math.max(0, Math.min(100, Math.round(numeric)))
+}
+
+const parseWeatherForecast = ({
+  record,
+  currentTemperature,
+}: {
+  record: Record<string, unknown>
+  currentTemperature: number
+}): WeatherForecastData | undefined => {
+  const rawHourly = Array.isArray(record.hourly)
+    ? record.hourly
+    : []
+  const hourly = rawHourly
+    .map((rawEntry): WeatherHourlyForecast | null => {
+      if (
+        typeof rawEntry !== "object" ||
+        rawEntry === null
+      ) {
+        return null
+      }
+      const entry = rawEntry as Record<string, unknown>
+      const startMs = readEpochMs(
+        entry.datetime ?? entry.startMs,
+      )
+      const entryTemperature = readFiniteNumber(
+        entry.temperature,
+      )
+      if (
+        startMs === undefined ||
+        entryTemperature === undefined
+      ) {
+        return null
+      }
+      const precipitationProbability =
+        clampPrecipitationProbability(
+          entry.precipitation_probability ??
+            entry.precipitationProbability,
+        )
+      const rawCondition =
+        typeof entry.condition === "string"
+          ? entry.condition
+          : ""
+      const entryCondition = isWeatherConditionCode(
+        rawCondition,
+      )
+        ? rawCondition
+        : undefined
+      return {
+        startMs,
+        temperature: entryTemperature,
+        ...(precipitationProbability !== undefined
+          ? { precipitationProbability }
+          : {}),
+        ...(entryCondition
+          ? { condition: entryCondition }
+          : {}),
+      }
+    })
+    .filter(
+      (entry): entry is WeatherHourlyForecast =>
+        entry !== null,
+    )
+    .sort((first, second) => first.startMs - second.startMs)
+    .slice(0, MAX_FORECAST_HOURS)
+
+  if (hourly.length < 2) {
+    return undefined
+  }
+
+  const rawDaily =
+    Array.isArray(record.daily) &&
+    typeof record.daily[0] === "object" &&
+    record.daily[0] !== null
+      ? (record.daily[0] as Record<string, unknown>)
+      : undefined
+  const dailyHigh = rawDaily
+    ? readFiniteNumber(rawDaily.temperature)
+    : undefined
+  const dailyLow = rawDaily
+    ? readFiniteNumber(
+        rawDaily.templow ?? rawDaily.temperatureLow,
+      )
+    : undefined
+  const allTemperatures = hourly
+    .map((entry) => entry.temperature)
+    .concat(currentTemperature)
+  const rawHigh = dailyHigh ?? Math.max(...allTemperatures)
+  const rawLow = dailyLow ?? Math.min(...allTemperatures)
+
+  return {
+    currentTemperature,
+    highTemperature: Math.max(rawHigh, rawLow),
+    lowTemperature: Math.min(rawHigh, rawLow),
+    hourly,
+  }
+}
+
 /**
- * `{ temperature: number, condition?: string }` → weather view data, or null
- * when there is no usable temperature yet. Temperature rounding + the condition
- * text map are presentation (CastKit's job); HA sends the raw values.
+ * `{ temperature: number, condition?: string, daily?: [...], hourly?: [...] }`
+ * → weather view data, or null when there is no usable temperature yet.
+ * Temperature rounding + the condition text map are presentation (CastKit's
+ * job); HA sends the raw values. `daily` and `hourly` match Home Assistant's
+ * `weather.get_forecasts` shape verbatim and are optional.
  */
 export const parseWeatherPayload = (
   payload: unknown,
@@ -226,8 +336,8 @@ export const parseWeatherPayload = (
     return null
   }
   const record = payload as Record<string, unknown>
-  const temperature = record.temperature
-  if (typeof temperature !== "number") {
+  const temperature = readFiniteNumber(record.temperature)
+  if (temperature === undefined) {
     return null
   }
 
@@ -238,6 +348,10 @@ export const parseWeatherPayload = (
   const conditionCode = isWeatherConditionCode(condition)
     ? condition
     : undefined
+  const forecast = parseWeatherForecast({
+    record,
+    currentTemperature: temperature,
+  })
 
   return {
     temperatureText: `${Math.round(temperature)}°`,
@@ -248,6 +362,7 @@ export const parseWeatherPayload = (
         ? ""
         : condition,
     ...(conditionCode ? { condition: conditionCode } : {}),
+    ...(forecast ? { forecast } : {}),
   }
 }
 

@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto"
+import type { DitherAlgorithm } from "@castkit/core/devices/device"
 import { MONOCHROME_PALETTE } from "@castkit/core/panels/palette"
 import type { FullColorEncoding } from "@castkit/core/pipeline/dither"
 import {
   getIsLossyEncodableView,
+  getIsTextOnlyView,
   type ViewName,
 } from "@castkit/shared/views/viewNames"
 import type { ConfiguredDevice } from "./config/env.ts"
@@ -32,6 +34,28 @@ const hashFrameKey = (value: unknown) =>
   createHash("sha256")
     .update(JSON.stringify(value))
     .digest("hex")
+
+/**
+ * Pure text and vector views quantize cleanest with `threshold` (nearest exact
+ * palette tone, zero error diffusion) on software-dithered panels. Panels whose
+ * own controller dithers (`"off"`) keep `"off"` untouched, and photo or artwork
+ * views keep the device's configured dither algorithm.
+ */
+export const resolveViewDitherAlgorithm = ({
+  deviceAlgorithm,
+  viewName,
+}: {
+  deviceAlgorithm: DitherAlgorithm
+  viewName: ViewName
+}): DitherAlgorithm => {
+  if (deviceAlgorithm === "off") {
+    return "off"
+  }
+  if (getIsTextOnlyView(viewName)) {
+    return "threshold"
+  }
+  return deviceAlgorithm
+}
 
 /** Effective image-rendering settings shared by delivery and read-only previews. */
 export type DeviceRenderSettings = {
@@ -313,24 +337,49 @@ export const createPushController = ({
     const settings = getRenderSettings(deviceId)
     if (!settings) return undefined
     const now = new Date()
+    const resolvedViewName =
+      viewName ?? deviceStore.getActiveView(deviceId)
+    const platformKey = getPlatformFrameKey?.(deviceId)
+    const isPlatformActive =
+      platformKey !== undefined ||
+      getPlatformSelection?.(deviceId) !== undefined
+    const effectiveSettings: DeviceRenderSettings =
+      isPlatformActive
+        ? settings
+        : {
+            ...settings,
+            device: {
+              ...settings.device,
+              ditherProfile: {
+                ...settings.device.ditherProfile,
+                algorithm: resolveViewDitherAlgorithm({
+                  deviceAlgorithm:
+                    settings.device.ditherProfile.algorithm,
+                  viewName: resolvedViewName,
+                }),
+              },
+            },
+          }
     const inputs = readViewInputs({
       deviceId,
-      viewName:
-        viewName ?? deviceStore.getActiveView(deviceId),
-      settings,
+      viewName: resolvedViewName,
+      settings: effectiveSettings,
     })
     const render = () =>
-      renderFrame({ settings, inputs, now })
+      renderFrame({
+        settings: effectiveSettings,
+        inputs,
+        now,
+      })
     const pixelSettings = {
       device: Object.fromEntries(
-        Object.entries(settings.device).filter(
+        Object.entries(effectiveSettings.device).filter(
           ([name]) => !IDENTITY_FIELDS.has(name),
         ),
       ),
-      margin: settings.margin,
-      adjustments: settings.adjustments,
+      margin: effectiveSettings.margin,
+      adjustments: effectiveSettings.adjustments,
     }
-    const platformKey = getPlatformFrameKey?.(deviceId)
     if (platformKey !== undefined) {
       return {
         key: hashFrameKey({ platformKey, pixelSettings }),

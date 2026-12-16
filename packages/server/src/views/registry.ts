@@ -3,7 +3,10 @@ import { compactClockTime } from "@castkit/shared/compactClockTime"
 import type { ViewName } from "@castkit/shared/views/viewNames"
 import { getIsPhotoView } from "@castkit/shared/views/viewNames"
 import { AgendaView } from "@castkit/views/AgendaView"
-import { ClockAgendaView } from "@castkit/views/ClockAgendaView"
+import {
+  type ClockAgendaForecast,
+  ClockAgendaView,
+} from "@castkit/views/ClockAgendaView"
 import { ClockView } from "@castkit/views/ClockView"
 import { ClockWeatherView } from "@castkit/views/ClockWeatherView"
 import { NowPlayingDashboard } from "@castkit/views/NowPlayingDashboard"
@@ -106,6 +109,90 @@ const formatDate = (now: Date, clock: ClockConfig) =>
           day: "numeric",
         },
   ).format(now)
+
+const formatShortHour = (now: Date, clock: ClockConfig) => {
+  if (!clock.isTwelveHour) {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: clock.timeZone,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(now)
+  }
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: clock.timeZone,
+    hour: "numeric",
+    hour12: true,
+  })
+    .format(now)
+    .replace(/[\s\u00a0\u202f]+AM$/i, "a")
+    .replace(/[\s\u00a0\u202f]+PM$/i, "p")
+}
+
+const formatHeaderDateParts = (
+  now: Date,
+  clock: ClockConfig,
+) => {
+  const weekdayShort = new Intl.DateTimeFormat("en-US", {
+    timeZone: clock.timeZone,
+    weekday: "short",
+  })
+    .format(now)
+    .slice(0, 3)
+    .toUpperCase()
+  const shortDate = clock.isNumericDate
+    ? formatDate(now, clock)
+    : new Intl.DateTimeFormat("en-US", {
+        timeZone: clock.timeZone,
+        month: "short",
+        day: "numeric",
+      }).format(now)
+  return { weekdayShort, shortDate }
+}
+
+const buildClockAgendaForecast = ({
+  weather,
+  now,
+  clock,
+}: {
+  weather?: WeatherData
+  now: Date
+  clock: ClockConfig
+}): ClockAgendaForecast | undefined => {
+  const forecast = weather?.forecast
+  if (!forecast) {
+    return undefined
+  }
+  const upcomingHours = forecast.hourly
+    .filter((entry) => entry.startMs >= now.getTime())
+    .map((entry) => ({
+      hourText: formatShortHour(
+        new Date(entry.startMs),
+        clock,
+      ),
+      temperature: entry.temperature,
+      temperatureText: `${Math.round(entry.temperature)}°`,
+      ...(entry.precipitationProbability !== undefined
+        ? {
+            precipitationProbability:
+              entry.precipitationProbability,
+          }
+        : {}),
+    }))
+  if (upcomingHours.length < 2) {
+    return undefined
+  }
+  return {
+    currentTemperature: forecast.currentTemperature,
+    ...(weather.condition
+      ? { condition: weather.condition }
+      : {}),
+    highTemperature: forecast.highTemperature,
+    lowTemperature: forecast.lowTemperature,
+    highText: `${Math.round(forecast.highTemperature)}°`,
+    lowText: `${Math.round(forecast.lowTemperature)}°`,
+    hours: upcomingHours,
+  }
+}
 
 /** `11:50p` — every character earns its place on a 250px panel. */
 const formatCompactTime = (now: Date, clock: ClockConfig) =>
@@ -257,6 +344,12 @@ export const renderViewElement = ({
   }
   if (viewName === "Clock (Agenda)") {
     const events = buildAgendaEvents()
+    const headerDateParts = isCompactClock
+      ? undefined
+      : formatHeaderDateParts(now, clock)
+    const forecast = isCompactClock
+      ? undefined
+      : buildClockAgendaForecast({ weather, now, clock })
     return createElement(ClockAgendaView, {
       ...panel,
       time: isCompactClock
@@ -265,8 +358,10 @@ export const renderViewElement = ({
       date: isCompactClock
         ? formatCompactDate(now, clock)
         : formatDate(now, clock),
+      ...(headerDateParts ?? {}),
       temperatureText: weather?.temperatureText,
       conditionText: weather?.conditionText,
+      ...(forecast ? { forecast } : {}),
       events,
     })
   }

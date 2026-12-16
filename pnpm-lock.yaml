@@ -724,6 +724,9 @@ importers:
 
   packages/views:
     dependencies:
+      '@castkit/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@charcuterie/tokens':
         specifier: ^1.11.0
         version: 1.11.0

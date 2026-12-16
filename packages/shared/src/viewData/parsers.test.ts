@@ -198,7 +198,107 @@ describe("parseWeatherPayload", () => {
     expect(
       parseWeatherPayload({ condition: "sunny" }),
     ).toBeNull()
+    expect(
+      parseWeatherPayload({ temperature: Number.NaN }),
+    ).toBeNull()
     expect(parseWeatherPayload(null)).toBeNull()
+  })
+
+  test("parses HA daily and hourly forecasts verbatim", () => {
+    const firstIso = "2026-12-14T14:00:00Z"
+    const secondIso = "2026-12-14T15:00:00Z"
+    expect(
+      parseWeatherPayload({
+        temperature: 30,
+        condition: "partlycloudy",
+        daily: [
+          {
+            temperature: 42,
+            templow: 29,
+            precipitation_probability: 60,
+          },
+        ],
+        hourly: [
+          {
+            datetime: secondIso,
+            temperature: 34,
+            precipitation_probability: 120,
+            condition: "rainy",
+          },
+          {
+            datetime: firstIso,
+            temperature: 31,
+            precipitation_probability: -5,
+            condition: "cloudy",
+          },
+          { datetime: "invalid", temperature: 99 },
+        ],
+      }),
+    ).toEqual({
+      temperatureText: "30°",
+      conditionText: "Partly cloudy",
+      condition: "partlycloudy",
+      forecast: {
+        currentTemperature: 30,
+        highTemperature: 42,
+        lowTemperature: 29,
+        hourly: [
+          {
+            startMs: Date.parse(firstIso),
+            temperature: 31,
+            precipitationProbability: 0,
+            condition: "cloudy",
+          },
+          {
+            startMs: Date.parse(secondIso),
+            temperature: 34,
+            precipitationProbability: 100,
+            condition: "rainy",
+          },
+        ],
+      },
+    })
+  })
+
+  test("derives high and low from hourly rows when daily is absent and caps at 24 hours", () => {
+    const startEpoch = Date.parse("2026-12-14T14:00:00Z")
+    const hourly = Array.from(
+      { length: 30 },
+      (_, index) => ({
+        datetime: new Date(
+          startEpoch + index * 3_600_000,
+        ).toISOString(),
+        temperature: 28 + index,
+        precipitationProbability: 25,
+      }),
+    )
+    const parsed = parseWeatherPayload({
+      temperature: 30,
+      condition: "sunny",
+      hourly,
+    })
+    expect(parsed?.forecast?.hourly).toHaveLength(24)
+    expect(parsed?.forecast?.lowTemperature).toBe(28)
+    expect(parsed?.forecast?.highTemperature).toBe(51)
+  })
+
+  test("omits forecast when fewer than two valid hourly entries arrive", () => {
+    expect(
+      parseWeatherPayload({
+        temperature: 30,
+        condition: "sunny",
+        hourly: [
+          {
+            datetime: "2026-12-14T14:00:00Z",
+            temperature: 31,
+          },
+        ],
+      }),
+    ).toEqual({
+      temperatureText: "30°",
+      conditionText: "Sunny",
+      condition: "sunny",
+    })
   })
 })
 
