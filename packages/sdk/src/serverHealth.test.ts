@@ -364,6 +364,14 @@ test("computes freshness deadlines only for monitored online reporting hosts", (
           isNotReporting: true,
           updatedAt: iso,
         }),
+        createHealthyServer({
+          id: "partial",
+          isNotReporting: true,
+          isPartialReporting: true,
+          updatedAt: new Date(
+            baseMs + 60_000,
+          ).toISOString(),
+        }),
       ],
     },
     thresholds: readServerThresholds({
@@ -373,5 +381,27 @@ test("computes freshness deadlines only for monitored online reporting hosts", (
   })
   expect(
     deadlines.toSorted((first, second) => first - second),
-  ).toEqual([baseMs + 10 * 60_000, baseMs + 25 * 60_000])
+  ).toEqual([
+    baseMs + 10 * 60_000,
+    baseMs + 11 * 60_000,
+    baseMs + 25 * 60_000,
+    baseMs + 26 * 60_000,
+  ])
+
+  expect(
+    getServerFreshnessDeadlines({
+      data: {
+        hosts: [
+          createHealthyServer({
+            id: "monitored",
+            updatedAt: iso,
+          }),
+        ],
+      },
+      thresholds: readServerThresholds({
+        staleWatchMinutes: 1e305,
+        staleAttentionMinutes: 1.00001,
+      }),
+    }),
+  ).toEqual([baseMs + Math.ceil(1.00001 * 60_000)])
 })

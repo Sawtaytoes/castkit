@@ -827,16 +827,22 @@ export const getServerFreshnessDeadlines = ({
   const attentionMs =
     thresholds.staleAttentionMinutes * 60_000
   const deadlines = new Set<number>()
+  const addDeadline = (atMs: number) => {
+    const ceiled = Math.ceil(atMs)
+    if (Number.isFinite(ceiled)) {
+      deadlines.add(ceiled)
+    }
+  }
   data.hosts.forEach((host) => {
     const parsedUpdatedAt = readMonitoredHostUpdatedAt(host)
     if (!Number.isFinite(parsedUpdatedAt)) {
       return
     }
-    if (watchMs > 0) {
-      deadlines.add(parsedUpdatedAt + watchMs)
+    if (Number.isFinite(watchMs) && watchMs > 0) {
+      addDeadline(parsedUpdatedAt + watchMs)
     }
-    if (attentionMs > 0) {
-      deadlines.add(parsedUpdatedAt + attentionMs)
+    if (Number.isFinite(attentionMs) && attentionMs > 0) {
+      addDeadline(parsedUpdatedAt + attentionMs)
     }
   })
   return Array.from(deadlines)

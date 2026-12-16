@@ -287,3 +287,52 @@ test("a quiet servers.v1 channel triggers onExpire at Watch and Attention stalen
   vi.advanceTimersByTime(30 * 60_000)
   expect(onExpire).toHaveBeenCalledTimes(3)
 })
+
+test("servers.v1 ignores overflowing thresholds and re-arms deadlines beyond MAX_TIMEOUT_MS", () => {
+  vi.useFakeTimers()
+  const startMs = Date.parse("2026-12-16T14:00:00Z")
+  vi.setSystemTime(startMs)
+  const onExpire = vi.fn()
+  const longView: ViewDefinition = {
+    ...view,
+    id: "servers-long",
+    panels: [
+      {
+        id: "servers",
+        specId: "servers",
+        bindings: { data: "servers/live" },
+        settings: {
+          staleWatchMinutes: 1e305,
+          staleAttentionMinutes: 40_000,
+        },
+      },
+    ],
+  }
+  const activity = createScanActivity({
+    getViews: () => [longView],
+    onExpire,
+  })
+  activity.observe({
+    id: "servers/live",
+    type: "servers.v1",
+    status: "ready",
+    data: {
+      hosts: [
+        {
+          id: "nas-primary",
+          name: "Primary NAS",
+          group: "Servers",
+          updatedAt: new Date(startMs).toISOString(),
+        },
+      ],
+    },
+  })
+  // 40,000 minutes = 2,400,000,000 ms > 2,147,483,647 ms (MAX_TIMEOUT_MS).
+  vi.advanceTimersByTime(2_147_483_647)
+  expect(onExpire).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(252_516_352)
+  expect(onExpire).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1)
+  expect(onExpire).toHaveBeenCalledTimes(1)
+  activity.dispose()
+})

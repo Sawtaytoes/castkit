@@ -43,29 +43,31 @@ export const createScanActivity = ({
     const scheduled = new Set<
       ReturnType<typeof setTimeout>
     >()
-    const arm = (deadline: number) => {
-      const remainingMs = deadline - now()
-      if (remainingMs <= 0) {
-        onExpire()
-        return
-      }
-      const timer = setTimeout(
-        () => {
-          scheduled.delete(timer)
-          if (deadline > now()) {
-            arm(deadline)
-            return
-          }
-          if (scheduled.size === 0) timers.delete(id)
-          onExpire()
-        },
-        Math.min(MAX_TIMEOUT_MS, remainingMs),
+    const arm = (
+      deadline: number,
+      initialRemainingMs: number,
+    ) => {
+      const delayMs = Math.min(
+        MAX_TIMEOUT_MS,
+        Math.max(1, Math.ceil(initialRemainingMs)),
       )
+      const timer = setTimeout(() => {
+        scheduled.delete(timer)
+        const remainingMs = deadline - now()
+        if (remainingMs > 0) {
+          arm(deadline, remainingMs)
+          return
+        }
+        if (scheduled.size === 0) timers.delete(id)
+        onExpire()
+      }, delayMs)
       timer.unref?.()
       scheduled.add(timer)
     }
     Array.from(deadlines).forEach((deadline) => {
-      if (deadline > now()) arm(deadline)
+      if (!Number.isFinite(deadline)) return
+      const remainingMs = deadline - now()
+      if (remainingMs > 0) arm(deadline, remainingMs)
     })
     if (scheduled.size > 0) timers.set(id, scheduled)
   }
@@ -76,6 +78,7 @@ export const createScanActivity = ({
         | ContractData["servers.v1"]
         | null
       if (!data?.hosts?.length) return
+      const currentMs = now()
       const boundaries = new Set(
         getViews()
           .flatMap((view) =>
@@ -92,7 +95,10 @@ export const createScanActivity = ({
                 : [],
             ),
           )
-          .filter((atMs) => atMs > now()),
+          .filter(
+            (atMs) =>
+              Number.isFinite(atMs) && atMs > currentMs,
+          ),
       )
       scheduleDeadlines({
         id: snapshot.id,
