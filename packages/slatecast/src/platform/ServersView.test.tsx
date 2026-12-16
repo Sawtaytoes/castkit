@@ -527,4 +527,14 @@ test("renders custom CPU Watch state, focus chart line, and boundary handling on
       .querySelector(".servers-bar")
       ?.querySelector(".servers-bar-tick"),
   ).toBeNull()
+
+  await user.click(
+    screen.getByRole("button", {
+      name: "Inspect Backup NAS",
+    }),
+  )
+  expect(screen.queryByText(/per core: Watch/)).toBeNull()
+  expect(
+    screen.getByText("1.0 per core: Attention"),
+  ).toBeVisible()
 })

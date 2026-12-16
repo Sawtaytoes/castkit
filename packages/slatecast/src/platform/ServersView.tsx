@@ -407,11 +407,15 @@ const LoadHistoryChart = ({
       ? rounded.toFixed(1)
       : String(rounded)
   }
+  const attentionY = yFor(attentionLine)
+  const attentionLabelY = Math.max(top + 11, attentionY - 6)
   const watchY = yFor(watchLine)
   const watchLabelY =
     watchY + 14 > height - bottom - 4
       ? Math.max(top + 11, watchY - 6)
       : watchY + 14
+  const isWatchLabelNearAttention =
+    Math.abs(watchLabelY - attentionLabelY) < 14
   return (
     <div class="servers-focus-panel">
       <div class="servers-focus-panel-head">
@@ -458,10 +462,19 @@ const LoadHistoryChart = ({
                 stroke-width="1.5"
               />
               <text
-                x={left + 8}
+                x={
+                  isWatchLabelNearAttention
+                    ? width - right - 8
+                    : left + 8
+                }
                 y={watchLabelY}
                 fill="var(--color-intent-warning-content)"
                 font-size="11"
+                text-anchor={
+                  isWatchLabelNearAttention
+                    ? "end"
+                    : "start"
+                }
               >
                 {formatThreshold(watchLine)} per core: Watch
               </text>
@@ -470,21 +483,21 @@ const LoadHistoryChart = ({
           <line
             x1={left}
             x2={width - right}
-            y1={yFor(attentionLine)}
-            y2={yFor(attentionLine)}
+            y1={attentionY}
+            y2={attentionY}
             stroke="var(--color-intent-danger-solid)"
             stroke-dasharray="5 4"
             stroke-width="1.5"
           />
           <text
             x={left + 8}
-            y={yFor(attentionLine) - 6}
+            y={attentionLabelY}
             fill="var(--color-intent-danger-content)"
             font-size="11"
           >
             {hasSmt
-              ? `${attentionLine.toFixed(1)} per core = ${thresholds.loadAttentionPerThread.toFixed(1)} per thread: Attention`
-              : `${attentionLine.toFixed(1)} per core: Attention`}
+              ? `${formatThreshold(attentionLine)} per core = ${formatThreshold(thresholds.loadAttentionPerThread)} per thread: Attention`
+              : `${formatThreshold(attentionLine)} per core: Attention`}
           </text>
           <polyline
             points={polylinePoints}
