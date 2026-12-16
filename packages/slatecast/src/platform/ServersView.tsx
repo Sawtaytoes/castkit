@@ -401,6 +401,17 @@ const LoadHistoryChart = ({
             history.length - 1,
           ]),
         )
+  const formatThreshold = (value: number) => {
+    const rounded = Number(value.toFixed(2))
+    return Number.isInteger(rounded)
+      ? rounded.toFixed(1)
+      : String(rounded)
+  }
+  const watchY = yFor(watchLine)
+  const watchLabelY =
+    watchY + 14 > height - bottom - 4
+      ? Math.max(top + 11, watchY - 6)
+      : watchY + 14
   return (
     <div class="servers-focus-panel">
       <div class="servers-focus-panel-head">
@@ -440,19 +451,19 @@ const LoadHistoryChart = ({
               <line
                 x1={left}
                 x2={width - right}
-                y1={yFor(watchLine)}
-                y2={yFor(watchLine)}
+                y1={watchY}
+                y2={watchY}
                 stroke="var(--color-intent-warning-solid)"
                 stroke-dasharray="5 4"
                 stroke-width="1.5"
               />
               <text
                 x={left + 8}
-                y={yFor(watchLine) + 14}
+                y={watchLabelY}
                 fill="var(--color-intent-warning-content)"
                 font-size="11"
               >
-                {watchLine.toFixed(1)} per core: Watch
+                {formatThreshold(watchLine)} per core: Watch
               </text>
             </>
           ) : null}
@@ -1094,13 +1105,17 @@ const HostCard = ({
         )
       : undefined
   const loadIntent =
-    loadPerThread !== undefined &&
-    loadPerThread > thresholds.loadAttentionPerThread
-      ? "attention"
-      : loadPerCore !== undefined &&
-          loadPerCore > thresholds.loadWatchPerCore
-        ? "watch"
-        : undefined
+    host.isOffline === true
+      ? undefined
+      : loadPerThread !== undefined &&
+          thresholds.loadAttentionPerThread > 0 &&
+          loadPerThread > thresholds.loadAttentionPerThread
+        ? "attention"
+        : loadPerCore !== undefined &&
+            thresholds.loadWatchPerCore > 0 &&
+            loadPerCore > thresholds.loadWatchPerCore
+          ? "watch"
+          : undefined
   const memoryPercent = getServiceMemoryPercent(host.memory)
   const hasSplit = hasMemoryServiceSplit(host.memory)
   const hasSwapInUse = (host.memory?.swapUsedGiB ?? 0) > 0

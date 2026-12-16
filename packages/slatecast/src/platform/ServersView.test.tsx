@@ -444,7 +444,8 @@ test("overrides stale host updatedAt on focus sub-readings, overrides shorter ba
   ).toHaveAttribute("data-stale", "false")
 })
 
-test("renders custom CPU Watch state, bar tint, and watch tick on non-SMT hosts", () => {
+test("renders custom CPU Watch state, focus chart line, and boundary handling on non-SMT hosts", async () => {
+  const user = userEvent.setup()
   const fixture = createServersHealthyFixture(now)
   const nonSmtBusyHost = {
     ...fixture.hosts[1],
@@ -453,15 +454,19 @@ test("renders custom CPU Watch state, bar tint, and watch tick on non-SMT hosts"
     cpu: {
       load15: 3.2,
       busyPercent: 72,
+      loadHistory: [
+        { time: "10 AM", loadPerCore: 0.4 },
+        { time: "11 AM", loadPerCore: 0.8 },
+      ],
     },
   }
 
-  renderInsidePanel(
+  const { unmount } = renderInsidePanel(
     <ServersView
       data={{ hosts: [nonSmtBusyHost] }}
       settings={{
         presentation: "overview",
-        loadWatchPerCore: 0.5,
+        loadWatchPerCore: 0.75,
         loadAttentionPerThread: 1,
       }}
       now={now}
@@ -487,4 +492,39 @@ test("renders custom CPU Watch state, bar tint, and watch tick on non-SMT hosts"
   expect(
     loadBar?.querySelector(".servers-bar-tick"),
   ).not.toBeNull()
+
+  await user.click(
+    screen.getByRole("button", {
+      name: "Inspect Backup NAS",
+    }),
+  )
+  const loadTile = screen
+    .getByText("CPU load (15 min)")
+    .closest(".servers-stat-tile")
+  expect(loadTile?.getAttribute("data-level")).toBe("watch")
+  expect(
+    screen.getByText("0.75 per core: Watch"),
+  ).toBeVisible()
+  unmount()
+
+  renderInsidePanel(
+    <ServersView
+      data={{ hosts: [nonSmtBusyHost] }}
+      settings={{
+        presentation: "overview",
+        loadWatchPerCore: 1,
+        loadAttentionPerThread: 1,
+      }}
+      now={now}
+    />,
+  )
+  const defaultCard = screen
+    .getByText("Backup NAS")
+    .closest("article")
+  expect(defaultCard?.getAttribute("data-level")).toBe("ok")
+  expect(
+    (defaultCard as HTMLElement)
+      .querySelector(".servers-bar")
+      ?.querySelector(".servers-bar-tick"),
+  ).toBeNull()
 })

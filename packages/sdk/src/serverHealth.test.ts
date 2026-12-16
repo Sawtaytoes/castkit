@@ -276,19 +276,20 @@ test("blank or whitespace-padded pool statusText does not trigger false attentio
   )
 })
 
-test("evaluates custom CPU Watch threshold on non-SMT hosts", () => {
-  const host = createHealthyServer({
+test("evaluates custom CPU Watch threshold on non-SMT hosts and keeps SMT summary accurate below 1.0 per core", () => {
+  const nonSmtHost = createHealthyServer({
     name: "Edge Node",
     cores: 4,
     hasSmt: false,
     cpu: { load15: 3.2, busyPercent: 72 },
   })
+  const customThresholds = readServerThresholds({
+    loadWatchPerCore: 0.5,
+    loadAttentionPerThread: 1.0,
+  })
   const evaluated = evaluateServerHost({
-    host,
-    thresholds: readServerThresholds({
-      loadWatchPerCore: 0.5,
-      loadAttentionPerThread: 1.0,
-    }),
+    host: nonSmtHost,
+    thresholds: customThresholds,
   })
   expect(evaluated.level).toBe("watch")
   expect(evaluated.issues).toHaveLength(1)
@@ -297,5 +298,42 @@ test("evaluates custom CPU Watch threshold on non-SMT hosts", () => {
   )
   expect(evaluated.issues[0]?.detail).toBe(
     "15-min load 0.80 per core",
+  )
+
+  const defaultEvaluated = evaluateServerHost({
+    host: nonSmtHost,
+  })
+  expect(defaultEvaluated.level).toBe("ok")
+  expect(defaultEvaluated.issues).toEqual([])
+
+  const smtBelowCoreCount = evaluateServerHost({
+    host: createHealthyServer({
+      name: "Primary NAS",
+      cores: 10,
+      hasSmt: true,
+      cpu: { load15: 7.0, busyPercent: 35 },
+    }),
+    thresholds: customThresholds,
+  })
+  expect(smtBelowCoreCount.level).toBe("watch")
+  expect(smtBelowCoreCount.issues[0]?.summary).toBe(
+    "Primary NAS CPU busy",
+  )
+
+  const watchAboveAttention = evaluateServerHost({
+    host: createHealthyServer({
+      name: "Edge Node",
+      cores: 4,
+      hasSmt: false,
+      cpu: { load15: 5.0, busyPercent: 95 },
+    }),
+    thresholds: readServerThresholds({
+      loadWatchPerCore: 1.5,
+      loadAttentionPerThread: 1.0,
+    }),
+  })
+  expect(watchAboveAttention.level).toBe("attention")
+  expect(watchAboveAttention.issues[0]?.summary).toBe(
+    "Edge Node CPU overloaded",
   )
 })
