@@ -3,6 +3,7 @@ import type { ContractData } from "./contracts.ts"
 import {
   evaluateServerHost,
   evaluateServers,
+  getServerFreshnessDeadlines,
   getServiceMemoryPercent,
   hasServerAttention,
   readServerThresholds,
@@ -336,4 +337,71 @@ test("evaluates custom CPU Watch threshold on non-SMT hosts and keeps SMT summar
   expect(watchAboveAttention.issues[0]?.summary).toBe(
     "Edge Node CPU overloaded",
   )
+})
+
+test("computes freshness deadlines only for monitored online reporting hosts", () => {
+  const baseMs = Date.parse("2026-12-16T14:00:00Z")
+  const iso = new Date(baseMs).toISOString()
+  const deadlines = getServerFreshnessDeadlines({
+    data: {
+      hosts: [
+        createHealthyServer({
+          id: "monitored",
+          updatedAt: iso,
+        }),
+        createHealthyServer({
+          id: "offline",
+          isOffline: true,
+          updatedAt: iso,
+        }),
+        createHealthyServer({
+          id: "unmonitored",
+          isStaleMonitored: false,
+          updatedAt: iso,
+        }),
+        createHealthyServer({
+          id: "planned",
+          isNotReporting: true,
+          updatedAt: iso,
+        }),
+        createHealthyServer({
+          id: "partial",
+          isNotReporting: true,
+          isPartialReporting: true,
+          updatedAt: new Date(
+            baseMs + 60_000,
+          ).toISOString(),
+        }),
+      ],
+    },
+    thresholds: readServerThresholds({
+      staleWatchMinutes: 10,
+      staleAttentionMinutes: 25,
+    }),
+  })
+  expect(
+    deadlines.toSorted((first, second) => first - second),
+  ).toEqual([
+    baseMs + 10 * 60_000,
+    baseMs + 11 * 60_000,
+    baseMs + 25 * 60_000,
+    baseMs + 26 * 60_000,
+  ])
+
+  expect(
+    getServerFreshnessDeadlines({
+      data: {
+        hosts: [
+          createHealthyServer({
+            id: "monitored",
+            updatedAt: iso,
+          }),
+        ],
+      },
+      thresholds: readServerThresholds({
+        staleWatchMinutes: 1e305,
+        staleAttentionMinutes: 1.00001,
+      }),
+    }),
+  ).toEqual([baseMs + Math.ceil(1.00001 * 60_000)])
 })

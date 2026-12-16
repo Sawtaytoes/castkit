@@ -7,7 +7,13 @@ import {
   getScanWindow,
   readScanSeconds,
 } from "@castkit/sdk/kidsPointsScan"
+import {
+  getServerFreshnessDeadlines,
+  readServerThresholds,
+} from "@castkit/sdk/serverHealth"
 import { getTemporaryViewSeconds } from "@castkit/shared/panels/repaint"
+
+const MAX_TIMEOUT_MS = 2_147_483_647
 
 /** Rebuild live snapshots at a scan's expiry even when the broker goes quiet. */
 export const createScanActivity = ({
@@ -27,7 +33,79 @@ export const createScanActivity = ({
     timers.get(id)?.forEach(clearTimeout)
     timers.delete(id)
   }
+  const scheduleDeadlines = ({
+    id,
+    deadlines,
+  }: {
+    id: string
+    deadlines: Iterable<number>
+  }) => {
+    const scheduled = new Set<
+      ReturnType<typeof setTimeout>
+    >()
+    const arm = (
+      deadline: number,
+      initialRemainingMs: number,
+    ) => {
+      const delayMs = Math.min(
+        MAX_TIMEOUT_MS,
+        Math.max(1, Math.ceil(initialRemainingMs)),
+      )
+      const timer = setTimeout(() => {
+        scheduled.delete(timer)
+        const remainingMs = deadline - now()
+        if (remainingMs > 0) {
+          arm(deadline, remainingMs)
+          return
+        }
+        if (scheduled.size === 0) timers.delete(id)
+        onExpire()
+      }, delayMs)
+      timer.unref?.()
+      scheduled.add(timer)
+    }
+    Array.from(deadlines).forEach((deadline) => {
+      if (!Number.isFinite(deadline)) return
+      const remainingMs = deadline - now()
+      if (remainingMs > 0) arm(deadline, remainingMs)
+    })
+    if (scheduled.size > 0) timers.set(id, scheduled)
+  }
   const observe = (snapshot: ChannelSnapshot) => {
+    if (snapshot.type === "servers.v1") {
+      clear(snapshot.id)
+      const data = snapshot.data as
+        | ContractData["servers.v1"]
+        | null
+      if (!data?.hosts?.length) return
+      const currentMs = now()
+      const boundaries = new Set(
+        getViews()
+          .flatMap((view) =>
+            view.panels.flatMap((panel) =>
+              Object.values(panel.bindings).includes(
+                snapshot.id,
+              )
+                ? getServerFreshnessDeadlines({
+                    data,
+                    thresholds: readServerThresholds(
+                      panel.settings,
+                    ),
+                  })
+                : [],
+            ),
+          )
+          .filter(
+            (atMs) =>
+              Number.isFinite(atMs) && atMs > currentMs,
+          ),
+      )
+      scheduleDeadlines({
+        id: snapshot.id,
+        deadlines: boundaries,
+      })
+      return
+    }
     if (snapshot.type === "entities.v1") {
       clear(snapshot.id)
       const data = snapshot.data as
