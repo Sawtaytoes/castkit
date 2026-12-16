@@ -67,11 +67,18 @@ const readFiniteNumber = (
     ? value
     : undefined
 
-/** ISO string or epoch ms → epoch ms, or undefined when unusable. */
+/** Maximum absolute epoch ms representable by a JavaScript `Date` (ECMA-262). */
+const MAX_VALID_DATE_MS = 8_640_000_000_000_000
+
+/** ISO string or epoch ms → epoch ms, or undefined when unusable or outside Date range. */
 const readEpochMs = (
   value: unknown,
 ): number | undefined => {
-  if (typeof value === "number" && Number.isFinite(value)) {
+  if (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    Math.abs(value) <= MAX_VALID_DATE_MS
+  ) {
     return value
   }
   if (typeof value === "string") {
@@ -216,8 +223,11 @@ const WEATHER_CONDITION_TEXT: Record<
   "windy-variant": "Windy",
 }
 
-/** Cap hourly forecast rows so a 168-hour push stays compact in memory. */
-const MAX_FORECAST_HOURS = 24
+/** Cap hourly forecast rows at 48 so a full 2-day payload stays compact while surviving retained evening renders. */
+const MAX_FORECAST_HOURS = 48
+
+/** When `daily[0]` is absent, derive today's fallback high/low from only the first 24 hours. */
+const DAILY_FALLBACK_HOURS = 24
 
 const clampPrecipitationProbability = (value: unknown) => {
   const numeric = readFiniteNumber(value)
@@ -311,6 +321,7 @@ const parseWeatherForecast = ({
       )
     : undefined
   const allTemperatures = hourly
+    .slice(0, DAILY_FALLBACK_HOURS)
     .map((entry) => entry.temperature)
     .concat(currentTemperature)
   const rawHigh = dailyHigh ?? Math.max(...allTemperatures)

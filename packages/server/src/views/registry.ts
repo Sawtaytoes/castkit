@@ -163,7 +163,12 @@ const buildClockAgendaForecast = ({
     return undefined
   }
   const upcomingHours = forecast.hourly
-    .filter((entry) => entry.startMs >= now.getTime())
+    .filter(
+      (entry) =>
+        Number.isFinite(entry.startMs) &&
+        !Number.isNaN(new Date(entry.startMs).getTime()) &&
+        entry.startMs >= now.getTime(),
+    )
     .map((entry) => ({
       hourText: formatShortHour(
         new Date(entry.startMs),

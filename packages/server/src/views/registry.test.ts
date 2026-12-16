@@ -331,4 +331,25 @@ describe("renderViewElement — Clock (Agenda) forecast slice", () => {
 
     expect(props.forecast).toBeUndefined()
   })
+
+  test("ignores out-of-range numeric startMs without throwing RangeError", () => {
+    const props = renderViewElement({
+      viewName: "Clock (Agenda)",
+      device: IMPRESSION_DEVICE,
+      now,
+      clock: CHICAGO_CLOCK,
+      weather: {
+        ...weather,
+        forecast: {
+          ...weather.forecast,
+          hourly: [
+            { startMs: 1e20, temperature: 31 },
+            { startMs: 1e20 + 1e8, temperature: 32 },
+          ],
+        },
+      },
+    }).props as { forecast?: unknown }
+
+    expect(props.forecast).toBeUndefined()
+  })
 })
