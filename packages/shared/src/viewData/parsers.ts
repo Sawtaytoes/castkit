@@ -226,6 +226,9 @@ const WEATHER_CONDITION_TEXT: Record<
 /** Cap hourly forecast rows at 48 so a full 2-day payload stays compact while surviving retained evening renders. */
 const MAX_FORECAST_HOURS = 48
 
+/** When `daily[0]` is absent, derive today's fallback high/low from only the first 24 hours. */
+const DAILY_FALLBACK_HOURS = 24
+
 const clampPrecipitationProbability = (value: unknown) => {
   const numeric = readFiniteNumber(value)
   if (numeric === undefined) {
@@ -318,6 +321,7 @@ const parseWeatherForecast = ({
       )
     : undefined
   const allTemperatures = hourly
+    .slice(0, DAILY_FALLBACK_HOURS)
     .map((entry) => entry.temperature)
     .concat(currentTemperature)
   const rawHigh = dailyHigh ?? Math.max(...allTemperatures)

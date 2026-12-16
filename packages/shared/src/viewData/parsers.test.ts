@@ -279,7 +279,7 @@ describe("parseWeatherPayload", () => {
     })
     expect(parsed?.forecast?.hourly).toHaveLength(48)
     expect(parsed?.forecast?.lowTemperature).toBe(28)
-    expect(parsed?.forecast?.highTemperature).toBe(75)
+    expect(parsed?.forecast?.highTemperature).toBe(51)
   })
 
   test("drops numeric hourly timestamps outside JavaScript Date range", () => {
