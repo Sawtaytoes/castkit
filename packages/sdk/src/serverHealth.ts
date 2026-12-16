@@ -273,7 +273,8 @@ const evaluateCpuIssues = ({
   const loadPerThread = hasValidLoad ? load15 / threads : 0
   const issues: ServerHealthIssue[] = !hasValidLoad
     ? []
-    : loadPerThread > thresholds.loadAttentionPerThread
+    : thresholds.loadAttentionPerThread > 0 &&
+        loadPerThread > thresholds.loadAttentionPerThread
       ? [
           {
             hostId: host.id,
@@ -286,14 +287,18 @@ const evaluateCpuIssues = ({
             actionUrl: host.actionUrl,
           },
         ]
-      : hasSmt && loadPerCore > thresholds.loadWatchPerCore
+      : thresholds.loadWatchPerCore > 0 &&
+          loadPerCore > thresholds.loadWatchPerCore
         ? [
             {
               hostId: host.id,
               hostName: host.name,
               level: "watch",
               category: "cpu",
-              summary: `${host.name} using second threads`,
+              summary:
+                hasSmt && loadPerCore > 1
+                  ? `${host.name} using second threads`
+                  : `${host.name} CPU busy`,
               detail: `15-min load ${loadPerCore.toFixed(2)} per core`,
               ageLabel: host.ageLabel,
               actionUrl: host.actionUrl,

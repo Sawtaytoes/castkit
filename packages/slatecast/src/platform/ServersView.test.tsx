@@ -443,3 +443,98 @@ test("overrides stale host updatedAt on focus sub-readings, overrides shorter ba
     ),
   ).toHaveAttribute("data-stale", "false")
 })
+
+test("renders custom CPU Watch state, focus chart line, and boundary handling on non-SMT hosts", async () => {
+  const user = userEvent.setup()
+  const fixture = createServersHealthyFixture(now)
+  const nonSmtBusyHost = {
+    ...fixture.hosts[1],
+    cores: 4,
+    hasSmt: false,
+    cpu: {
+      load15: 3.2,
+      busyPercent: 72,
+      loadHistory: [
+        { time: "10 AM", loadPerCore: 0.4 },
+        { time: "11 AM", loadPerCore: 0.8 },
+      ],
+    },
+  }
+
+  const { unmount } = renderInsidePanel(
+    <ServersView
+      data={{ hosts: [nonSmtBusyHost] }}
+      settings={{
+        presentation: "overview",
+        loadWatchPerCore: 0.75,
+        loadAttentionPerThread: 1,
+      }}
+      now={now}
+    />,
+  )
+
+  expect(
+    screen.getByText("Backup NAS CPU busy"),
+  ).toBeVisible()
+  const card = screen
+    .getByText("Backup NAS")
+    .closest("article")
+  expect(card).not.toBeNull()
+  expect(card?.getAttribute("data-level")).toBe("watch")
+  const loadBar = (card as HTMLElement).querySelector(
+    ".servers-bar",
+  )
+  expect(
+    loadBar
+      ?.querySelector(".servers-bar-fill")
+      ?.getAttribute("data-intent"),
+  ).toBe("watch")
+  expect(
+    loadBar?.querySelector(".servers-bar-tick"),
+  ).not.toBeNull()
+
+  await user.click(
+    screen.getByRole("button", {
+      name: "Inspect Backup NAS",
+    }),
+  )
+  const loadTile = screen
+    .getByText("CPU load (15 min)")
+    .closest(".servers-stat-tile")
+  expect(loadTile?.getAttribute("data-level")).toBe("watch")
+  expect(
+    screen.getByText("0.75 per core: Watch"),
+  ).toBeVisible()
+  unmount()
+
+  renderInsidePanel(
+    <ServersView
+      data={{ hosts: [nonSmtBusyHost] }}
+      settings={{
+        presentation: "overview",
+        loadWatchPerCore: 1,
+        loadAttentionPerThread: 1,
+      }}
+      now={now}
+    />,
+  )
+  const defaultCard = screen
+    .getByText("Backup NAS")
+    .closest("article")
+  expect(defaultCard?.getAttribute("data-level")).toBe("ok")
+  expect(
+    (defaultCard as HTMLElement)
+      .querySelector(".servers-bar")
+      ?.querySelector(".servers-bar-tick"),
+  ).toBeNull()
+
+  await user.click(
+    screen.getByRole("button", {
+      name: "Inspect Backup NAS",
+    }),
+  )
+  expect(screen.queryByText(/per core: Watch/)).toBeNull()
+  expect(
+    screen.getByText("1.0 per core: Attention"),
+  ).toBeVisible()
+})

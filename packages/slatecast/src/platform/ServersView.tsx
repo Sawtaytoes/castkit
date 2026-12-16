@@ -401,6 +401,21 @@ const LoadHistoryChart = ({
             history.length - 1,
           ]),
         )
+  const formatThreshold = (value: number) => {
+    const rounded = Number(value.toFixed(2))
+    return Number.isInteger(rounded)
+      ? rounded.toFixed(1)
+      : String(rounded)
+  }
+  const attentionY = yFor(attentionLine)
+  const attentionLabelY = Math.max(top + 11, attentionY - 6)
+  const watchY = yFor(watchLine)
+  const watchLabelY =
+    watchY + 14 > height - bottom - 4
+      ? Math.max(top + 11, watchY - 6)
+      : watchY + 14
+  const isWatchLabelNearAttention =
+    Math.abs(watchLabelY - attentionLabelY) < 14
   return (
     <div class="servers-focus-panel">
       <div class="servers-focus-panel-head">
@@ -435,45 +450,54 @@ const LoadHistoryChart = ({
               </text>
             </g>
           ))}
-          {hasSmt ? (
+          {watchLine > 0 && watchLine < attentionLine ? (
             <>
               <line
                 x1={left}
                 x2={width - right}
-                y1={yFor(watchLine)}
-                y2={yFor(watchLine)}
+                y1={watchY}
+                y2={watchY}
                 stroke="var(--color-intent-warning-solid)"
                 stroke-dasharray="5 4"
                 stroke-width="1.5"
               />
               <text
-                x={left + 8}
-                y={yFor(watchLine) + 14}
+                x={
+                  isWatchLabelNearAttention
+                    ? width - right - 8
+                    : left + 8
+                }
+                y={watchLabelY}
                 fill="var(--color-intent-warning-content)"
                 font-size="11"
+                text-anchor={
+                  isWatchLabelNearAttention
+                    ? "end"
+                    : "start"
+                }
               >
-                {watchLine.toFixed(1)} per core: Watch
+                {formatThreshold(watchLine)} per core: Watch
               </text>
             </>
           ) : null}
           <line
             x1={left}
             x2={width - right}
-            y1={yFor(attentionLine)}
-            y2={yFor(attentionLine)}
+            y1={attentionY}
+            y2={attentionY}
             stroke="var(--color-intent-danger-solid)"
             stroke-dasharray="5 4"
             stroke-width="1.5"
           />
           <text
             x={left + 8}
-            y={yFor(attentionLine) - 6}
+            y={attentionLabelY}
             fill="var(--color-intent-danger-content)"
             font-size="11"
           >
             {hasSmt
-              ? `${attentionLine.toFixed(1)} per core = ${thresholds.loadAttentionPerThread.toFixed(1)} per thread: Attention`
-              : `${attentionLine.toFixed(1)} per core: Attention`}
+              ? `${formatThreshold(attentionLine)} per core = ${formatThreshold(thresholds.loadAttentionPerThread)} per thread: Attention`
+              : `${formatThreshold(attentionLine)} per core: Attention`}
           </text>
           <polyline
             points={polylinePoints}
@@ -1083,8 +1107,10 @@ const HostCard = ({
           (loadPerCore / attentionPerCore) * 100,
         )
       : undefined
-  const smtWatchTickPercent =
-    hasSmt && attentionPerCore > 0
+  const watchTickPercent =
+    attentionPerCore > 0 &&
+    thresholds.loadWatchPerCore > 0 &&
+    thresholds.loadWatchPerCore < attentionPerCore
       ? Math.min(
           100,
           (thresholds.loadWatchPerCore / attentionPerCore) *
@@ -1092,14 +1118,17 @@ const HostCard = ({
         )
       : undefined
   const loadIntent =
-    loadPerThread !== undefined &&
-    loadPerThread > thresholds.loadAttentionPerThread
-      ? "attention"
-      : hasSmt &&
-          loadPerCore !== undefined &&
-          loadPerCore > thresholds.loadWatchPerCore
-        ? "watch"
-        : undefined
+    host.isOffline === true
+      ? undefined
+      : loadPerThread !== undefined &&
+          thresholds.loadAttentionPerThread > 0 &&
+          loadPerThread > thresholds.loadAttentionPerThread
+        ? "attention"
+        : loadPerCore !== undefined &&
+            thresholds.loadWatchPerCore > 0 &&
+            loadPerCore > thresholds.loadWatchPerCore
+          ? "watch"
+          : undefined
   const memoryPercent = getServiceMemoryPercent(host.memory)
   const hasSplit = hasMemoryServiceSplit(host.memory)
   const hasSwapInUse = (host.memory?.swapUsedGiB ?? 0) > 0
@@ -1200,11 +1229,11 @@ const HostCard = ({
                 inlineSize: `${loadFillPercent}%`,
               }}
             />
-            {smtWatchTickPercent !== undefined ? (
+            {watchTickPercent !== undefined ? (
               <span
                 class="servers-bar-tick"
                 style={{
-                  insetInlineStart: `${smtWatchTickPercent}%`,
+                  insetInlineStart: `${watchTickPercent}%`,
                 }}
               />
             ) : null}
