@@ -302,10 +302,26 @@ test("a wide short desk sets panels side by side when a tall music card shows mo
   ).toBe(1)
   // A portrait window keeps the music card full width.
   expect(
-    columns([accounts, points, music(20)], 720, 900),
-  ).toBeLessThan(3)
-  // Queue rows break ties last, so a long queue never takes room from printers,
-  // even below a music panel that ranks with or above them.
+    choose([accounts, points, music(20)], 720, 900)?.cells
+      .music?.gridColumn,
+  ).toBe("1 / span 2")
+  // An alert panel ranks above supporting work, so it keeps its share
+  // rather than shrinking to its minimum for the queue.
+  const alerts: CompositionItem = {
+    key: "alerts",
+    priority: 4,
+    isPrinter: false,
+    minimumWidth: 220,
+    minimumHeight: 120,
+    insetWidth: 26,
+    insetHeight: 26,
+  }
+  expect(
+    choose([alerts, music(10)], 720, 900)?.style
+      .gridTemplateRows,
+  ).toBe("minmax(0, 900fr)")
+  // At this desk size, queue rows break ties last, so a long queue takes no
+  // room from printers, even below a music panel that ranks with or above them.
   for (const priority of [1, 3, 4]) {
     const printers = (queueRowCount: number) =>
       choose(

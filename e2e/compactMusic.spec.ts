@@ -623,6 +623,12 @@ test("desk music expands to its queue, returns, and retains a paused track", asy
       )
       .map((publish) => JSON.parse(publish.payload)),
   ).toContainEqual({ action: "play_pause" })
+  // A large window still gives music the wide card, with the queue beside it.
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await expectSettledOverview(page, 3)
+  await expect(
+    page.locator(".compact-music"),
+  ).toHaveAttribute("data-layout", "wide")
   await page.setViewportSize({ width: 720, height: 900 })
   await expect(
     page.getByRole("region", { name: "Upcoming music" }),

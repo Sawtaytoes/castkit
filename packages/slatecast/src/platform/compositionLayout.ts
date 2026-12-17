@@ -39,12 +39,8 @@ export type CompositionItem = {
   summaryHeight?: number
 }
 
-/**
- * Compact music needs only this width for its complete player. Width beyond
- * it breaks ties only after complete queue rows, so a tall card that shows
- * many songs beats a wide card that shows a few beside empty space.
- */
-const COMPLETE_COMPACT_PLAYER_WIDTH = 240
+/** A panel's default priority when it supports, rather than does, the work. */
+const SUPPORTING_PRIORITY = 1
 
 // Providers stay together, so a row count divided by columns is not a fit budget.
 const usageHeight = (
@@ -256,6 +252,10 @@ const chooseMainCompositionLayout = ({
                   },
                 ]
               : []),
+            // The player earns credit at its own priority only to its
+            // minimum width. Width beyond that breaks ties after complete
+            // queue rows, so a tall card that shows more songs beats a wide
+            // card that shows a few beside empty space.
             ...(item.isOptional
               ? [
                   {
@@ -330,14 +330,22 @@ const chooseMainCompositionLayout = ({
                     ? ripStatusHeight(item, cellWidth)
                         .preferred
                     : item.isOptional
-                      ? COMPLETE_COMPACT_PLAYER_WIDTH *
-                        COMPACT_MUSIC_HEIGHT
-                      : // With compact music present, an area-scored panel
+                      ? Math.max(
+                          0,
+                          item.minimumWidth -
+                            (item.insetWidth ?? 0),
+                        ) * COMPACT_MUSIC_HEIGHT
+                      : // With compact music present, a supporting panel
                         // stops at three times its minimum so music can
                         // spend the spare room, as quotas stop at 0.65.
+                        // A panel ranked above supporting work keeps its
+                        // larger share.
                         item.minimumWidth *
                         item.minimumHeight *
-                        (hasCompactMusic ? 3 : 4),
+                        (hasCompactMusic &&
+                        item.priority <= SUPPORTING_PRIORITY
+                          ? 3
+                          : 4),
             },
             {
               priority: 0,
