@@ -508,6 +508,7 @@ jobs:
           pip install esphome==2026.8.2
           printf 'api_encryption_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="\nota_password: "test-only"\nwifi_ssid: "test-only"\nwifi_password: "test-only-password"\n' > device-client/esphome/secrets.yaml
           esphome config device-client/esphome/wt32-sc01-plus.yaml > /dev/null
+          esphome config device-client/esphome/hosyond-es3c50p.yaml > /dev/null
 
   remote-display-deploy:
     needs: [remote-display-tests, nativeLint, lint, typecheck, unit-tests]
