@@ -2,7 +2,6 @@ import { expect, test } from "vitest"
 import {
   type CompositionItem,
   chooseCompositionLayout,
-  QUEUE_ITEM_SCORE_AREA,
 } from "./compositionLayout.ts"
 
 const printer = (key: string): CompositionItem => ({
@@ -237,18 +236,18 @@ test("spare height buys complete queue rows after normal usage and every child f
   )
   expect(
     layout?.sections.find(
-      (section) => section.width === QUEUE_ITEM_SCORE_AREA,
+      (section) => section.priority === -1,
     )?.height,
   ).toBeGreaterThanOrEqual(1)
   expect(layout?.cells.music?.display).not.toBe("none")
 })
 
-test("a wide short desk sets a runtime plugin panel beside the others instead of in a thin strip", () => {
+test("a wide short desk sets panels side by side when a tall music card shows more songs", () => {
+  // A panel the composition cannot model, such as a runtime plugin, is scored by its area.
   const accounts: CompositionItem = {
     key: "accounts",
     priority: 1,
     isPrinter: false,
-    hasUnmodeledContent: true,
     minimumWidth: 240,
     minimumHeight: 180,
     insetWidth: 26,
@@ -264,42 +263,62 @@ test("a wide short desk sets a runtime plugin panel beside the others instead of
     insetWidth: 26,
     insetHeight: 26,
   }
-  const music: CompositionItem = {
+  const music = (
+    queueRowCount: number,
+    priority = 0,
+  ): CompositionItem => ({
     key: "music",
-    priority: 0,
+    priority,
     isPrinter: false,
     isOptional: true,
-    queueRowCount: 20,
+    queueRowCount,
     minimumWidth: 240,
     minimumHeight: 138,
     insetWidth: 26,
     insetHeight: 26,
-  }
+  })
   const columns = (
+    items: CompositionItem[],
     width: number,
     height: number,
-    panel = accounts,
   ) =>
-    new Set(
-      Object.values(
-        choose([panel, points, music], width, height)
-          ?.cells ?? {},
-      ).map((cell) => cell.gridColumn),
-    ).size
-  // Stacked, the plugin strip would be about six times wider than it is tall.
-  expect(columns(996, 572)).toBe(3)
-  expect(columns(996, 546)).toBe(3)
-  // A larger window stacks only if a wide music card would show as many songs.
-  expect(columns(1244, 684)).toBe(3)
-  // A portrait window still stacks them.
-  expect(columns(720, 900)).toBe(1)
-  // A panel without the flag keeps its full-width area score.
+    String(
+      choose(items, width, height)?.style
+        .gridTemplateColumns,
+    ).split("minmax").length - 1
+  // Stacked, the music strip would show two songs beside empty space.
   expect(
-    columns(996, 572, {
-      ...accounts,
-      hasUnmodeledContent: false,
-    }),
+    columns([accounts, points, music(20)], 996, 572),
+  ).toBe(3)
+  expect(
+    columns([accounts, points, music(20)], 996, 546),
+  ).toBe(3)
+  expect(
+    columns([accounts, points, music(20)], 1244, 684),
+  ).toBe(3)
+  // When a wide card shows the whole short queue, its extra width wins the tie.
+  expect(
+    columns([accounts, points, music(5)], 1252, 692),
   ).toBe(1)
+  // A portrait window keeps the music card full width.
+  expect(
+    columns([accounts, points, music(20)], 720, 900),
+  ).toBeLessThan(3)
+  // Queue rows break ties last, so a long queue never takes room from printers,
+  // even below a music panel that ranks with or above them.
+  for (const priority of [1, 3, 4]) {
+    const printers = (queueRowCount: number) =>
+      choose(
+        [
+          printer("one"),
+          printer("two"),
+          music(queueRowCount, priority),
+        ],
+        996,
+        572,
+      )?.style
+    expect(printers(20)).toEqual(printers(1))
+  }
 })
 
 test.each([

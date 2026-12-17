@@ -535,21 +535,30 @@ test("desk music expands to its queue, returns, and retains a paused track", asy
     page.getByText("Sky", { exact: true }),
   ).toBeVisible()
   await expectSettledOverview(page, 3)
-  await expect(
-    page.locator(".compact-music"),
-  ).toHaveAttribute("data-layout", "wide")
-  await expect
-    .poll(() =>
-      page
-        .locator(".compact-music-open img")
-        .evaluate(
-          (image) => image.getBoundingClientRect().width,
-        ),
+  // A wide short desk sets music beside the points, where a tall card shows
+  // the whole queue instead of a wide strip of a few songs.
+  const panelTops = await page
+    .locator("[data-spec]")
+    .evaluateAll((panels) =>
+      panels.map((panel) =>
+        Math.round(panel.getBoundingClientRect().top),
+      ),
     )
-    .toBe(144)
+  expect(new Set(panelTops).size).toBe(1)
+  // Narrow columns size each child's initial and total by width, so a
+  // three-digit total leaves the whole name readable.
+  expect(
+    await page
+      .locator(".kids-points-row h3")
+      .evaluateAll((names) =>
+        names.every(
+          (name) => name.scrollWidth <= name.clientWidth,
+        ),
+      ),
+  ).toBe(true)
   await expect(
     page.locator(".compact-music-row"),
-  ).toHaveCount(6)
+  ).toHaveCount(10)
   const queueRows = page.locator(".compact-music-row")
   const positions = await queueRows.evaluateAll(
     (elements) =>
@@ -558,14 +567,14 @@ test("desk music expands to its queue, returns, and retains a paused track", asy
         return { left: bounds.left, top: bounds.top }
       }),
   )
-  expect(positions[1]?.left).toBe(positions[0]?.left)
-  expect(positions[1]?.top).toBeGreaterThan(
-    positions[0]?.top,
+  expect(
+    new Set(positions.map((position) => position.left))
+      .size,
+  ).toBe(1)
+  expect(positions[9]?.top).toBeGreaterThan(
+    positions[0]?.top ?? 0,
   )
-  expect(positions[3]?.left).toBeGreaterThan(
-    positions[0]?.left,
-  )
-  await expect(queueRows.locator("img")).toHaveCount(6)
+  await expect(queueRows.locator("img")).toHaveCount(10)
   await queueRows.first().click()
   const nextItem = music.queue?.items.find(
     (item) =>

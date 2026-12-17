@@ -4,7 +4,6 @@ import { selectPriorityLayout } from "@charcuterie/logic/core"
 import type { JSX } from "preact"
 import {
   COMPACT_MUSIC_HEIGHT,
-  COMPACT_QUEUE_ROW_HEIGHT,
   getCompactMusicLayout,
 } from "../views/compactMusicLayout.ts"
 import {
@@ -38,25 +37,14 @@ export type CompositionItem = {
   insetWidth?: number
   insetHeight?: number
   summaryHeight?: number
-  hasUnmodeledContent?: boolean
 }
 
 /**
- * A panel whose content the composition cannot model, such as a runtime plugin,
- * is scored by its rectangle. Its cards and rows stop at their own sizes, so a
- * thin strip leaves most of its width empty. Scoring counts such a panel's width
- * only up to this multiple of its content height, so a wide short window sets
- * panels side by side instead of stacking thin strips.
+ * Compact music needs only this width for its complete player. Width beyond
+ * it breaks ties only after complete queue rows, so a tall card that shows
+ * many songs beats a wide card that shows a few beside empty space.
  */
-export const UNMODELED_PANEL_ASPECT_LIMIT = 3
-
-/**
- * Composition credit for one complete upcoming queue item: one compact queue row
- * across the player's minimum width. Five more visible items outweigh the
- * difference between a 720-pixel player and a narrow one.
- */
-export const QUEUE_ITEM_SCORE_AREA =
-  240 * COMPACT_QUEUE_ROW_HEIGHT
+const COMPLETE_COMPACT_PLAYER_WIDTH = 240
 
 // Providers stay together, so a row count divided by columns is not a fit budget.
 const usageHeight = (
@@ -176,6 +164,13 @@ const chooseMainCompositionLayout = ({
 }) => {
   const printers = items.filter((item) => item.isPrinter)
   const supporting = items.filter((item) => !item.isPrinter)
+  const lowestPriority = Math.min(
+    0,
+    ...items.map((item) => item.priority),
+  )
+  const hasCompactMusic = items.some(
+    (item) => item.isOptional,
+  )
   const highestPrinterPriority = Math.max(
     0,
     ...printers.map((printer) => printer.priority),
@@ -245,10 +240,8 @@ const chooseMainCompositionLayout = ({
             ...(item.isOptional && item.queueRowCount
               ? [
                   {
-                    // Each complete upcoming item counts with the player, so a
-                    // tall card's queue can outweigh a wide card's spare width.
-                    priority: item.priority,
-                    width: QUEUE_ITEM_SCORE_AREA,
+                    priority: lowestPriority - 1,
+                    width: 1,
                     height: Math.min(
                       item.queueRowCount,
                       getCompactMusicLayout({
@@ -263,22 +256,30 @@ const chooseMainCompositionLayout = ({
                   },
                 ]
               : []),
+            ...(item.isOptional
+              ? [
+                  {
+                    priority: lowestPriority - 2,
+                    width: contentWidth,
+                    height: Math.min(
+                      COMPACT_MUSIC_HEIGHT,
+                      Math.max(
+                        0,
+                        cellHeight -
+                          (item.insetHeight ?? 0),
+                      ),
+                    ),
+                    idealArea: 720 * COMPACT_MUSIC_HEIGHT,
+                  },
+                ]
+              : []),
             {
               priority: item.priority,
               width: usage
                 ? usage.scale * 100
                 : item.ripCount
                   ? 1
-                  : item.hasUnmodeledContent
-                    ? Math.min(
-                        contentWidth,
-                        Math.max(
-                          0,
-                          cellHeight -
-                            (item.insetHeight ?? 0),
-                        ) * UNMODELED_PANEL_ASPECT_LIMIT,
-                      )
-                    : contentWidth,
+                  : contentWidth,
               height: usage
                 ? 1
                 : item.isOptional
@@ -318,9 +319,7 @@ const chooseMainCompositionLayout = ({
               // Compact music spends spare height after quotas fit at their
               // established 0.65 readable floor, rather than enlarging labels.
               idealArea: usage
-                ? items.some(
-                    (candidate) => candidate.isOptional,
-                  )
+                ? hasCompactMusic
                   ? 65
                   : item.priority > highestPrinterPriority
                     ? undefined
@@ -331,10 +330,14 @@ const chooseMainCompositionLayout = ({
                     ? ripStatusHeight(item, cellWidth)
                         .preferred
                     : item.isOptional
-                      ? 720 * COMPACT_MUSIC_HEIGHT
-                      : item.minimumWidth *
+                      ? COMPLETE_COMPACT_PLAYER_WIDTH *
+                        COMPACT_MUSIC_HEIGHT
+                      : // With compact music present, an area-scored panel
+                        // stops at three times its minimum so music can
+                        // spend the spare room, as quotas stop at 0.65.
+                        item.minimumWidth *
                         item.minimumHeight *
-                        4,
+                        (hasCompactMusic ? 3 : 4),
             },
             {
               priority: 0,
