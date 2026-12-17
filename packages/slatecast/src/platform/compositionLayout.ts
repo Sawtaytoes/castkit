@@ -4,6 +4,7 @@ import { selectPriorityLayout } from "@charcuterie/logic/core"
 import type { JSX } from "preact"
 import {
   COMPACT_MUSIC_HEIGHT,
+  COMPACT_QUEUE_ROW_HEIGHT,
   getCompactMusicLayout,
 } from "../views/compactMusicLayout.ts"
 import {
@@ -37,7 +38,25 @@ export type CompositionItem = {
   insetWidth?: number
   insetHeight?: number
   summaryHeight?: number
+  hasUnmodeledContent?: boolean
 }
+
+/**
+ * A panel whose content the composition cannot model, such as a runtime plugin,
+ * is scored by its rectangle. Its cards and rows stop at their own sizes, so a
+ * thin strip leaves most of its width empty. Scoring counts such a panel's width
+ * only up to this multiple of its content height, so a wide short window sets
+ * panels side by side instead of stacking thin strips.
+ */
+export const UNMODELED_PANEL_ASPECT_LIMIT = 3
+
+/**
+ * Composition credit for one complete upcoming queue item: one compact queue row
+ * across the player's minimum width. Five more visible items outweigh the
+ * difference between a 720-pixel player and a narrow one.
+ */
+export const QUEUE_ITEM_SCORE_AREA =
+  240 * COMPACT_QUEUE_ROW_HEIGHT
 
 // Providers stay together, so a row count divided by columns is not a fit budget.
 const usageHeight = (
@@ -226,14 +245,10 @@ const chooseMainCompositionLayout = ({
             ...(item.isOptional && item.queueRowCount
               ? [
                   {
-                    priority:
-                      Math.min(
-                        0,
-                        ...items.map(
-                          (candidate) => candidate.priority,
-                        ),
-                      ) - 1,
-                    width: 1,
+                    // Each complete upcoming item counts with the player, so a
+                    // tall card's queue can outweigh a wide card's spare width.
+                    priority: item.priority,
+                    width: QUEUE_ITEM_SCORE_AREA,
                     height: Math.min(
                       item.queueRowCount,
                       getCompactMusicLayout({
@@ -254,7 +269,16 @@ const chooseMainCompositionLayout = ({
                 ? usage.scale * 100
                 : item.ripCount
                   ? 1
-                  : contentWidth,
+                  : item.hasUnmodeledContent
+                    ? Math.min(
+                        contentWidth,
+                        Math.max(
+                          0,
+                          cellHeight -
+                            (item.insetHeight ?? 0),
+                        ) * UNMODELED_PANEL_ASPECT_LIMIT,
+                      )
+                    : contentWidth,
               height: usage
                 ? 1
                 : item.isOptional

@@ -2,6 +2,7 @@ import { expect, test } from "vitest"
 import {
   type CompositionItem,
   chooseCompositionLayout,
+  QUEUE_ITEM_SCORE_AREA,
 } from "./compositionLayout.ts"
 
 const printer = (key: string): CompositionItem => ({
@@ -236,10 +237,69 @@ test("spare height buys complete queue rows after normal usage and every child f
   )
   expect(
     layout?.sections.find(
-      (section) => section.priority === -1,
+      (section) => section.width === QUEUE_ITEM_SCORE_AREA,
     )?.height,
   ).toBeGreaterThanOrEqual(1)
   expect(layout?.cells.music?.display).not.toBe("none")
+})
+
+test("a wide short desk sets a runtime plugin panel beside the others instead of in a thin strip", () => {
+  const accounts: CompositionItem = {
+    key: "accounts",
+    priority: 1,
+    isPrinter: false,
+    hasUnmodeledContent: true,
+    minimumWidth: 240,
+    minimumHeight: 180,
+    insetWidth: 26,
+    insetHeight: 26,
+  }
+  const points: CompositionItem = {
+    key: "points",
+    priority: 1,
+    isPrinter: false,
+    pointsCount: 3,
+    minimumWidth: 240,
+    minimumHeight: 180,
+    insetWidth: 26,
+    insetHeight: 26,
+  }
+  const music: CompositionItem = {
+    key: "music",
+    priority: 0,
+    isPrinter: false,
+    isOptional: true,
+    queueRowCount: 20,
+    minimumWidth: 240,
+    minimumHeight: 138,
+    insetWidth: 26,
+    insetHeight: 26,
+  }
+  const columns = (
+    width: number,
+    height: number,
+    panel = accounts,
+  ) =>
+    new Set(
+      Object.values(
+        choose([panel, points, music], width, height)
+          ?.cells ?? {},
+      ).map((cell) => cell.gridColumn),
+    ).size
+  // Stacked, the plugin strip would be about six times wider than it is tall.
+  expect(columns(996, 572)).toBe(3)
+  expect(columns(996, 546)).toBe(3)
+  // A larger window stacks only if a wide music card would show as many songs.
+  expect(columns(1244, 684)).toBe(3)
+  // A portrait window still stacks them.
+  expect(columns(720, 900)).toBe(1)
+  // A panel without the flag keeps its full-width area score.
+  expect(
+    columns(996, 572, {
+      ...accounts,
+      hasUnmodeledContent: false,
+    }),
+  ).toBe(1)
 })
 
 test.each([

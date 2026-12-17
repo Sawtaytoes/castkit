@@ -209,6 +209,9 @@ export const useCompositionLayout = ({
                 : 16 / 9
             : undefined,
           usageRows,
+          hasUnmodeledContent: Boolean(
+            child?.querySelector(".platform-plugin"),
+          ),
           insetWidth,
           insetHeight: insetHeight + ripHeadingHeight,
           minimumWidth: isPrinter
