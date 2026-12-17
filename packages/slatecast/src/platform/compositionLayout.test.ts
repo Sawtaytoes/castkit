@@ -300,7 +300,7 @@ test("a wide short desk sets panels side by side when a tall music card shows mo
   expect(
     columns([accounts, points, music(5)], 1252, 692),
   ).toBe(1)
-  // A portrait window keeps the music card full width.
+  // A portrait window spans its last panel, here music, across the width.
   expect(
     choose([accounts, points, music(20)], 720, 900)?.cells
       .music?.gridColumn,
@@ -335,6 +335,35 @@ test("a wide short desk sets panels side by side when a tall music card shows mo
       )?.style
     expect(printers(20)).toEqual(printers(1))
   }
+})
+
+test("music ranked above printers is credited only to its minimum width inside its padding", () => {
+  const camera = (key: string): CompositionItem => ({
+    ...printer(key),
+    minimumWidth: 180,
+    minimumHeight: 0,
+    insetWidth: 26,
+    insetHeight: 26,
+  })
+  const music: CompositionItem = {
+    key: "music",
+    priority: 4,
+    isPrinter: false,
+    isOptional: true,
+    queueRowCount: 10,
+    minimumWidth: 240,
+    minimumHeight: 138,
+    insetWidth: 26,
+    insetHeight: 26,
+  }
+  // Crediting the player to 240 pixels inside its padding took a 280-pixel
+  // rail and narrowed both cameras.
+  expect(
+    choose([camera("one"), camera("two"), music], 800, 480)
+      ?.style.gridTemplateColumns,
+  ).toBe(
+    "minmax(0, 260fr) minmax(0, 260fr) minmax(0, 256fr)",
+  )
 })
 
 test.each([

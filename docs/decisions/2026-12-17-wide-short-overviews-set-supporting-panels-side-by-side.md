@@ -11,7 +11,8 @@ Superseded by: None
 An adaptive composition that includes compact music scores it in this order:
 
 1. **The player counts at the Music Player's own priority only up to its
-   minimum content width**: the card's minimum width less its padding, by the
+   minimum content width**: the card's minimum width less its padding and
+   border, by the
    112-pixel compact player height. That is 214 pixels for the standard card.
    Before, the player counted up to 720 pixels at that priority.
 2. **Complete upcoming queue rows count next, below every panel**, as the
@@ -54,17 +55,21 @@ songs, it still wins, as on a 1920x1080 window.
   [roomy compact music card](2026-12-10-roomy-compact-music-cards-show-larger-artwork-and-full-controls.md)
   when the column shows more songs. A roomy wide card still appears when it
   shows as many songs, such as at 1920x1080.
-- A portrait 720x900 window with three supporting panels keeps the music card
-  full width, and the queue takes the spare height instead of three equal
-  strips. With two panels, or with four, music may take a half-width column.
+- A portrait 720x900 window with three supporting panels uses two rows, not
+  three equal strips. The last panel spans the width, so music placed last
+  keeps the full width and takes the spare height for its queue. Music placed
+  earlier, or with two or four panels, may take a half-width column.
   A small portrait window, such as 576x720, may set AI usage and music side by
   side above the points board.
 - A rip panel with compact music can sit beside it on a wide window, not above
   it, when that shows more of both.
-- During printing with the default priorities (printers 3, music 0), layouts
-  keep their arrangement. When music is ranked with or above the printers, it
-  may move from a strip below the cameras to a column beside them, or narrow
-  that column, when the cameras keep at least their area.
+- During printing, cameras keep at least their area and detail level. With the
+  default priorities (printers 3, music 0), the desk layouts keep their
+  arrangement. Where two arrangements give the cameras the same area, queue rows
+  can now choose between them, and a supporting row may stop at its
+  three-times limit and leave the extra height to camera letterboxing. When
+  music is ranked with or above the printers, it may move from a strip below
+  the cameras to a column beside them.
 
 ## Context
 
@@ -116,7 +121,8 @@ nearly the same size:
 `compositionLayout.test.ts` covers an area-scored panel, points, and compact
 music that sit side by side at 996x572, 996x546, and 1244x684. A wide card wins
 when it shows a whole short queue, and a portrait 720x900 window keeps music full
-width. A priority-4 alert panel keeps its full-height column beside music in
+width when music is the last panel. With two printers ranked below music at
+800x480, music takes only its minimum width beside the cameras. A priority-4 alert panel keeps its full-height column beside music in
 portrait. With two printers at 996x572, a long queue leaves the layout unchanged
 at music priorities 1, 3, and 4.
 
