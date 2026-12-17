@@ -194,6 +194,8 @@ def read_config(path):
         config["viewport"] = {"width": 480, "height": 480}
     elif "viewport" in config:
         validate_receiver_viewport(config["viewport"])
+    if type(config.get("has_grounded_low_bits", False)) is not bool:
+        raise ValueError("has_grounded_low_bits must be true or false")
     return config
 
 
@@ -1178,6 +1180,7 @@ class DisplaySession:
                             png,
                             self.target_options["width"],
                             self.target_options["height"],
+                            self.config.get("has_grounded_low_bits", False),
                         )
                     )
                 encoded_at = time.monotonic()
@@ -1483,6 +1486,7 @@ async def serve(config):
                 await loading.screenshot(type="png", animations="disabled"),
                 viewport["width"],
                 viewport["height"],
+                config.get("has_grounded_low_bits", False),
             )
             await loading.close()
         LOG.info("%s starting", BUILD_MARKER)

@@ -6,15 +6,49 @@ import zlib
 import numpy as np
 from PIL import Image
 
+# castkit_display's receive buffer, in base64 characters: 160,000 at 480 x 320,
+# scaled by pixel count for a larger panel. Mirrors scaled_encoded_capacity().
+BASE_ENCODED_CAPACITY = 160000
+BASE_PIXELS = 480 * 320
 
-def encode_frame(png, width=480, height=320):
-    """One zlib frame of the whole panel. The defaults are the WT32-SC01 Plus."""
+
+def receiver_encoded_capacity(width, height):
+    scaled = BASE_ENCODED_CAPACITY * width * height // BASE_PIXELS
+    return max(BASE_ENCODED_CAPACITY, scaled) // 4 * 4
+
+
+def encode_frame(png, width=480, height=320, has_grounded_low_bits=False):
+    """One zlib frame of the whole panel. The defaults are the WT32-SC01 Plus.
+
+    A panel whose unused low data bits are grounded gets `receiver_rgb565`, which
+    keeps grays neutral there. Other panels (the WT32-SC01 Plus's ST7796 expands
+    RGB565 itself) get the Presto quantizer. Both dither varying tiles. Dither noise
+    compresses worse, so a frame that would overflow the receiver's buffer falls back:
+    on a grounded panel to the rounded undithered frame and then to plain truncation,
+    whichever first fits; otherwise straight to truncation. Truncation is the encoding
+    the receiver always accepted, so a frame that fit before still fits.
+    """
     image = Image.open(io.BytesIO(png)).convert("RGB")
     if image.size != (width, height):
         raise ValueError(f"The frame must be {width} by {height} pixels")
-    rgb = np.asarray(image, dtype=np.uint16)
+    rgb = np.asarray(image)
+    if has_grounded_low_bits:
+        candidates = (lambda: receiver_rgb565(rgb), lambda: receiver_rgb565(rgb, is_dithered=False))
+    else:
+        candidates = (lambda: dithered_rgb565(rgb),)
+    capacity = receiver_encoded_capacity(width, height)
+    for candidate in candidates:
+        encoded = zlib.compress(candidate(), 6)
+        if -(-len(encoded) // 3) * 4 <= capacity:
+            return encoded
+    return zlib.compress(truncated_rgb565(rgb), 6)
+
+
+def truncated_rgb565(rgb):
+    """Big-endian RGB565 bytes with each channel's low bits dropped."""
+    rgb = np.asarray(rgb, dtype=np.uint16)
     pixels = ((rgb[:, :, 0] >> 3) << 11) | ((rgb[:, :, 1] >> 2) << 5) | (rgb[:, :, 2] >> 3)
-    return zlib.compress(pixels.astype(">u2").tobytes(), 6)
+    return pixels.astype(">u2").tobytes()
 
 
 def encode_presto_frame(png):
@@ -61,28 +95,87 @@ def presto_rows_pixels(rgb):
     height, width = rgb.shape[:2]
     if width != 480 or not height:
         raise ValueError("Presto rows must be 480 pixels wide")
-    # The tile mask works on whole 8 x 8 tiles; repeat the last row into the missing ones.
+    return dithered_rgb565(rgb)
+
+
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], dtype=np.int32)
+
+
+def padded_tiles(rgb):
+    """Pad RGB rows to whole 8 x 8 tiles and find the tiles whose pixels vary.
+
+    The last row and column repeat into the padding, which the caller crops off.
+    Returns the padded pixels, the screen-anchored Bayer index of each pixel, and
+    the mask of pixels in varying tiles.
+    """
+    height, width = rgb.shape[:2]
+    if not width or not height:
+        raise ValueError("RGB565 rows must have a positive width and height")
     padded = -(-height // 8) * 8
-    rgb = np.asarray(rgb, dtype=np.uint16)
+    padded_width = -(-width // 8) * 8
+    rgb = np.asarray(rgb, dtype=np.int32)
     if padded != height:
         rgb = np.concatenate([rgb, np.repeat(rgb[-1:], padded - height, axis=0)])
-    # Ordered quantization softens gradients at the panel's 5/6/5-bit limit.
-    # Anchor to screen coordinates so unchanged art never shimmers across patches.
-    bayer = np.array(
-        [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], dtype=np.uint16
-    )
-    threshold = np.tile(bayer, (padded // 4, 120))[:, :, None] * 16 + 8
-    levels = np.array([31, 63, 31], dtype=np.uint16)
-    quantized = (rgb * levels + threshold) // 255
-    quantized = np.minimum(quantized, levels)
+    if padded_width != width:
+        rgb = np.concatenate([rgb, np.repeat(rgb[:, -1:], padded_width - width, axis=1)], axis=1)
+    bayer = np.tile(BAYER, (padded // 4, padded_width // 4))
+    tiles = rgb.reshape(padded // 8, 8, padded_width // 8, 8, 3)
+    varying = np.any(tiles.max(axis=(1, 3)) != tiles.min(axis=(1, 3)), axis=2)
+    mask = varying.repeat(8, axis=0).repeat(8, axis=1)
+    return rgb, bayer, mask
+
+
+def pack_rgb565(red, green, blue, height, width):
+    pixels = (red << 11) | (green << 5) | blue
+    return pixels[:height, :width].astype(">u2").tobytes()
+
+
+def dithered_rgb565(rgb):
+    """The Presto's big-endian RGB565 bytes for RGB rows of any positive size.
+
+    Ordered quantization softens gradients at the 5/6/5-bit limit. The grid is anchored
+    to screen coordinates, so unchanged art never shimmers across frames or patches.
+    Flat 8 x 8 tiles skip the dither and keep exact truncated colors.
+    """
+    height, width = rgb.shape[:2]
+    rgb, bayer, mask = padded_tiles(rgb)
+    levels = np.array([31, 63, 31], dtype=np.int32)
+    quantized = np.minimum((rgb * levels + bayer[:, :, None] * 16 + 8) // 255, levels)
     # Flat UI fills need no spatial noise. Dither varying tiles (art/gradients)
     # while preserving solid tiles' long runs and cheap progress patches.
-    tiles = rgb.reshape(padded // 8, 8, 60, 8, 3)
-    varying = np.any(tiles.max(axis=(1, 3)) != tiles.min(axis=(1, 3)), axis=2)
-    mask = varying.repeat(8, axis=0).repeat(8, axis=1)[:, :, None]
-    quantized = np.where(mask, quantized, rgb >> np.array([3, 2, 3], dtype=np.uint16))
-    pixels = (quantized[:, :, 0] << 11) | (quantized[:, :, 1] << 5) | quantized[:, :, 2]
-    return pixels[:height].astype(">u2").tobytes()
+    quantized = np.where(mask[:, :, None], quantized, rgb >> np.array([3, 2, 3], dtype=np.int32))
+    return pack_rgb565(quantized[:, :, 0], quantized[:, :, 1], quantized[:, :, 2], height, width)
+
+
+def receiver_rgb565(rgb, is_dithered=True):
+    """Big-endian RGB565 bytes for a panel with grounded low bits, with neutral grays.
+
+    An RGB panel wired to 16 of its 24 data lines with the low bits tied to ground
+    (the Hosyond ES3C50P) shows a 5-bit red or blue level q as 8q and a 6-bit green
+    level as 4q.
+    Truncating each channel loses up to 7 levels of red and blue but only 3 of
+    green, so every gray leans green, most of all in dark areas. Here red and blue
+    round to the nearest level the panel shows, and green absorbs their mean
+    rounding error, so a gray comes out with green at exactly twice the red level.
+
+    Varying 8 x 8 tiles get a screen-anchored ordered dither on the same levels, so
+    gradients do not band; flat tiles round exactly and keep zlib's long runs. The
+    dithered average equals the source except where a channel clamps: red or blue
+    above 248 (whose negative error also pulls green down), green above 252, and
+    green pushed below 0 or above 252 by the red and blue error.
+    """
+    height, width = rgb.shape[:2]
+    rgb, bayer, mask = padded_tiles(rgb)
+    red, green, blue = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    # A dithered level is floor((2v + b) / 16) for a Bayer index b in 0..15, whose
+    # mean over the 4 x 4 cell is exactly v / 8. A flat level rounds v / 8.
+    step = np.where(mask, bayer, 8) if is_dithered else np.full_like(bayer, 8)
+    q_red = np.minimum((2 * red + step) // 16, 31)
+    q_blue = np.minimum((2 * blue + step) // 16, 31)
+    # Twice the green target: the source green plus the mean red and blue error.
+    green_twice = 2 * green + (8 * q_red - red) + (8 * q_blue - blue)
+    q_green = np.clip((2 * green_twice + step) // 16, 0, 63)
+    return pack_rgb565(q_red, q_green, q_blue, height, width)
 
 
 def encode_presto_frame_with_palette(png, bounds):
