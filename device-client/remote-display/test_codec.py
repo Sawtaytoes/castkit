@@ -3,8 +3,10 @@ import io
 import unittest
 import zlib
 
-from codec import encode_frame, encode_presto_frame, presto_frame_pixels
+import numpy as np
 from PIL import Image
+
+from codec import encode_frame, encode_presto_frame, presto_frame_pixels
 
 
 class CodecTests(unittest.TestCase):
@@ -73,6 +75,24 @@ class CodecTests(unittest.TestCase):
         self.assertEqual(decoded[-2:], bytes.fromhex("ffff"))
         with self.assertRaises(ValueError):
             encode_frame(source.getvalue())
+
+    def test_an_esphome_receiver_dithers_gradients_and_keeps_flat_fills_exact(self):
+        # A dark glow like Now Playing's: one gray step per column across 800 pixels.
+        image = Image.new("RGB", (800, 480), (20, 20, 20))
+        for column in range(800):
+            for row in range(0, 8):
+                shade = 16 + column * 16 // 800
+                image.putpixel((column, row), (shade, shade, shade))
+        source = io.BytesIO()
+        image.save(source, format="PNG")
+        first = encode_frame(source.getvalue(), 800, 480)
+        self.assertEqual(first, encode_frame(source.getvalue(), 800, 480))
+        pixels = np.frombuffer(zlib.decompress(first), dtype=">u2").reshape(480, 800)
+        # The tile at columns 448-455 holds a step from gray 24 to 25, so it is dithered:
+        # its pixels mix two adjacent red levels instead of one hard band edge.
+        self.assertEqual({int(value) >> 11 for value in pixels[0, 448:456]}, {2, 3})
+        # A flat tile keeps the exact truncated color: 20 >> 3 = 2, 20 >> 2 = 5.
+        self.assertEqual({int(value) for value in pixels[100]}, {(2 << 11) | (5 << 5) | 2})
 
     def test_wrong_dimensions_fail_before_transmission(self):
         source = io.BytesIO()
