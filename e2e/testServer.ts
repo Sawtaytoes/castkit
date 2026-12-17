@@ -19,6 +19,7 @@ import { watchDeviceTargets } from "../packages/server/src/platform/deviceTarget
 import { createPlatform } from "../packages/server/src/platform/platform.ts"
 import { attachPlatformSockets } from "../packages/server/src/platform/platformSockets.ts"
 import { hashPin } from "../packages/server/src/platform/platformStore.ts"
+import { createPluginPackageManager } from "../packages/server/src/platform/plugins/pluginPackages.ts"
 import { createIdleClosingBrowser } from "../packages/server/src/render/idleClosingBrowser.ts"
 import { applyDeviceDefinitions } from "../packages/server/src/state/applyDeviceDefinitions.ts"
 import { createDeviceDefinitionStore } from "../packages/server/src/state/deviceDefinitionStore.ts"
@@ -201,6 +202,12 @@ export const startTestServer = async ({
   await browserMode.start()
 
   const platform = await createPlatform({
+    // Specs install runtime plugin packages into this server's own directory.
+    pluginManager: createPluginPackageManager({
+      directory: mkdtempSync(
+        join(tmpdir(), "castkit-e2e-plugins-"),
+      ),
+    }),
     publisher,
     devices: config.devices,
     browserDevices: config.browserDevices,
