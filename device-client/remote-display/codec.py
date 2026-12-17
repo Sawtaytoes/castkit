@@ -161,8 +161,8 @@ def receiver_rgb565(rgb, is_dithered=True):
     Varying 8 x 8 tiles get a screen-anchored ordered dither on the same levels, so
     gradients do not band; flat tiles round exactly and keep zlib's long runs. The
     dithered average equals the source except where a channel clamps: red or blue
-    above 248 (whose negative error also pulls green down), and green pushed below 0
-    or above 252 by the red and blue error.
+    above 248 (whose negative error also pulls green down), green above 252, and
+    green pushed below 0 or above 252 by the red and blue error.
     """
     height, width = rgb.shape[:2]
     rgb, bayer, mask = padded_tiles(rgb)

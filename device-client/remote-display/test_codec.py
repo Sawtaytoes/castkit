@@ -159,16 +159,15 @@ class CodecTests(unittest.TestCase):
         encoded = encode_frame(png(rounded), has_grounded_low_bits=True)
         self.assertEqual(zlib.decompress(encoded), undithered)
         self.assertLessEqual(base64_length(encoded), 160000)
-        # A gentle gradient fits dithered, so it is sent dithered.
+        # A gentle gradient fits dithered, so it is sent dithered, not rounded flat.
         y, x = np.mgrid[0:320, 0:480]
-        glow = np.repeat((20 + x // 24 + y // 32).astype(np.uint8)[:, :, None], 3, axis=2)
-        self.assertEqual(
-            zlib.decompress(encode_frame(png(glow), has_grounded_low_bits=True)),
-            receiver_rgb565(glow),
-        )
-        # Without the setting, a gradient gets the Presto quantizer, which is not
-        # truncation, and the overflowing bands fall back to truncation.
         ramp = np.repeat((20 + x // 5 + y // 7).astype(np.uint8)[:, :, None], 3, axis=2)
+        grounded = zlib.decompress(encode_frame(png(ramp), has_grounded_low_bits=True))
+        self.assertEqual(grounded, receiver_rgb565(ramp))
+        self.assertNotEqual(grounded, receiver_rgb565(ramp, is_dithered=False))
+        # Without the setting, the gradient gets the Presto quantizer, which is not
+        # truncation, and the overflowing bands fall back to truncation.
+        self.assertGreater(base64_length(zlib.compress(dithered_rgb565(bands), 6)), 160000)
         default = zlib.decompress(encode_frame(png(ramp)))
         self.assertEqual(default, dithered_rgb565(ramp))
         self.assertNotEqual(default, truncated_rgb565(ramp))

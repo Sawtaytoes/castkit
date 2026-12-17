@@ -40,9 +40,10 @@ panel wired like the ES3C50P. Its frames use `receiver_rgb565`: red and blue
 round to the nearest level the panel shows, and green absorbs their mean
 rounding error, so every gray has green at exactly twice the red level and
 shows as neutral. White is `0xFFDF` (248, 248, 248). The dithered average
-equals the source except where a channel clamps: red or blue above 248 (whose
-negative error also pulls green down), and green pushed below 0 or above 252 by
-the red and blue error. These cases are saturated colors.
+equals the source except where a channel clamps at the panel's limits: red or
+blue above 248 (whose negative error also pulls green down), so grays from 249
+to 255 all show as 248; green above 252; and green pushed below 0 or above 252
+by the red and blue error.
 
 Without the setting, frames use the Presto's measured quantizer
 (`dithered_rgb565`), which the Presto keeps byte for byte.
