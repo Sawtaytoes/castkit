@@ -112,11 +112,10 @@ class CastKitDisplay : public Component {
         border[index + 1] = 0;
       }
       for (int row = 0; row < 4; row++) {
-        display_->draw_pixels_at(0, row, width_, 1, border.data(), display::COLOR_ORDER_RGB,
-                                 display::COLOR_BITNESS_565, true, 0, 0, 0);
+        display_->draw_pixels_at(0, row, width_, 1, border.data(), display::COLOR_BITNESS_565, true,
+                                 0, 0, 0);
         display_->draw_pixels_at(0, height_ - 1 - row, width_, 1, border.data(),
-                                 display::COLOR_ORDER_RGB, display::COLOR_BITNESS_565, true, 0, 0,
-                                 0);
+                                 display::COLOR_BITNESS_565, true, 0, 0, 0);
       }
     }
   }
@@ -232,9 +231,14 @@ class CastKitDisplay : public Component {
           }
           const bool should_draw =
               format != 3 && (optimistic_touch_id_ == 0 || touch_id >= optimistic_touch_id_);
+          // Use the draw_pixels_at() form without a ColorOrder. Since ESPHome 2026.11
+          // the ColorOrder form is deprecated and reaches a per-pixel fallback; mipi_rgb
+          // (the 800x480 Hosyond) only buffers those pixels and never sends them to the
+          // glass, so the panel stayed blank with the backlight on. The current form
+          // reaches the driver's own block copy: 30-40 ms per frame instead of 360 ms.
           if (should_draw) {
-            display_->draw_pixels_at(0, 0, width_, height_, pixels, display::COLOR_ORDER_RGB,
-                                     display::COLOR_BITNESS_565, true, 0, 0, 0);
+            display_->draw_pixels_at(0, 0, width_, height_, pixels, display::COLOR_BITNESS_565,
+                                     true, 0, 0, 0);
             shown_frame_ = frame_id;
             last_frame_ms_ = millis();
             is_offline_ = false;
@@ -291,15 +295,14 @@ class CastKitDisplay : public Component {
         const int end = std::min(width_ - 1, x + half_width);
         if (top >= 0 && top < height_ && end >= start) {
           display_->draw_pixels_at(start, top, end - start + 1, 1, marker.data(),
-                                   display::COLOR_ORDER_RGB, display::COLOR_BITNESS_565, true, 0, 0,
-                                   0);
+                                   display::COLOR_BITNESS_565, true, 0, 0, 0);
         }
       }
     }
     if (phase == 2 && is_loading_tap_ && loading_pixels_) {
       optimistic_touch_id_ = last_touch_id_;
-      display_->draw_pixels_at(0, 0, width_, height_, loading_pixels_, display::COLOR_ORDER_RGB,
-                               display::COLOR_BITNESS_565, true, 0, 0, 0);
+      display_->draw_pixels_at(0, 0, width_, height_, loading_pixels_, display::COLOR_BITNESS_565,
+                               true, 0, 0, 0);
       is_loading_tap_ = false;
     }
     char message[180];

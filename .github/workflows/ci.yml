@@ -504,9 +504,11 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python -m unittest discover -s device-client/remote-display -p 'test_*.py'
       - name: Validate firmware configuration
+        # ESPHome 2026.11 refuses the all-zeros API key, so the test key is the
+        # base64 of a fixed ASCII phrase. It protects nothing and is not a secret.
         run: |
-          pip install esphome==2026.8.2
-          printf 'api_encryption_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="\nota_password: "test-only"\nwifi_ssid: "test-only"\nwifi_password: "test-only-password"\n' > device-client/esphome/secrets.yaml
+          pip install esphome==2026.11.3
+          printf 'api_encryption_key: "Y2FzdGtpdC1jaS10ZXN0LW9ubHktbm90LXNlY3JldCE="\nota_password: "test-only"\nwifi_ssid: "test-only"\nwifi_password: "test-only-password"\n' > device-client/esphome/secrets.yaml
           esphome config device-client/esphome/wt32-sc01-plus.yaml > /dev/null
           esphome config device-client/esphome/hosyond-es3c50p.yaml > /dev/null
 
