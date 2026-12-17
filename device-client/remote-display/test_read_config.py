@@ -50,5 +50,14 @@ class ReceiverViewportTests(unittest.TestCase):
         self.assertEqual(config["viewport"], {"width": 480, "height": 480})
 
 
+class PanelWiringTests(unittest.TestCase):
+    def test_grounded_low_bits_is_an_optional_boolean(self):
+        self.assertNotIn("has_grounded_low_bits", read())
+        self.assertIs(read(has_grounded_low_bits=True)["has_grounded_low_bits"], True)
+        for value in ("true", 1, None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                read(has_grounded_low_bits=value)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -17,21 +17,37 @@ def receiver_encoded_capacity(width, height):
     return max(BASE_ENCODED_CAPACITY, scaled) // 4 * 4
 
 
-def encode_frame(png, width=480, height=320):
+def encode_frame(png, width=480, height=320, has_grounded_low_bits=False):
     """One zlib frame of the whole panel. The defaults are the WT32-SC01 Plus.
 
-    `receiver_rgb565` dithers gradients and keeps grays neutral. Dither noise
-    compresses worse, so a busy photo that would overflow the receiver's buffer is
-    sent undithered instead, which is no larger than the receiver accepted before.
+    A panel whose unused low data bits are grounded gets `receiver_rgb565`, which
+    keeps grays neutral there. Other panels (the WT32-SC01 Plus's ST7796 expands
+    RGB565 itself) get the Presto quantizer. Both dither varying tiles. Dither noise
+    compresses worse, so a frame that would overflow the receiver's buffer is sent
+    undithered, and then plainly truncated, whichever first fits. Truncation is the
+    encoding the receiver always accepted, so a frame that fit before still fits.
     """
     image = Image.open(io.BytesIO(png)).convert("RGB")
     if image.size != (width, height):
         raise ValueError(f"The frame must be {width} by {height} pixels")
     rgb = np.asarray(image)
-    dithered = zlib.compress(receiver_rgb565(rgb), 6)
-    if -(-len(dithered) // 3) * 4 <= receiver_encoded_capacity(width, height):
-        return dithered
-    return zlib.compress(receiver_rgb565(rgb, is_dithered=False), 6)
+    if has_grounded_low_bits:
+        candidates = (lambda: receiver_rgb565(rgb), lambda: receiver_rgb565(rgb, is_dithered=False))
+    else:
+        candidates = (lambda: dithered_rgb565(rgb),)
+    capacity = receiver_encoded_capacity(width, height)
+    for candidate in candidates:
+        encoded = zlib.compress(candidate(), 6)
+        if -(-len(encoded) // 3) * 4 <= capacity:
+            return encoded
+    return zlib.compress(truncated_rgb565(rgb), 6)
+
+
+def truncated_rgb565(rgb):
+    """Big-endian RGB565 bytes with each channel's low bits dropped."""
+    rgb = np.asarray(rgb, dtype=np.uint16)
+    pixels = ((rgb[:, :, 0] >> 3) << 11) | ((rgb[:, :, 1] >> 2) << 5) | (rgb[:, :, 2] >> 3)
+    return pixels.astype(">u2").tobytes()
 
 
 def encode_presto_frame(png):
@@ -126,22 +142,26 @@ def dithered_rgb565(rgb):
     quantized = np.minimum((rgb * levels + bayer[:, :, None] * 16 + 8) // 255, levels)
     # Flat UI fills need no spatial noise. Dither varying tiles (art/gradients)
     # while preserving solid tiles' long runs and cheap progress patches.
-    quantized = np.where(mask[:, :, None], quantized, rgb >> np.array([3, 2, 3]))
+    quantized = np.where(mask[:, :, None], quantized, rgb >> np.array([3, 2, 3], dtype=np.int32))
     return pack_rgb565(quantized[:, :, 0], quantized[:, :, 1], quantized[:, :, 2], height, width)
 
 
 def receiver_rgb565(rgb, is_dithered=True):
-    """Big-endian RGB565 bytes for an ESPHome receiver, with neutral grays.
+    """Big-endian RGB565 bytes for a panel with grounded low bits, with neutral grays.
 
-    The receivers' RGB panels take 16 data lines and tie the low bits to ground, so
-    a 5-bit red or blue level q shows as 8q and a 6-bit green level as 4q.
+    An RGB panel wired to 16 of its 24 data lines with the low bits tied to ground
+    (the Hosyond ES3C50P) shows a 5-bit red or blue level q as 8q and a 6-bit green
+    level as 4q.
     Truncating each channel loses up to 7 levels of red and blue but only 3 of
     green, so every gray leans green, most of all in dark areas. Here red and blue
     round to the nearest level the panel shows, and green absorbs their mean
     rounding error, so a gray comes out with green at exactly twice the red level.
 
     Varying 8 x 8 tiles get a screen-anchored ordered dither on the same levels, so
-    gradients do not band; flat tiles round exactly and keep zlib's long runs.
+    gradients do not band; flat tiles round exactly and keep zlib's long runs. The
+    dithered average equals the source except where a channel clamps: red or blue
+    above 248, and green pushed below 0 by the red and blue error in dark, saturated
+    colors.
     """
     height, width = rgb.shape[:2]
     rgb, bayer, mask = padded_tiles(rgb)

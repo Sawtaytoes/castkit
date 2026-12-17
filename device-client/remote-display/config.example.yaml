@@ -6,6 +6,11 @@ secrets_path: /run/secrets/esphome.yaml
 # Optional. The receiver's frame size; absent means the WT32's 480x320. It must
 # equal the firmware's castkit_display width/height and the manifest's viewport.
 # viewport: {width: 800, height: 480}
+# Optional. true for an RGB panel wired to 16 data lines with the unused low bits
+# tied to ground (the Hosyond ES3C50P), where truncation tints grays green; the
+# encoder then rounds so grays stay neutral. Absent or false for panels whose
+# controller expands RGB565 itself, such as the WT32-SC01 Plus's ST7796.
+# has_grounded_low_bits: true
 api_key_name: api_encryption_key
 # Optional. Serve the panel's live frame for a Home Assistant camera. Absent or
 # unset = off, which is the default. The endpoints are unauthenticated, so bind

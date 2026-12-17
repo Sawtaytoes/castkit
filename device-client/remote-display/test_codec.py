@@ -10,6 +10,7 @@ from codec import (
     presto_frame_pixels,
     receiver_encoded_capacity,
     receiver_rgb565,
+    truncated_rgb565,
 )
 from PIL import Image
 
@@ -67,8 +68,7 @@ class CodecTests(unittest.TestCase):
         image.save(source, format="PNG")
         decoded = zlib.decompress(encode_frame(source.getvalue()))
         self.assertEqual(len(decoded), 480 * 320 * 2)
-        # White is neutral: red and blue top out at 31 (shown as 248), so green is 62.
-        self.assertEqual(decoded[:8], bytes.fromhex("f80007e0001fffdf"))
+        self.assertEqual(decoded[:8], bytes.fromhex("f80007e0001fffff"))
         self.assertEqual(decoded[8:], bytes(len(decoded) - 8))
 
     def test_a_larger_receiver_gets_its_own_frame_size(self):
@@ -78,7 +78,11 @@ class CodecTests(unittest.TestCase):
         image.save(source, format="PNG")
         decoded = zlib.decompress(encode_frame(source.getvalue(), 800, 480))
         self.assertEqual(len(decoded), 800 * 480 * 2)
-        self.assertEqual(decoded[-2:], bytes.fromhex("ffdf"))
+        self.assertEqual(decoded[-2:], bytes.fromhex("ffff"))
+        # On a panel with grounded low bits, white is neutral: red and blue top out at
+        # 31 (shown as 248), so green is 62 (also 248), not 63 (252).
+        grounded = zlib.decompress(encode_frame(source.getvalue(), 800, 480, True))
+        self.assertEqual(grounded[-2:], bytes.fromhex("ffdf"))
         with self.assertRaises(ValueError):
             encode_frame(source.getvalue())
 
@@ -91,8 +95,8 @@ class CodecTests(unittest.TestCase):
                 image.putpixel((column, row), (shade, shade, shade))
         source = io.BytesIO()
         image.save(source, format="PNG")
-        first = encode_frame(source.getvalue(), 800, 480)
-        self.assertEqual(first, encode_frame(source.getvalue(), 800, 480))
+        first = encode_frame(source.getvalue(), 800, 480, True)
+        self.assertEqual(first, encode_frame(source.getvalue(), 800, 480, True))
         pixels = np.frombuffer(zlib.decompress(first), dtype=">u2").reshape(480, 800)
         # The tile at columns 448-455 holds a step from gray 24 to 25, so it is dithered:
         # its pixels mix two adjacent red levels instead of one hard band edge.
@@ -124,14 +128,40 @@ class CodecTests(unittest.TestCase):
         # match a frame that never needed padding, because the grid is screen-anchored.
         self.assertEqual(receiver_rgb565(ramp[:, :160]), pixels[:, :160].astype(">u2").tobytes())
 
-    def test_a_frame_that_would_overflow_the_receiver_is_sent_undithered(self):
-        # Random noise defeats zlib, so the dithered frame cannot fit 160,000 base64 bytes.
-        noise = np.random.default_rng(7).integers(0, 256, (320, 480, 3), dtype=np.uint8)
-        source = io.BytesIO()
-        Image.fromarray(noise).save(source, format="PNG")
-        encoded = encode_frame(source.getvalue())
-        self.assertEqual(zlib.decompress(encoded), receiver_rgb565(noise, is_dithered=False))
-        self.assertEqual(receiver_encoded_capacity(800, 480), 400000)
+    def test_a_frame_that_would_overflow_the_receiver_falls_back_until_it_fits(self):
+        def png(rgb):
+            source = io.BytesIO()
+            Image.fromarray(rgb).save(source, format="PNG")
+            return source.getvalue()
+
+        def base64_length(encoded):
+            return -(-len(encoded) // 3) * 4
+
+        # Two narrow value bands: truncation fits in 160,000 base64 bytes, but both
+        # rounded encodings split each band across two levels and do not.
+        rng = np.random.default_rng(42)
+        bands = rng.integers(0, 8, (320, 480, 3)) + 16 * rng.integers(0, 2, (320, 480, 3))
+        bands = bands.astype(np.uint8)
+        undithered = zlib.compress(receiver_rgb565(bands, is_dithered=False), 6)
+        self.assertGreater(base64_length(undithered), 160000)
+        encoded = encode_frame(png(bands), has_grounded_low_bits=True)
+        self.assertEqual(zlib.decompress(encoded), truncated_rgb565(bands))
+        self.assertLessEqual(base64_length(encoded), 160000)
+        # A gentle gradient fits dithered, so it is sent dithered.
+        y, x = np.mgrid[0:320, 0:480]
+        glow = np.repeat((20 + x // 24 + y // 32).astype(np.uint8)[:, :, None], 3, axis=2)
+        self.assertEqual(
+            zlib.decompress(encode_frame(png(glow), has_grounded_low_bits=True)),
+            receiver_rgb565(glow),
+        )
+        # The capacities match castkit_display.h's static_asserts.
+        for size, capacity in (
+            ((480, 320), 160000),
+            ((800, 480), 400000),
+            ((1024, 1024), 1092264),
+            ((1, 1), 160000),
+        ):
+            self.assertEqual(receiver_encoded_capacity(*size), capacity)
 
     def test_wrong_dimensions_fail_before_transmission(self):
         source = io.BytesIO()
