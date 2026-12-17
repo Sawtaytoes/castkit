@@ -4,9 +4,15 @@ import unittest
 import zlib
 
 import numpy as np
+from codec import (
+    dithered_rgb565,
+    encode_frame,
+    encode_presto_frame,
+    presto_frame_pixels,
+    receiver_encoded_capacity,
+    truncated_rgb565,
+)
 from PIL import Image
-
-from codec import encode_frame, encode_presto_frame, presto_frame_pixels
 
 
 class CodecTests(unittest.TestCase):
@@ -77,7 +83,7 @@ class CodecTests(unittest.TestCase):
             encode_frame(source.getvalue())
 
     def test_an_esphome_receiver_dithers_gradients_and_keeps_flat_fills_exact(self):
-        # A dark glow like Now Playing's: one gray step per column across 800 pixels.
+        # A dark glow like Now Playing's: sixteen gray steps across 800 pixels.
         image = Image.new("RGB", (800, 480), (20, 20, 20))
         for column in range(800):
             for row in range(0, 8):
@@ -93,6 +99,22 @@ class CodecTests(unittest.TestCase):
         self.assertEqual({int(value) >> 11 for value in pixels[0, 448:456]}, {2, 3})
         # A flat tile keeps the exact truncated color: 20 >> 3 = 2, 20 >> 2 = 5.
         self.assertEqual({int(value) for value in pixels[100]}, {(2 << 11) | (5 << 5) | 2})
+
+    def test_a_width_that_is_not_a_multiple_of_eight_is_dithered_and_cropped(self):
+        ramp = np.arange(170, dtype=np.uint8)[None, :, None].repeat(13, axis=0).repeat(3, axis=2)
+        pixels = np.frombuffer(dithered_rgb565(ramp), dtype=">u2").reshape(13, 170)
+        # Padding fills the last partial tile, the crop removes it, and the whole tiles
+        # match a frame that never needed padding, because the grid is screen-anchored.
+        self.assertEqual(dithered_rgb565(ramp[:, :160]), pixels[:, :160].astype(">u2").tobytes())
+
+    def test_a_frame_that_would_overflow_the_receiver_falls_back_to_truncation(self):
+        # Random noise defeats zlib, so the dithered frame cannot fit 160,000 base64 bytes.
+        noise = np.random.default_rng(7).integers(0, 256, (320, 480, 3), dtype=np.uint8)
+        source = io.BytesIO()
+        Image.fromarray(noise).save(source, format="PNG")
+        encoded = encode_frame(source.getvalue())
+        self.assertEqual(zlib.decompress(encoded), truncated_rgb565(noise))
+        self.assertEqual(receiver_encoded_capacity(800, 480), 400000)
 
     def test_wrong_dimensions_fail_before_transmission(self):
         source = io.BytesIO()

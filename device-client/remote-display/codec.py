@@ -6,18 +6,41 @@ import zlib
 import numpy as np
 from PIL import Image
 
+# castkit_display's receive buffer, in base64 characters: 160,000 at 480 x 320,
+# scaled by pixel count for a larger panel. Mirrors scaled_encoded_capacity().
+BASE_ENCODED_CAPACITY = 160000
+BASE_PIXELS = 480 * 320
+
+
+def receiver_encoded_capacity(width, height):
+    scaled = BASE_ENCODED_CAPACITY * width * height // BASE_PIXELS
+    return max(BASE_ENCODED_CAPACITY, scaled) // 4 * 4
+
 
 def encode_frame(png, width=480, height=320):
     """One zlib frame of the whole panel. The defaults are the WT32-SC01 Plus.
 
     The pixels get the same tile-masked ordered dither as the Presto, so glows and
     album art do not band at the panel's 5/6/5 bits, while flat UI fills keep exact
-    truncated colors and their long zlib runs.
+    truncated colors and their long zlib runs. Dither noise compresses worse, so a
+    busy photo that would overflow the receiver's buffer falls back to the plain
+    truncated pixels, which the receiver accepted before the dither existed.
     """
     image = Image.open(io.BytesIO(png)).convert("RGB")
     if image.size != (width, height):
         raise ValueError(f"The frame must be {width} by {height} pixels")
-    return zlib.compress(dithered_rgb565(np.asarray(image)), 6)
+    rgb = np.asarray(image)
+    dithered = zlib.compress(dithered_rgb565(rgb), 6)
+    if -(-len(dithered) // 3) * 4 <= receiver_encoded_capacity(width, height):
+        return dithered
+    return zlib.compress(truncated_rgb565(rgb), 6)
+
+
+def truncated_rgb565(rgb):
+    """Big-endian RGB565 bytes with each channel's low bits dropped."""
+    rgb = np.asarray(rgb, dtype=np.uint16)
+    pixels = ((rgb[:, :, 0] >> 3) << 11) | ((rgb[:, :, 1] >> 2) << 5) | (rgb[:, :, 2] >> 3)
+    return pixels.astype(">u2").tobytes()
 
 
 def encode_presto_frame(png):
@@ -68,35 +91,39 @@ def presto_rows_pixels(rgb):
 
 
 def dithered_rgb565(rgb):
-    """Big-endian RGB565 bytes for RGB rows whose width is a multiple of 8.
+    """Big-endian RGB565 bytes for RGB rows of any positive size.
 
     Ordered quantization softens gradients at the 5/6/5-bit limit. The grid is anchored
     to screen coordinates, so unchanged art never shimmers across frames or patches.
     Flat 8 x 8 tiles skip the dither and keep exact truncated colors.
     """
     height, width = rgb.shape[:2]
-    if width % 8 or not height:
-        raise ValueError("RGB565 rows must be a positive multiple of 8 pixels wide")
-    # The tile mask works on whole 8 x 8 tiles; repeat the last row into the missing ones.
+    if not width or not height:
+        raise ValueError("RGB565 rows must have a positive width and height")
+    # The tile mask works on whole 8 x 8 tiles; repeat the last row and column into
+    # the missing ones, and crop them off at the end.
     padded = -(-height // 8) * 8
+    padded_width = -(-width // 8) * 8
     rgb = np.asarray(rgb, dtype=np.uint16)
     if padded != height:
         rgb = np.concatenate([rgb, np.repeat(rgb[-1:], padded - height, axis=0)])
+    if padded_width != width:
+        rgb = np.concatenate([rgb, np.repeat(rgb[:, -1:], padded_width - width, axis=1)], axis=1)
     bayer = np.array(
         [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], dtype=np.uint16
     )
-    threshold = np.tile(bayer, (padded // 4, width // 4))[:, :, None] * 16 + 8
+    threshold = np.tile(bayer, (padded // 4, padded_width // 4))[:, :, None] * 16 + 8
     levels = np.array([31, 63, 31], dtype=np.uint16)
     quantized = (rgb * levels + threshold) // 255
     quantized = np.minimum(quantized, levels)
     # Flat UI fills need no spatial noise. Dither varying tiles (art/gradients)
     # while preserving solid tiles' long runs and cheap progress patches.
-    tiles = rgb.reshape(padded // 8, 8, width // 8, 8, 3)
+    tiles = rgb.reshape(padded // 8, 8, padded_width // 8, 8, 3)
     varying = np.any(tiles.max(axis=(1, 3)) != tiles.min(axis=(1, 3)), axis=2)
     mask = varying.repeat(8, axis=0).repeat(8, axis=1)[:, :, None]
     quantized = np.where(mask, quantized, rgb >> np.array([3, 2, 3], dtype=np.uint16))
     pixels = (quantized[:, :, 0] << 11) | (quantized[:, :, 1] << 5) | quantized[:, :, 2]
-    return pixels[:height].astype(">u2").tobytes()
+    return pixels[:height, :width].astype(">u2").tobytes()
 
 
 def encode_presto_frame_with_palette(png, bounds):
