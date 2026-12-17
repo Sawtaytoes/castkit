@@ -1,0 +1,130 @@
+# Generic example. Supply Wi-Fi/API/OTA credentials through ESPHome secrets.yaml.
+#
+# Hosyond 5-inch ESP32-S3 display: LCDWiki ES3C50P, ESP32-S3 N16R8 (16 MB flash,
+# 8 MB octal PSRAM), 800x480 RGB565 panel, GT911 capacitive touch, CH340C on UART0.
+# Its pinout and timing are the Sunton ESP32-8048S050's, so the display uses
+# ESPHome's preset for that board.
+substitutions:
+  device_name: castkit-display
+  friendly_name: CastKit Display
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.8.2
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      # The panel scans out of a PSRAM framebuffer through bounce buffers. A
+      # flash write (NVS, OTA) disables the cache, the bounce-buffer interrupt
+      # misses its deadline, and the picture jumps. Running code and rodata
+      # from PSRAM keeps the cache up during flash writes, and a restart in
+      # vsync snaps an underrun back into place. A larger data cache with
+      # 64-byte lines raises PSRAM read throughput for scanout.
+      CONFIG_SPIRAM_XIP_FROM_PSRAM: y
+      CONFIG_LCD_RGB_RESTART_IN_VSYNC: y
+      CONFIG_ESP32S3_DATA_CACHE_64KB: y
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: y
+psram:
+  mode: octal
+  speed: 80MHz
+logger:
+  hardware_uart: UART0
+  level: INFO
+api:
+  encryption:
+    key: !secret api_encryption_key
+  reboot_timeout: 0s
+  batch_delay: 0ms
+  actions:
+    - action: configure_touch_regions
+      variables:
+        frame_id: int
+        regions: string
+      then:
+        - lambda: id(bitmap_receiver).configure_touch_regions(frame_id, regions);
+    - action: frame_chunk
+      variables:
+        frame_id: int
+        touch_id: int
+        format: int
+        offset: int
+        final_chunk: bool
+        image_data: string
+      then:
+        - lambda: id(bitmap_receiver).frame_chunk(frame_id, touch_id, format, offset, final_chunk, image_data);
+ota:
+  - platform: esphome
+    password: !secret ota_password
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none
+  reboot_timeout: 0s
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [castkit_display]
+display:
+  - platform: mipi_rgb
+    id: panel
+    model: ESP32-8048S050
+    update_interval: never
+    auto_clear_enabled: false
+# SY7200A boost driver, EN/PWM on IO2. It specifies 20 kHz to 1 MHz PWM; the
+# LEDC default of 1 kHz is audible and below that range.
+output:
+  - platform: ledc
+    id: backlight_output
+    pin: GPIO2
+    frequency: 25000 Hz
+light:
+  - platform: monochromatic
+    id: backlight
+    name: Backlight
+    output: backlight_output
+    restore_mode: ALWAYS_ON
+i2c:
+  sda: GPIO19
+  scl: GPIO20
+  frequency: 400kHz
+touchscreen:
+  # No interrupt pin: the board routes the GT911 INT to IO18, which it shares
+  # with the speaker's I2S LRCLK, so touch polls. The driver tries 0x5D, then 0x14.
+  - platform: gt911
+    id: touch_panel
+    display: panel
+    reset_pin: GPIO38
+    update_interval: 16ms
+    on_touch:
+      - lambda: |-
+          id(bitmap_receiver).touch(0, touch.x, touch.y);
+    on_update:
+      - lambda: |-
+          for (const auto &point : touches) {
+            if (point.state == 2) id(bitmap_receiver).touch(1, point.x, point.y);
+          }
+    on_release:
+      - lambda: id(bitmap_receiver).touch(2, 0, 0);
+text_sensor:
+  # The renderer's transport channel; see wt32-sc01-plus.yaml.
+  - platform: template
+    id: castkit_events
+    name: Display Events
+    entity_category: diagnostic
+    disabled_by_default: true
+  - platform: wifi_info
+    ip_address:
+      name: IP Address
+      entity_category: diagnostic
+castkit_display:
+  id: bitmap_receiver
+  display_id: panel
+  events_id: castkit_events
+  width: 800
+  height: 480

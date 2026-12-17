@@ -7,6 +7,7 @@
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/runtime_image/runtime_image.h"
 #include "esp_heap_caps.h"
+#include <algorithm>
 #include <array>
 #include <vector>
 #include <memory>
@@ -45,15 +46,34 @@ class CastKitDisplay : public Component {
     the receiver already enforced, so no frame that used to be accepted is
     refused now.
   */
-  static constexpr size_t ENCODED_CAPACITY = 160000;
-  static constexpr size_t PAYLOAD_CAPACITY = ENCODED_CAPACITY / 4 * 3;
+  /*
+    The WT32's 480x320 panel used a 160,000-byte limit, which this keeps. A
+    larger panel scales the limit with its pixel count, so the same frame
+    content is accepted at the same compression ratio.
+  */
+  static constexpr size_t BASE_ENCODED_CAPACITY = 160000;
+  static constexpr size_t BASE_PIXELS = 480 * 320;
 
  public:
+  /*
+    The product is computed in 64 bits. size_t is 32 bits on the ESP32, and
+    160000 x 384000 (800x480) wraps there, which once left an 800x480 panel at
+    the WT32's 160,000 bytes. The static_asserts run on the target compiler.
+  */
+  static constexpr size_t scaled_encoded_capacity(int width, int height) {
+    const uint64_t scaled =
+        uint64_t(BASE_ENCODED_CAPACITY) * uint64_t(width) * uint64_t(height) / BASE_PIXELS;
+    return size_t(std::max<uint64_t>(BASE_ENCODED_CAPACITY, scaled) / 4 * 4);
+  }
   void setup() override {
+    const size_t pixels = size_t(width_) * size_t(height_);
+    encoded_capacity_ = scaled_encoded_capacity(width_, height_);
+    payload_capacity_ = encoded_capacity_ / 4 * 3;
+    frame_bytes_ = pixels * 2;
     encoded_ = static_cast<char *>(
-        heap_caps_malloc(ENCODED_CAPACITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        heap_caps_malloc(encoded_capacity_, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     payload_ = static_cast<uint8_t *>(
-        heap_caps_malloc(PAYLOAD_CAPACITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        heap_caps_malloc(payload_capacity_, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     jobs_ = xQueueCreate(1, sizeof(FrameJob));
     if (!encoded_ || !payload_ || !jobs_ ||
         xTaskCreatePinnedToCore(worker, "bitmap_decode", 32768, this, 1, nullptr, 0) != pdPASS) {
@@ -69,7 +89,7 @@ class CastKitDisplay : public Component {
       if (sscanf(regions.c_str() + offset, "%d:%d:%d:%d", &region.x, &region.y, &region.width,
                  &region.height) != 4 ||
           region.x < 0 || region.y < 0 || region.width <= 0 || region.height <= 0 ||
-          region.x + region.width > 480 || region.y + region.height > 320) {
+          region.x + region.width > width_ || region.y + region.height > height_) {
         pending_regions_.clear();
         return;
       }
@@ -86,21 +106,26 @@ class CastKitDisplay : public Component {
       is_offline_ = true;
       optimistic_touch_id_ = 0;
       // A red border signals a lost renderer; stale images never enable input.
-      std::array<uint8_t, 480 * 2> border;
+      std::vector<uint8_t> border(size_t(width_) * 2);
       for (size_t index = 0; index < border.size(); index += 2) {
         border[index] = 0xF8;
         border[index + 1] = 0;
       }
       for (int row = 0; row < 4; row++) {
-        display_->draw_pixels_at(0, row, 480, 1, border.data(), display::COLOR_ORDER_RGB,
+        display_->draw_pixels_at(0, row, width_, 1, border.data(), display::COLOR_ORDER_RGB,
                                  display::COLOR_BITNESS_565, true, 0, 0, 0);
-        display_->draw_pixels_at(0, 319 - row, 480, 1, border.data(), display::COLOR_ORDER_RGB,
-                                 display::COLOR_BITNESS_565, true, 0, 0, 0);
+        display_->draw_pixels_at(0, height_ - 1 - row, width_, 1, border.data(),
+                                 display::COLOR_ORDER_RGB, display::COLOR_BITNESS_565, true, 0, 0,
+                                 0);
       }
     }
   }
   void set_display(display::Display *value) { display_ = value; }
   void set_events(text_sensor::TextSensor *value) { events_ = value; }
+  void set_size(int width, int height) {
+    width_ = width;
+    height_ = height;
+  }
   /*
     `encoded` is a StringRef, not a std::string. ESPHome passes the API action a
     non-owning view over the protobuf buffer, so binding it to a std::string
@@ -117,7 +142,7 @@ class CastKitDisplay : public Component {
       receiving_frame_ = frame_id;
     }
     if (receiving_frame_ != frame_id || offset != int(encoded_size_) ||
-        encoded_size_ + encoded.size() > ENCODED_CAPACITY) {
+        encoded_size_ + encoded.size() > encoded_capacity_) {
       events_->publish_state("error,chunk_order_or_size");
       encoded_size_ = 0;
       return;
@@ -138,7 +163,7 @@ class CastKitDisplay : public Component {
     const int frame_id = job.frame_id, touch_id = job.touch_id, format = job.format;
     const uint32_t started = micros();
     size_t count = 0;
-    if (mbedtls_base64_decode(payload_, PAYLOAD_CAPACITY, &count,
+    if (mbedtls_base64_decode(payload_, payload_capacity_, &count,
                               reinterpret_cast<const uint8_t *>(encoded_), job.size) != 0) {
       publish_error("error,invalid_base64");
       return;
@@ -150,11 +175,11 @@ class CastKitDisplay : public Component {
       uint8_t *&destination = format == 3 ? loading_pixels_ : jpeg_pixels_;
       if (!destination) {
         destination = static_cast<uint8_t *>(
-            heap_caps_malloc(480 * 320 * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+            heap_caps_malloc(frame_bytes_, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
       }
       if (!destination ||
-          tinfl_decompress_mem_to_mem(destination, 480 * 320 * 2, payload_, count,
-                                      TINFL_FLAG_PARSE_ZLIB_HEADER) != 480 * 320 * 2) {
+          tinfl_decompress_mem_to_mem(destination, frame_bytes_, payload_, count,
+                                      TINFL_FLAG_PARSE_ZLIB_HEADER) != frame_bytes_) {
         publish_error("error,rgb565_inflate");
         return;
       }
@@ -163,7 +188,7 @@ class CastKitDisplay : public Component {
       const bool began = png_.begin_decode(count);
       const int consumed = began ? png_.feed_data(payload_, count) : -1;
       const bool finished = began && png_.end_decode();
-      if (consumed < 0 || !finished || png_.get_width() != 480 || png_.get_height() != 320) {
+      if (consumed < 0 || !finished || png_.get_width() != width_ || png_.get_height() != height_) {
         publish_error("error,png_decode");
         return;
       }
@@ -172,13 +197,13 @@ class CastKitDisplay : public Component {
       png_.release();
       if (!jpeg_pixels_) {
         jpeg_pixels_ = static_cast<uint8_t *>(
-            heap_caps_malloc(480 * 320 * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+            heap_caps_malloc(frame_bytes_, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
       }
       if (!jpeg_pixels_ || !jpeg_decoder_.openRAM(payload_, count, jpeg_draw)) {
         publish_error("error,jpeg_open");
         return;
       }
-      if (jpeg_decoder_.getWidth() != 480 || jpeg_decoder_.getHeight() != 320 ||
+      if (jpeg_decoder_.getWidth() != width_ || jpeg_decoder_.getHeight() != height_ ||
           jpeg_decoder_.getJPEGType() == JPEG_MODE_PROGRESSIVE) {
         jpeg_decoder_.close();
         publish_error("error,jpeg_dimensions");
@@ -208,7 +233,7 @@ class CastKitDisplay : public Component {
           const bool should_draw =
               format != 3 && (optimistic_touch_id_ == 0 || touch_id >= optimistic_touch_id_);
           if (should_draw) {
-            display_->draw_pixels_at(0, 0, 480, 320, pixels, display::COLOR_ORDER_RGB,
+            display_->draw_pixels_at(0, 0, width_, height_, pixels, display::COLOR_ORDER_RGB,
                                      display::COLOR_BITNESS_565, true, 0, 0, 0);
             shown_frame_ = frame_id;
             last_frame_ms_ = millis();
@@ -263,8 +288,8 @@ class CastKitDisplay : public Component {
         }
         const int top = y + row;
         const int start = std::max(0, x - half_width);
-        const int end = std::min(479, x + half_width);
-        if (top >= 0 && top < 320 && end >= start) {
+        const int end = std::min(width_ - 1, x + half_width);
+        if (top >= 0 && top < height_ && end >= start) {
           display_->draw_pixels_at(start, top, end - start + 1, 1, marker.data(),
                                    display::COLOR_ORDER_RGB, display::COLOR_BITNESS_565, true, 0, 0,
                                    0);
@@ -273,7 +298,7 @@ class CastKitDisplay : public Component {
     }
     if (phase == 2 && is_loading_tap_ && loading_pixels_) {
       optimistic_touch_id_ = last_touch_id_;
-      display_->draw_pixels_at(0, 0, 480, 320, loading_pixels_, display::COLOR_ORDER_RGB,
+      display_->draw_pixels_at(0, 0, width_, height_, loading_pixels_, display::COLOR_ORDER_RGB,
                                display::COLOR_BITNESS_565, true, 0, 0, 0);
       is_loading_tap_ = false;
     }
@@ -313,18 +338,20 @@ class CastKitDisplay : public Component {
   text_sensor::TextSensor *events_{nullptr};
   static int jpeg_draw(JPEGDRAW *draw) {
     auto *self = static_cast<CastKitDisplay *>(draw->pUser);
-    if (draw->x < 0 || draw->y < 0 || draw->x + draw->iWidth > 480 ||
-        draw->y + draw->iHeight > 320) {
+    if (draw->x < 0 || draw->y < 0 || draw->x + draw->iWidth > self->width_ ||
+        draw->y + draw->iHeight > self->height_) {
       return 0;
     }
     for (int row = 0; row < draw->iHeight; row++) {
-      memcpy(self->jpeg_pixels_ + ((draw->y + row) * 480 + draw->x) * 2,
+      memcpy(self->jpeg_pixels_ + ((draw->y + row) * self->width_ + draw->x) * 2,
              draw->pPixels + row * draw->iWidth, draw->iWidth * 2);
     }
     return 1;
   }
   JPEGDEC jpeg_decoder_;
   uint8_t *jpeg_pixels_{nullptr};
+  int width_{480}, height_{320};
+  size_t encoded_capacity_{0}, payload_capacity_{0}, frame_bytes_{0};
   char *encoded_{nullptr};
   uint8_t *payload_{nullptr};
   size_t encoded_size_{0};
@@ -335,4 +362,8 @@ class CastKitDisplay : public Component {
   int last_touch_id_{0};
   uint32_t last_touch_ms_{0};
 };
+static_assert(CastKitDisplay::scaled_encoded_capacity(480, 320) == 160000);
+static_assert(CastKitDisplay::scaled_encoded_capacity(800, 480) == 400000);
+static_assert(CastKitDisplay::scaled_encoded_capacity(1024, 1024) == 1092264);
+static_assert(CastKitDisplay::scaled_encoded_capacity(1, 1) == 160000);
 } // namespace esphome::castkit_display

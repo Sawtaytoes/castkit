@@ -1,4 +1,4 @@
-"""Convert a browser PNG into the WT32's exact big-endian RGB565 pixels."""
+"""Convert a browser PNG into an ESPHome receiver's exact big-endian RGB565 pixels."""
 
 import io
 import zlib
@@ -7,10 +7,11 @@ import numpy as np
 from PIL import Image
 
 
-def encode_frame(png):
+def encode_frame(png, width=480, height=320):
+    """One zlib frame of the whole panel. The defaults are the WT32-SC01 Plus."""
     image = Image.open(io.BytesIO(png)).convert("RGB")
-    if image.size != (480, 320):
-        raise ValueError("The WT32 frame must be 480 by 320 pixels")
+    if image.size != (width, height):
+        raise ValueError(f"The frame must be {width} by {height} pixels")
     rgb = np.asarray(image, dtype=np.uint16)
     pixels = ((rgb[:, :, 0] >> 3) << 11) | ((rgb[:, :, 1] >> 2) << 5) | (rgb[:, :, 2] >> 3)
     return zlib.compress(pixels.astype(">u2").tobytes(), 6)

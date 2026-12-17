@@ -3,6 +3,9 @@ manifest_url: https://app.example.com/panel/castkit.json
 host: display.local
 mac: "02:00:00:00:00:01"
 secrets_path: /run/secrets/esphome.yaml
+# Optional. The receiver's frame size; absent means the WT32's 480x320. It must
+# equal the firmware's castkit_display width/height and the manifest's viewport.
+# viewport: {width: 800, height: 480}
 api_key_name: api_encryption_key
 # Optional. Serve the panel's live frame for a Home Assistant camera. Absent or
 # unset = off, which is the default. The endpoints are unauthenticated, so bind

@@ -63,6 +63,17 @@ class CodecTests(unittest.TestCase):
         self.assertEqual(decoded[:8], bytes.fromhex("f80007e0001fffff"))
         self.assertEqual(decoded[8:], bytes(len(decoded) - 8))
 
+    def test_a_larger_receiver_gets_its_own_frame_size(self):
+        image = Image.new("RGB", (800, 480), "black")
+        image.putpixel((799, 479), (255, 255, 255))
+        source = io.BytesIO()
+        image.save(source, format="PNG")
+        decoded = zlib.decompress(encode_frame(source.getvalue(), 800, 480))
+        self.assertEqual(len(decoded), 800 * 480 * 2)
+        self.assertEqual(decoded[-2:], bytes.fromhex("ffff"))
+        with self.assertRaises(ValueError):
+            encode_frame(source.getvalue())
+
     def test_wrong_dimensions_fail_before_transmission(self):
         source = io.BytesIO()
         Image.new("RGB", (320, 480)).save(source, format="PNG")

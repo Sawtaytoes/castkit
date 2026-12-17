@@ -192,7 +192,22 @@ def read_config(path):
         if type(port) is not int or not 1024 <= port <= 65535:
             raise ValueError("Presto requires a listen_port between 1024 and 65535")
         config["viewport"] = {"width": 480, "height": 480}
+    elif "viewport" in config:
+        validate_receiver_viewport(config["viewport"])
     return config
+
+
+def validate_receiver_viewport(viewport):
+    """An ESPHome receiver's frame size; `castkit_display` accepts 1 to 1024 per side."""
+    if (
+        not isinstance(viewport, dict)
+        or set(viewport) != {"width", "height"}
+        or any(
+            type(viewport[side]) is not int or not 1 <= viewport[side] <= 1024
+            for side in ("width", "height")
+        )
+    ):
+        raise ValueError("viewport requires integer width and height from 1 to 1024")
 
 
 class DisplaySession:
@@ -1158,7 +1173,12 @@ class DisplaySession:
                     payload = (
                         await asyncio.to_thread(presto_frame_pixels, png)
                         if isinstance(self.client, PrestoTransport)
-                        else await asyncio.to_thread(encode_frame, png)
+                        else await asyncio.to_thread(
+                            encode_frame,
+                            png,
+                            self.target_options["width"],
+                            self.target_options["height"],
+                        )
                     )
                 encoded_at = time.monotonic()
                 if isinstance(self.client, PrestoTransport):
@@ -1457,8 +1477,12 @@ async def serve(config):
             if response is None or not response.ok:
                 raise ConnectionError("Cached image URL unavailable")
             await loading.evaluate("document.fonts.ready")
+            viewport = config.get("viewport", {"width": 480, "height": 320})
             loading_frame = await asyncio.to_thread(
-                encode_frame, await loading.screenshot(type="png", animations="disabled")
+                encode_frame,
+                await loading.screenshot(type="png", animations="disabled"),
+                viewport["width"],
+                viewport["height"],
             )
             await loading.close()
         LOG.info("%s starting", BUILD_MARKER)
