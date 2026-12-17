@@ -10,50 +10,61 @@ Superseded by: None
 
 An adaptive composition that includes compact music scores it in this order:
 
-1. **The player counts at the Music Player's own priority only up to the width
-   its complete controls need** (`COMPLETE_COMPACT_PLAYER_WIDTH`, 240 pixels, by
-   the 112-pixel compact player height). Before, the player counted up to
-   720 pixels at that priority.
+1. **The player counts at the Music Player's own priority only up to its
+   minimum content width**: the card's minimum width less its padding, by the
+   112-pixel compact player height. That is 214 pixels for the standard card.
+   Before, the player counted up to 720 pixels at that priority.
 2. **Complete upcoming queue rows count next, below every panel**, as the
    October decision set. A long queue never takes room from a printer, rip,
-   usage, or points panel.
-3. **The player's width beyond 240 pixels counts last**, up to 720 pixels. It
-   breaks a tie between layouts that show the same number of songs.
-4. **An area-scored panel stops earning area at three times its minimum
-   rectangle**, not four, when compact music is present. AI usage already stops
-   at its readable 0.65 scale in that case. Runtime plugin panels and other
-   panels without their own fit model are area-scored.
+   usage, points, or alert panel.
+3. **The player's remaining width counts last**, up to 720 pixels. It breaks a
+   tie between layouts that show the same number of songs.
+4. **A supporting panel stops earning area at three times its minimum
+   rectangle**, not four, when compact music is present. A supporting panel is
+   an area-scored panel at priority 1 or lower (`SUPPORTING_PRIORITY`), such as
+   points or a runtime plugin panel at its default priority. AI usage already
+   stops at its readable 0.65 scale in that case. A panel ranked above
+   supporting work, such as a priority-4 server alerts panel, keeps its larger
+   share.
 
 The points board also sizes each child's large initial and today's total by the
 row's width as well as its height (`min(46cqb, 20cqi)`). A three-digit total in
-a narrow column then leaves the whole name readable.
+a narrow column then leaves a short name whole. A longer name, a four-digit
+total, or a column narrower than about 300 pixels can still end in an ellipsis.
 
 On a wide short window, AI accounts, points, and compact music therefore sit side
-by side in tall columns, not in stacked full-width strips. The music column uses
-its height for queue rows. A wide music card still appears when it shows every
-upcoming song, or as many songs as a tall card would, as on a 1920x1080 window.
+by side in tall columns when a tall music card shows more songs than a wide one.
+The music column uses its height for queue rows. When a wide card shows as many
+songs, it still wins, as on a 1920x1080 window.
 
 ## Consequences
 
-- At 1024x600, 1024x574, 1280x720, and 1400x800, the desk overview with a
-  runtime accounts plugin shows three columns. The desk with built-in AI usage
-  also shows three columns at 1024x600.
+- The idle desk overview with a runtime accounts plugin showed three columns at
+  1024x600, 1024x574, 1280x720, and 1400x800 with a long test queue. The
+  desk with built-in AI usage also shows three columns at 1024x600.
+- **Known limit:** when the queue is short, a wide card can show every song, so
+  the layout stacks again. At 1024x600 that happens at about two or fewer
+  upcoming songs, and at larger windows with a longer queue. A runtime plugin
+  panel in the stacked strip may then hide rows, because CastKit cannot see a
+  plugin's content. The layout can change as a queue plays down to that length.
 - A music column narrower than 720 pixels uses the narrow compact layout:
-  64-pixel artwork and basic transport above the queue. The larger artwork,
-  waveform seek bar, and volume of
-  [roomy compact music cards](2026-12-10-roomy-compact-music-cards-show-larger-artwork-and-full-controls.md)
-  still appear on a wide card with that decision's height, such as at
-  1920x1080.
-- A portrait 720x900 window keeps the music card full width. When music shares
-  a panel priority with the others, the queue takes the spare height instead of
-  three equal strips.
-- A small portrait window, such as 576x720, may set AI usage and music side by
-  side above the points board when that shows more songs.
+  64-pixel artwork and basic transport above the queue. Windows from about
+  1280x720 to 1440x900 now choose such a column over the larger artwork,
+  waveform seek bar, and volume of a
+  [roomy compact music card](2026-12-10-roomy-compact-music-cards-show-larger-artwork-and-full-controls.md)
+  when the column shows more songs. A roomy wide card still appears when it
+  shows as many songs, such as at 1920x1080.
+- A portrait 720x900 window with three supporting panels keeps the music card
+  full width, and the queue takes the spare height instead of three equal
+  strips. With two panels, or with four, music may take a half-width column.
+  A small portrait window, such as 576x720, may set AI usage and music side by
+  side above the points board.
 - A rip panel with compact music can sit beside it on a wide window, not above
   it, when that shows more of both.
-- During printing, layouts keep their arrangement. With two printers and music
-  ranked with or above them, music may move to a column beside the cameras when
-  that gives the cameras more area than a full-width music strip below them.
+- During printing with the default priorities (printers 3, music 0), layouts
+  keep their arrangement. When music is ranked with or above the printers, it
+  may move from a strip below the cameras to a column beside them, or narrow
+  that column, when the cameras keep at least their area.
 
 ## Context
 
@@ -104,22 +115,24 @@ nearly the same size:
 
 `compositionLayout.test.ts` covers an area-scored panel, points, and compact
 music that sit side by side at 996x572, 996x546, and 1244x684. A wide card wins
-when it shows a whole short queue, and a portrait window keeps fewer than three
-columns. With two printers, a long queue leaves the layout unchanged at music
-priorities 1, 3, and 4.
+when it shows a whole short queue, and a portrait 720x900 window keeps music full
+width. A priority-4 alert panel keeps its full-height column beside music in
+portrait. With two printers at 996x572, a long queue leaves the layout unchanged
+at music priorities 1, 3, and 4.
 
 `e2e/pluginComposition.spec.ts` installs a fixture plugin that hides rows it
 cannot fit. On the real server at 1024x600 and 1024x574, it checks that the
 plugin, points, and music sit side by side, every row shows, and at least eight
 queue rows show. `e2e/compactMusic.spec.ts` checks the built-in desk at 1024x600:
 the three panels share a top edge, every child's name is whole with a
-three-digit total, and all ten upcoming songs show in one column. Before and
+three-digit total, and ten upcoming songs show in one column. At 1920x1080 it
+checks that music returns to the wide card. Before and
 after images are in `docs/images/wide-short-overview/`, including the two
 visual regression shots this change updates: `points-overview-music-idle` at
 1024x600 and `points-overview-music-spare-queue` at 576x720.
 
 A local real-server reproduction of the saved desk composition used a runtime
 accounts plugin and invented data. Idle, it chose three columns at 1024x600,
-1024x574, 1280x720, and 1400x800, with every account row visible. At 1920x1080 it kept the stacked layout with a wide
-music card. With one printer printing, the layout matched the layout before the
+1024x574, 1280x720, and 1400x800, with every account row visible. At 1920x1080
+it kept the stacked layout with a wide music card. With one printer printing, the layout matched the layout before the
 change at those five sizes.
