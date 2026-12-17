@@ -23,9 +23,10 @@ def encode_frame(png, width=480, height=320, has_grounded_low_bits=False):
     A panel whose unused low data bits are grounded gets `receiver_rgb565`, which
     keeps grays neutral there. Other panels (the WT32-SC01 Plus's ST7796 expands
     RGB565 itself) get the Presto quantizer. Both dither varying tiles. Dither noise
-    compresses worse, so a frame that would overflow the receiver's buffer is sent
-    undithered, and then plainly truncated, whichever first fits. Truncation is the
-    encoding the receiver always accepted, so a frame that fit before still fits.
+    compresses worse, so a frame that would overflow the receiver's buffer falls back:
+    on a grounded panel to the rounded undithered frame and then to plain truncation,
+    whichever first fits; otherwise straight to truncation. Truncation is the encoding
+    the receiver always accepted, so a frame that fit before still fits.
     """
     image = Image.open(io.BytesIO(png)).convert("RGB")
     if image.size != (width, height):
@@ -160,8 +161,8 @@ def receiver_rgb565(rgb, is_dithered=True):
     Varying 8 x 8 tiles get a screen-anchored ordered dither on the same levels, so
     gradients do not band; flat tiles round exactly and keep zlib's long runs. The
     dithered average equals the source except where a channel clamps: red or blue
-    above 248, and green pushed below 0 by the red and blue error in dark, saturated
-    colors.
+    above 248 (whose negative error also pulls green down), and green pushed below 0
+    or above 252 by the red and blue error.
     """
     height, width = rgb.shape[:2]
     rgb, bayer, mask = padded_tiles(rgb)

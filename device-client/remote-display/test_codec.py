@@ -5,6 +5,7 @@ import zlib
 
 import numpy as np
 from codec import (
+    dithered_rgb565,
     encode_frame,
     encode_presto_frame,
     presto_frame_pixels,
@@ -147,6 +148,17 @@ class CodecTests(unittest.TestCase):
         encoded = encode_frame(png(bands), has_grounded_low_bits=True)
         self.assertEqual(zlib.decompress(encoded), truncated_rgb565(bands))
         self.assertLessEqual(base64_length(encoded), 160000)
+        # Noise on levels that round up: the dithered frame overflows, but the rounded
+        # undithered frame fits, and it is not the same as truncation.
+        rng = np.random.default_rng(3)
+        rounded = np.zeros((320, 480, 3), dtype=np.uint8)
+        rounded[:250] = 5 + 8 * rng.integers(0, 4, (250, 480, 3))
+        self.assertGreater(base64_length(zlib.compress(receiver_rgb565(rounded), 6)), 160000)
+        undithered = receiver_rgb565(rounded, is_dithered=False)
+        self.assertNotEqual(undithered, truncated_rgb565(rounded))
+        encoded = encode_frame(png(rounded), has_grounded_low_bits=True)
+        self.assertEqual(zlib.decompress(encoded), undithered)
+        self.assertLessEqual(base64_length(encoded), 160000)
         # A gentle gradient fits dithered, so it is sent dithered.
         y, x = np.mgrid[0:320, 0:480]
         glow = np.repeat((20 + x // 24 + y // 32).astype(np.uint8)[:, :, None], 3, axis=2)
@@ -154,6 +166,13 @@ class CodecTests(unittest.TestCase):
             zlib.decompress(encode_frame(png(glow), has_grounded_low_bits=True)),
             receiver_rgb565(glow),
         )
+        # Without the setting, a gradient gets the Presto quantizer, which is not
+        # truncation, and the overflowing bands fall back to truncation.
+        ramp = np.repeat((20 + x // 5 + y // 7).astype(np.uint8)[:, :, None], 3, axis=2)
+        default = zlib.decompress(encode_frame(png(ramp)))
+        self.assertEqual(default, dithered_rgb565(ramp))
+        self.assertNotEqual(default, truncated_rgb565(ramp))
+        self.assertEqual(zlib.decompress(encode_frame(png(bands))), truncated_rgb565(bands))
         # The capacities match castkit_display.h's static_asserts.
         for size, capacity in (
             ((480, 320), 160000),

@@ -54,7 +54,8 @@ class PanelWiringTests(unittest.TestCase):
     def test_grounded_low_bits_is_an_optional_boolean(self):
         self.assertNotIn("has_grounded_low_bits", read())
         self.assertIs(read(has_grounded_low_bits=True)["has_grounded_low_bits"], True)
-        for value in ("true", 1, None):
+        self.assertIs(read(has_grounded_low_bits=False)["has_grounded_low_bits"], False)
+        for value in ("true", 1, 0, None):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 read(has_grounded_low_bits=value)
 
