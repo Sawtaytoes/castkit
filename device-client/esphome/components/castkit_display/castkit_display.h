@@ -55,10 +55,19 @@ class CastKitDisplay : public Component {
   static constexpr size_t BASE_PIXELS = 480 * 320;
 
  public:
+  /*
+    The product is computed in 64 bits. size_t is 32 bits on the ESP32, and
+    160000 x 384000 (800x480) wraps there, which once left an 800x480 panel at
+    the WT32's 160,000 bytes. The static_asserts run on the target compiler.
+  */
+  static constexpr size_t scaled_encoded_capacity(int width, int height) {
+    const uint64_t scaled =
+        uint64_t(BASE_ENCODED_CAPACITY) * uint64_t(width) * uint64_t(height) / BASE_PIXELS;
+    return size_t(std::max<uint64_t>(BASE_ENCODED_CAPACITY, scaled) / 4 * 4);
+  }
   void setup() override {
     const size_t pixels = size_t(width_) * size_t(height_);
-    encoded_capacity_ =
-        std::max(BASE_ENCODED_CAPACITY, BASE_ENCODED_CAPACITY * pixels / BASE_PIXELS) / 4 * 4;
+    encoded_capacity_ = scaled_encoded_capacity(width_, height_);
     payload_capacity_ = encoded_capacity_ / 4 * 3;
     frame_bytes_ = pixels * 2;
     encoded_ = static_cast<char *>(
@@ -353,4 +362,8 @@ class CastKitDisplay : public Component {
   int last_touch_id_{0};
   uint32_t last_touch_ms_{0};
 };
+static_assert(CastKitDisplay::scaled_encoded_capacity(480, 320) == 160000);
+static_assert(CastKitDisplay::scaled_encoded_capacity(800, 480) == 400000);
+static_assert(CastKitDisplay::scaled_encoded_capacity(1024, 1024) == 1092264);
+static_assert(CastKitDisplay::scaled_encoded_capacity(1, 1) == 160000);
 } // namespace esphome::castkit_display
