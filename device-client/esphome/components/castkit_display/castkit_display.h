@@ -57,8 +57,8 @@ class CastKitDisplay : public Component {
  public:
   void setup() override {
     const size_t pixels = size_t(width_) * size_t(height_);
-    encoded_capacity_ = std::max(BASE_ENCODED_CAPACITY,
-                                 BASE_ENCODED_CAPACITY * pixels / BASE_PIXELS) / 4 * 4;
+    encoded_capacity_ =
+        std::max(BASE_ENCODED_CAPACITY, BASE_ENCODED_CAPACITY * pixels / BASE_PIXELS) / 4 * 4;
     payload_capacity_ = encoded_capacity_ / 4 * 3;
     frame_bytes_ = pixels * 2;
     encoded_ = static_cast<char *>(

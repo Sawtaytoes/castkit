@@ -44,8 +44,9 @@ class ReceiverViewportTests(unittest.TestCase):
                 read(viewport=viewport)
 
     def test_presto_keeps_its_fixed_size(self):
-        config = read(transport="esphome-presto", listen_port=9000,
-                      viewport={"width": 800, "height": 480})
+        config = read(
+            transport="esphome-presto", listen_port=9000, viewport={"width": 800, "height": 480}
+        )
         self.assertEqual(config["viewport"], {"width": 480, "height": 480})
 
 

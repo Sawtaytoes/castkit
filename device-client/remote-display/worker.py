@@ -202,8 +202,10 @@ def validate_receiver_viewport(viewport):
     if (
         not isinstance(viewport, dict)
         or set(viewport) != {"width", "height"}
-        or any(type(viewport[side]) is not int or not 1 <= viewport[side] <= 1024
-               for side in ("width", "height"))
+        or any(
+            type(viewport[side]) is not int or not 1 <= viewport[side] <= 1024
+            for side in ("width", "height")
+        )
     ):
         raise ValueError("viewport requires integer width and height from 1 to 1024")
 
