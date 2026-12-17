@@ -39,6 +39,9 @@ export type CompositionItem = {
   summaryHeight?: number
 }
 
+/** A panel's default priority when it supports, rather than does, the work. */
+const SUPPORTING_PRIORITY = 1
+
 // Providers stay together, so a row count divided by columns is not a fit budget.
 const usageHeight = (
   item: CompositionItem,
@@ -157,6 +160,13 @@ const chooseMainCompositionLayout = ({
 }) => {
   const printers = items.filter((item) => item.isPrinter)
   const supporting = items.filter((item) => !item.isPrinter)
+  const lowestPriority = Math.min(
+    0,
+    ...items.map((item) => item.priority),
+  )
+  const hasCompactMusic = items.some(
+    (item) => item.isOptional,
+  )
   const highestPrinterPriority = Math.max(
     0,
     ...printers.map((printer) => printer.priority),
@@ -226,13 +236,7 @@ const chooseMainCompositionLayout = ({
             ...(item.isOptional && item.queueRowCount
               ? [
                   {
-                    priority:
-                      Math.min(
-                        0,
-                        ...items.map(
-                          (candidate) => candidate.priority,
-                        ),
-                      ) - 1,
+                    priority: lowestPriority - 1,
                     width: 1,
                     height: Math.min(
                       item.queueRowCount,
@@ -245,6 +249,27 @@ const chooseMainCompositionLayout = ({
                           (item.insetHeight ?? 0),
                       }).queueCount,
                     ),
+                  },
+                ]
+              : []),
+            // The player earns credit at its own priority only to its
+            // minimum width. Width beyond that breaks ties after complete
+            // queue rows, so a tall card that shows more songs beats a wide
+            // card that shows a few beside empty space.
+            ...(item.isOptional
+              ? [
+                  {
+                    priority: lowestPriority - 2,
+                    width: contentWidth,
+                    height: Math.min(
+                      COMPACT_MUSIC_HEIGHT,
+                      Math.max(
+                        0,
+                        cellHeight -
+                          (item.insetHeight ?? 0),
+                      ),
+                    ),
+                    idealArea: 720 * COMPACT_MUSIC_HEIGHT,
                   },
                 ]
               : []),
@@ -294,9 +319,7 @@ const chooseMainCompositionLayout = ({
               // Compact music spends spare height after quotas fit at their
               // established 0.65 readable floor, rather than enlarging labels.
               idealArea: usage
-                ? items.some(
-                    (candidate) => candidate.isOptional,
-                  )
+                ? hasCompactMusic
                   ? 65
                   : item.priority > highestPrinterPriority
                     ? undefined
@@ -307,10 +330,22 @@ const chooseMainCompositionLayout = ({
                     ? ripStatusHeight(item, cellWidth)
                         .preferred
                     : item.isOptional
-                      ? 720 * COMPACT_MUSIC_HEIGHT
-                      : item.minimumWidth *
+                      ? Math.max(
+                          0,
+                          item.minimumWidth -
+                            (item.insetWidth ?? 0),
+                        ) * COMPACT_MUSIC_HEIGHT
+                      : // With compact music present, a supporting panel
+                        // stops at three times its minimum so music can
+                        // spend the spare room, as quotas stop at 0.65.
+                        // A panel ranked above supporting work keeps its
+                        // larger share.
+                        item.minimumWidth *
                         item.minimumHeight *
-                        4,
+                        (hasCompactMusic &&
+                        item.priority <= SUPPORTING_PRIORITY
+                          ? 3
+                          : 4),
             },
             {
               priority: 0,

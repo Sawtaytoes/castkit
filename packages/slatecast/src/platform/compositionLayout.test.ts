@@ -242,6 +242,130 @@ test("spare height buys complete queue rows after normal usage and every child f
   expect(layout?.cells.music?.display).not.toBe("none")
 })
 
+test("a wide short desk sets panels side by side when a tall music card shows more songs", () => {
+  // A panel the composition cannot model, such as a runtime plugin, is scored by its area.
+  const accounts: CompositionItem = {
+    key: "accounts",
+    priority: 1,
+    isPrinter: false,
+    minimumWidth: 240,
+    minimumHeight: 180,
+    insetWidth: 26,
+    insetHeight: 26,
+  }
+  const points: CompositionItem = {
+    key: "points",
+    priority: 1,
+    isPrinter: false,
+    pointsCount: 3,
+    minimumWidth: 240,
+    minimumHeight: 180,
+    insetWidth: 26,
+    insetHeight: 26,
+  }
+  const music = (
+    queueRowCount: number,
+    priority = 0,
+  ): CompositionItem => ({
+    key: "music",
+    priority,
+    isPrinter: false,
+    isOptional: true,
+    queueRowCount,
+    minimumWidth: 240,
+    minimumHeight: 138,
+    insetWidth: 26,
+    insetHeight: 26,
+  })
+  const columns = (
+    items: CompositionItem[],
+    width: number,
+    height: number,
+  ) =>
+    String(
+      choose(items, width, height)?.style
+        .gridTemplateColumns,
+    ).split("minmax").length - 1
+  // Stacked, the music strip would show two songs beside empty space.
+  expect(
+    columns([accounts, points, music(20)], 996, 572),
+  ).toBe(3)
+  expect(
+    columns([accounts, points, music(20)], 996, 546),
+  ).toBe(3)
+  expect(
+    columns([accounts, points, music(20)], 1244, 684),
+  ).toBe(3)
+  // When a wide card shows the whole short queue, its extra width wins the tie.
+  expect(
+    columns([accounts, points, music(5)], 1252, 692),
+  ).toBe(1)
+  // A portrait window spans its last panel, here music, across the width.
+  expect(
+    choose([accounts, points, music(20)], 720, 900)?.cells
+      .music?.gridColumn,
+  ).toBe("1 / span 2")
+  // An alert panel ranks above supporting work, so it keeps its share
+  // rather than shrinking to its minimum for the queue.
+  const alerts: CompositionItem = {
+    key: "alerts",
+    priority: 4,
+    isPrinter: false,
+    minimumWidth: 220,
+    minimumHeight: 120,
+    insetWidth: 26,
+    insetHeight: 26,
+  }
+  expect(
+    choose([alerts, music(10)], 720, 900)?.style
+      .gridTemplateRows,
+  ).toBe("minmax(0, 900fr)")
+  // At this desk size, queue rows break ties last, so a long queue takes no
+  // room from printers, even below a music panel that ranks with or above them.
+  for (const priority of [1, 3, 4]) {
+    const printers = (queueRowCount: number) =>
+      choose(
+        [
+          printer("one"),
+          printer("two"),
+          music(queueRowCount, priority),
+        ],
+        996,
+        572,
+      )?.style
+    expect(printers(20)).toEqual(printers(1))
+  }
+})
+
+test("music ranked above printers is credited only to its minimum width inside its padding and border", () => {
+  const camera = (key: string): CompositionItem => ({
+    ...printer(key),
+    minimumWidth: 180,
+    minimumHeight: 0,
+    insetWidth: 26,
+    insetHeight: 26,
+  })
+  const music: CompositionItem = {
+    key: "music",
+    priority: 4,
+    isPrinter: false,
+    isOptional: true,
+    queueRowCount: 10,
+    minimumWidth: 240,
+    minimumHeight: 138,
+    insetWidth: 26,
+    insetHeight: 26,
+  }
+  // Crediting the player to 240 pixels inside its padding and border took a
+  // 280-pixel rail and narrowed both cameras.
+  expect(
+    choose([camera("one"), camera("two"), music], 800, 480)
+      ?.style.gridTemplateColumns,
+  ).toBe(
+    "minmax(0, 260fr) minmax(0, 260fr) minmax(0, 256fr)",
+  )
+})
+
 test.each([
   1, 3,
 ])("a short rail with %i printers fits active rips before lower-priority quotas", (printerCount) => {

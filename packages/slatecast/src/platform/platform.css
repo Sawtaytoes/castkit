@@ -1579,7 +1579,7 @@
 .kids-points-rows[data-all-children="true"]
   .kids-points-row
   h3::first-letter {
-  font-size: clamp(48px, 46cqb, 72px);
+  font-size: clamp(48px, min(46cqb, 20cqi), 72px);
   font-weight: 800;
   line-height: 1;
 }
@@ -1619,7 +1619,7 @@
 .kids-points-rows[data-all-children="true"]
   .kids-points-row-total
   strong {
-  font-size: clamp(48px, 46cqb, 72px);
+  font-size: clamp(48px, min(46cqb, 20cqi), 72px);
   font-weight: 800;
   line-height: 1;
 }
