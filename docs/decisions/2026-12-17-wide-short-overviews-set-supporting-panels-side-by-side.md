@@ -55,21 +55,26 @@ songs, it still wins, as on a 1920x1080 window.
   [roomy compact music card](2026-12-10-roomy-compact-music-cards-show-larger-artwork-and-full-controls.md)
   when the column shows more songs. A roomy wide card still appears when it
   shows as many songs, such as at 1920x1080.
-- A portrait 720x900 window with three supporting panels uses two rows, not
-  three equal strips. The last panel spans the width, so music placed last
+- A portrait 720x900 window with three supporting panels and about four or more
+  upcoming songs uses two rows, not three equal strips. The last panel spans
+  the width, so music placed last
   keeps the full width and takes the spare height for its queue. Music placed
   earlier, or with two or four panels, may take a half-width column.
   A small portrait window, such as 576x720, may set AI usage and music side by
   side above the points board.
 - A rip panel with compact music can sit beside it on a wide window, not above
   it, when that shows more of both.
-- During printing, cameras keep at least their area and detail level. With the
-  default priorities (printers 3, music 0), the desk layouts keep their
-  arrangement. Where two arrangements give the cameras the same area, queue rows
-  can now choose between them, and a supporting row may stop at its
-  three-times limit and leave the extra height to camera letterboxing. When
-  music is ranked with or above the printers, it may move from a strip below
-  the cameras to a column beside them.
+- During printing with music ranked below the printers, as by default
+  (printers 3, music 0), cameras keep at least their area and detail level, and
+  the desk layouts keep their arrangement. Where two arrangements give the
+  cameras the same area, queue rows can now choose between them, and a
+  supporting row may stop at its three-times limit and leave the extra height to
+  camera letterboxing.
+- When music is ranked with or above the printers, the printers yield to it as
+  that ranking asks. Music may move from a strip below the cameras to a column
+  beside them, or take a narrower column. When music shares a priority above the
+  printers with another panel, such as priority-4 server alerts, that panel can
+  win the shared rank and leave the cameras a much smaller area than before.
 
 ## Context
 
@@ -122,7 +127,8 @@ nearly the same size:
 music that sit side by side at 996x572, 996x546, and 1244x684. A wide card wins
 when it shows a whole short queue, and a portrait 720x900 window keeps music full
 width when music is the last panel. With two printers ranked below music at
-800x480, music takes only its minimum width beside the cameras. A priority-4 alert panel keeps its full-height column beside music in
+800x480, music takes the narrowest rail that fits its minimum width, 256 pixels,
+not 280. A priority-4 alert panel keeps its full-height column beside music in
 portrait. With two printers at 996x572, a long queue leaves the layout unchanged
 at music priorities 1, 3, and 4.
 

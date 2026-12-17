@@ -337,7 +337,7 @@ test("a wide short desk sets panels side by side when a tall music card shows mo
   }
 })
 
-test("music ranked above printers is credited only to its minimum width inside its padding", () => {
+test("music ranked above printers is credited only to its minimum width inside its padding and border", () => {
   const camera = (key: string): CompositionItem => ({
     ...printer(key),
     minimumWidth: 180,
@@ -356,8 +356,8 @@ test("music ranked above printers is credited only to its minimum width inside i
     insetWidth: 26,
     insetHeight: 26,
   }
-  // Crediting the player to 240 pixels inside its padding took a 280-pixel
-  // rail and narrowed both cameras.
+  // Crediting the player to 240 pixels inside its padding and border took a
+  // 280-pixel rail and narrowed both cameras.
   expect(
     choose([camera("one"), camera("two"), music], 800, 480)
       ?.style.gridTemplateColumns,
