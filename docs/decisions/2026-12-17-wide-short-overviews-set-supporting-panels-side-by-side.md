@@ -47,6 +47,8 @@ upcoming song, or as many songs as a tall card would, as on a 1920x1080 window.
 - A portrait 720x900 window keeps the music card full width. When music shares
   a panel priority with the others, the queue takes the spare height instead of
   three equal strips.
+- A small portrait window, such as 576x720, may set AI usage and music side by
+  side above the points board when that shows more songs.
 - A rip panel with compact music can sit beside it on a wide window, not above
   it, when that shows more of both.
 - During printing, layouts keep their arrangement. With two printers and music
@@ -112,7 +114,9 @@ plugin, points, and music sit side by side, every row shows, and at least eight
 queue rows show. `e2e/compactMusic.spec.ts` checks the built-in desk at 1024x600:
 the three panels share a top edge, every child's name is whole with a
 three-digit total, and all ten upcoming songs show in one column. Before and
-after images are in `docs/images/wide-short-overview/`.
+after images are in `docs/images/wide-short-overview/`, including the two
+visual regression shots this change updates: `points-overview-music-idle` at
+1024x600 and `points-overview-music-spare-queue` at 576x720.
 
 A local real-server reproduction of the saved desk composition used a runtime
 accounts plugin and invented data. Idle, it chose three columns at 1024x600,
