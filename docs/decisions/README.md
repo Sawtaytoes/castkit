@@ -327,4 +327,4 @@ proposing a change; a settled decision here overrides default instinct.
 
 - [2026-11-15: Room timers are draining color cards with an Undo card](2026-11-15-room-timers-are-draining-color-cards-with-an-undo-card.md)
 
-- [2026-12-17: ESPHome RGB565 frames use the Presto ordered dither](2026-12-17-esphome-rgb565-frames-use-the-presto-ordered-dither.md)
+- [2026-12-17: ESPHome RGB565 frames are dithered, with neutral grays](2026-12-17-esphome-rgb565-frames-are-dithered-with-neutral-grays.md)
