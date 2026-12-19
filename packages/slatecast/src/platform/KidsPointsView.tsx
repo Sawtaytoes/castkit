@@ -706,8 +706,14 @@ export const KidsPointsView = ({
   const [selectedKidId, setSelectedKidId] = useState<
     string | undefined
   >()
-  const [overflowPageIndex, setOverflowPageIndex] =
-    useState(0)
+  /*
+   * The page a tap on the overflow control chose, and the scan that was on
+   * the panel at that tap. A later scan shows its child's page instead.
+   */
+  const [tappedPage, setTappedPage] = useState<{
+    index: number
+    scanAtMs?: number
+  }>({ index: 0 })
   const navigation = useContext(CompositionNavigation)
   const selectKid = (id: string | undefined) => {
     const update = () => setSelectedKidId(id)
@@ -736,7 +742,7 @@ export const KidsPointsView = ({
   useLayoutEffect(() => {
     if (!isVisible) {
       setSelectedKidId(undefined)
-      setOverflowPageIndex(0)
+      setTappedPage({ index: 0 })
     }
   }, [isVisible])
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -777,26 +783,6 @@ export const KidsPointsView = ({
       ) ?? undefined,
     )
   }, [])
-  /*
-   * A new scan turns to the page holding the child who scanned, so a tap on
-   * the overflow control never hides that child's feedback. The render below
-   * records that page once the layout is known.
-   */
-  const scannedKidPage = useRef<number | undefined>(
-    undefined,
-  )
-  const lastScanAtMs = data.lastScan?.atMs
-  const lastScanKidId = data.lastScan?.kidId
-  useLayoutEffect(() => {
-    if (
-      lastScanAtMs === undefined ||
-      lastScanKidId === undefined ||
-      scannedKidPage.current === undefined
-    ) {
-      return
-    }
-    setOverflowPageIndex(scannedKidPage.current)
-  }, [lastScanAtMs, lastScanKidId])
   const colorMode =
     properties.properties?.colorMode ?? "full"
   if (data.kids.length === 0) {
@@ -868,18 +854,26 @@ export const KidsPointsView = ({
     layout.rowCount < data.kids.length
       ? Math.ceil(data.kids.length / layout.rowCount)
       : 1
+  /*
+   * Only a touch panel turns pages; any other panel always shows the first
+   * one, and its count is of everyone after it. On a touch panel a showing
+   * scan turns to the page holding the child who scanned, until the next tap.
+   */
   const scannedKidIndex =
     isScanShowing && data.lastScan
       ? data.kids.findIndex(
           (kid) => kid.id === data.lastScan?.kidId,
         )
       : -1
-  scannedKidPage.current =
-    pageCount > 1 && scannedKidIndex >= 0
-      ? Math.floor(scannedKidIndex / layout.rowCount)
-      : undefined
+  const isScanPageShowing =
+    scannedKidIndex >= 0 &&
+    tappedPage.scanAtMs !== data.lastScan?.atMs
   const activePageIndex =
-    pageCount > 1 ? overflowPageIndex % pageCount : 0
+    !properties.isInteractive || pageCount === 1
+      ? 0
+      : isScanPageShowing
+        ? Math.floor(scannedKidIndex / layout.rowCount)
+        : tappedPage.index % pageCount
   const pageStart = activePageIndex * layout.rowCount
   const visibleRowKids =
     layout.rowCount > 0
@@ -903,9 +897,10 @@ export const KidsPointsView = ({
           label={overflowLabel}
           pageIndex={activePageIndex}
           onAdvance={() => {
-            setOverflowPageIndex(
-              (previous) => (previous + 1) % pageCount,
-            )
+            setTappedPage({
+              index: (activePageIndex + 1) % pageCount,
+              scanAtMs: data.lastScan?.atMs,
+            })
           }}
         />
       ) : (

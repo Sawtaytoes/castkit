@@ -983,3 +983,79 @@ test("a new scan turns back to the page holding the child who scanned", () => {
   ).toBeVisible()
   expect(screen.getByText("Feed the Cat")).toBeVisible()
 })
+
+const quinnScanned: ContractData["kids-points.v1"] = {
+  ...data,
+  lastScan: {
+    ...defined(scanned.lastScan),
+    kidId: "quinn",
+  },
+}
+
+test("a panel that opens during a scan shows the page holding the child who scanned", () => {
+  renderInPanel({
+    width: 448,
+    height: 207,
+    hasTouch: true,
+    value: quinnScanned,
+    settings: { isAllChildrenVisible: true },
+  })
+  expect(
+    screen.getByRole("heading", { name: "Quinn" }),
+  ).toBeVisible()
+  expect(screen.getByText("Feed the Cat")).toBeVisible()
+  expect(
+    screen.queryByRole("heading", { name: "Robin" }),
+  ).toBeNull()
+})
+
+test("a tap during a scan still turns the page", () => {
+  renderInPanel({
+    width: 448,
+    height: 207,
+    hasTouch: true,
+    value: quinnScanned,
+    settings: { isAllChildrenVisible: true },
+  })
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show first" }),
+  )
+  expect(
+    screen.getByRole("heading", { name: "Robin" }),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole("heading", { name: "Quinn" }),
+  ).toBeNull()
+})
+
+test("a panel without touch keeps the first page and its count when a later child scans", () => {
+  const settings = { isAllChildrenVisible: true }
+  const { rerender } = renderInPanel({
+    width: 448,
+    height: 207,
+    hasTouch: false,
+    settings,
+  })
+  rerender(
+    <DisplayPropertiesContext.Provider
+      value={{
+        delivery: "browser",
+        repaint: "instant",
+        hasTouch: false,
+      }}
+    >
+      <KidsPointsView
+        data={quinnScanned}
+        now={now}
+        settings={settings}
+      />
+    </DisplayPropertiesContext.Provider>,
+  )
+  expect(
+    screen.getByRole("heading", { name: "Robin" }),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole("heading", { name: "Quinn" }),
+  ).toBeNull()
+  expect(screen.getByText("2 more")).toBeVisible()
+})
