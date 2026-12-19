@@ -14,6 +14,7 @@ import { useDisplayProperties } from "./displayProperties.ts"
 import { KidOpenButton } from "./KidOpenButton.tsx"
 import { KidTasksToday } from "./KidTasksToday.tsx"
 import {
+  ALL_CHILDREN_COMPACT_ROW_HEIGHT,
   ALL_CHILDREN_FINISHING_ROW_HEIGHTS,
   ALL_CHILDREN_ROW_HEIGHT,
   formatClockTime,
@@ -27,6 +28,7 @@ import {
   getScanMotion,
   getScanText,
   getStarBurst,
+  KIDS_POINTS_COMPACT_GAP,
   readScanSeconds,
   type ScanMotion,
 } from "./kidsPointsLayout.ts"
@@ -621,6 +623,64 @@ const KidRow = ({
   </article>
 )
 
+/** Page through overflow rows on tap, while a drag stays a scroll or swipe gesture. */
+const OverflowPageButton = ({
+  label,
+  pageIndex,
+  onAdvance,
+}: {
+  label: string
+  pageIndex: number
+  onAdvance: () => void
+}) => {
+  const contact = useRef({
+    startX: 0,
+    startY: 0,
+    hasMoved: false,
+  })
+  return (
+    <button
+      type="button"
+      class="kids-points-overflow kids-points-overflow-button"
+      data-castkit-target={`kids-points-overflow:${pageIndex}`}
+      onPointerDown={(event) => {
+        contact.current = {
+          startX: event.clientX,
+          startY: event.clientY,
+          hasMoved: false,
+        }
+      }}
+      onPointerMove={(event) => {
+        if (
+          Math.max(
+            Math.abs(
+              event.clientX - contact.current.startX,
+            ),
+            Math.abs(
+              event.clientY - contact.current.startY,
+            ),
+          ) > 8
+        ) {
+          contact.current.hasMoved = true
+        }
+      }}
+      onPointerCancel={() => {
+        contact.current.hasMoved = true
+      }}
+      onKeyDown={() => {
+        contact.current.hasMoved = false
+      }}
+      onClick={() => {
+        if (!contact.current.hasMoved) {
+          onAdvance()
+        }
+      }}
+    >
+      {label}
+    </button>
+  )
+}
+
 /**
  * Each child's points today, from any source that speaks `kids-points.v1`.
  *
@@ -646,6 +706,14 @@ export const KidsPointsView = ({
   const [selectedKidId, setSelectedKidId] = useState<
     string | undefined
   >()
+  /*
+   * The page a tap on the overflow control chose, and the scan that was on
+   * the panel at that tap. A later scan shows its child's page instead.
+   */
+  const [tappedPage, setTappedPage] = useState<{
+    index: number
+    scanAtMs?: number
+  }>({ index: 0 })
   const navigation = useContext(CompositionNavigation)
   const selectKid = (id: string | undefined) => {
     const update = () => setSelectedKidId(id)
@@ -672,7 +740,10 @@ export const KidsPointsView = ({
   useLayoutEffect(() => () => releaseFocus.current?.(), [])
   const isVisible = useCompositionVisibility()
   useLayoutEffect(() => {
-    if (!isVisible) setSelectedKidId(undefined)
+    if (!isVisible) {
+      setSelectedKidId(undefined)
+      setTappedPage({ index: 0 })
+    }
   }, [isVisible])
   const [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
@@ -741,28 +812,103 @@ export const KidsPointsView = ({
     ? data.kids.find((kid) => kid.id === scan.kidId)
     : undefined
   const firstKid = data.kids[0]
+  const kidsToMeasure = properties.isInteractive
+    ? data.kids
+    : firstKid
+      ? [firstKid]
+      : []
+  const finishingRowHeight =
+    kidsToMeasure.length > 0
+      ? Math.max(
+          ...kidsToMeasure.map(
+            (kid) =>
+              ALL_CHILDREN_FINISHING_ROW_HEIGHTS[
+                getKidRowContent({
+                  kid,
+                  scan:
+                    scan?.kidId === kid.id
+                      ? scan
+                      : undefined,
+                  isTimerShowing: runningKids.some(
+                    (running) => running.id === kid.id,
+                  ),
+                })
+              ],
+          ),
+        )
+      : ALL_CHILDREN_ROW_HEIGHT
   const layout = getKidsPointsLayout({
     ...size,
     kidCount: data.kids.length,
     ...(settings?.isAllChildrenVisible === true && firstKid
       ? {
           minimumRowHeight: ALL_CHILDREN_ROW_HEIGHT,
-          finishingRowHeight:
-            ALL_CHILDREN_FINISHING_ROW_HEIGHTS[
-              getKidRowContent({
-                kid: firstKid,
-                scan:
-                  scan?.kidId === firstKid.id
-                    ? scan
-                    : undefined,
-                isTimerShowing: runningKids.some(
-                  (running) => running.id === firstKid.id,
-                ),
-              })
-            ],
+          finishingRowHeight,
+          compactRowHeight: ALL_CHILDREN_COMPACT_ROW_HEIGHT,
+          compactGap: KIDS_POINTS_COMPACT_GAP,
         }
       : {}),
   })
+  const pageCount =
+    layout.rowCount > 0 &&
+    layout.rowCount < data.kids.length
+      ? Math.ceil(data.kids.length / layout.rowCount)
+      : 1
+  /*
+   * Only a touch panel turns pages; any other panel always shows the first
+   * one, and its count is of everyone after it. On a touch panel a showing
+   * scan turns to the page holding the child who scanned, until the next tap.
+   */
+  const scannedKidIndex =
+    isScanShowing && data.lastScan
+      ? data.kids.findIndex(
+          (kid) => kid.id === data.lastScan?.kidId,
+        )
+      : -1
+  const isScanPageShowing =
+    scannedKidIndex >= 0 &&
+    tappedPage.scanAtMs !== data.lastScan?.atMs
+  const activePageIndex =
+    !properties.isInteractive || pageCount === 1
+      ? 0
+      : isScanPageShowing
+        ? Math.floor(scannedKidIndex / layout.rowCount)
+        : tappedPage.index % pageCount
+  const pageStart = activePageIndex * layout.rowCount
+  const visibleRowKids =
+    layout.rowCount > 0
+      ? data.kids.slice(
+          pageStart,
+          pageStart + layout.rowCount,
+        )
+      : []
+  const remainingAfterPage =
+    data.kids.length - (pageStart + visibleRowKids.length)
+  const overflowLabel =
+    layout.rowCount === 0
+      ? `${data.kids.length} more`
+      : remainingAfterPage > 0
+        ? `${remainingAfterPage} more`
+        : "Show first"
+  const overflowControl =
+    layout.rowCount < data.kids.length ? (
+      properties.isInteractive && layout.rowCount > 0 ? (
+        <OverflowPageButton
+          label={overflowLabel}
+          pageIndex={activePageIndex}
+          onAdvance={() => {
+            setTappedPage({
+              index: (activePageIndex + 1) % pageCount,
+              scanAtMs: data.lastScan?.atMs,
+            })
+          }}
+        />
+      ) : (
+        <p class="kids-points-overflow">
+          {data.kids.length - layout.rowCount} more
+        </p>
+      )
+    ) : null
   const isDetailOverlaid =
     selectedKid !== undefined &&
     navigation === undefined &&
@@ -894,8 +1040,11 @@ export const KidsPointsView = ({
       <div
         class="kids-points-rows"
         data-all-children="true"
+        data-compact-rows={
+          layout.isCompactRows ? "true" : undefined
+        }
       >
-        {data.kids.slice(0, layout.rowCount).map((kid) => (
+        {visibleRowKids.map((kid) => (
           <KidRow
             onSelect={onSelect}
             key={kid.id}
@@ -908,11 +1057,7 @@ export const KidsPointsView = ({
             scan={scan?.kidId === kid.id ? scan : undefined}
           />
         ))}
-        {layout.rowCount < data.kids.length ? (
-          <p class="kids-points-overflow">
-            {data.kids.length - layout.rowCount} more
-          </p>
-        ) : null}
+        {overflowControl}
       </div>
     ) : runningKids.length > 1 ? (
       <div
@@ -962,18 +1107,14 @@ export const KidsPointsView = ({
       />
     ) : (
       <div class="kids-points-rows">
-        {data.kids.slice(0, layout.rowCount).map((kid) => (
+        {visibleRowKids.map((kid) => (
           <KidRow
             key={kid.id}
             kid={kid}
             onSelect={onSelect}
           />
         ))}
-        {layout.rowCount < data.kids.length ? (
-          <p class="kids-points-overflow">
-            {data.kids.length - layout.rowCount} more
-          </p>
-        ) : null}
+        {overflowControl}
       </div>
     )
   return (

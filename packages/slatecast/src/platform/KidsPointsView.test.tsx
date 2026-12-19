@@ -1,6 +1,10 @@
 import type { ContractData } from "@castkit/sdk/contracts"
 import { defined } from "@castkit/sdk/defined"
-import { render, screen } from "@testing-library/preact"
+import {
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/preact"
 import { afterEach, expect, test, vi } from "vitest"
 import { DisplayPropertiesContext } from "./displayProperties.ts"
 import { KidsPointsView } from "./KidsPointsView.tsx"
@@ -58,12 +62,14 @@ const renderInPanel = ({
   width,
   height,
   repaint = "instant",
+  hasTouch,
   value = data,
   settings,
 }: {
   width: number
   height: number
   repaint?: "instant" | "fast" | "slow" | "super-slow"
+  hasTouch?: boolean
   value?: ContractData["kids-points.v1"]
   settings?: Record<string, unknown>
 }) => {
@@ -83,6 +89,7 @@ const renderInPanel = ({
         delivery:
           repaint === "instant" ? "browser" : "image",
         repaint,
+        hasTouch,
       }}
     >
       <KidsPointsView
@@ -785,4 +792,270 @@ test("a slow count-up states the banked baseline and start instead of a stale ru
   expect(
     screen.queryByText("0 min this session"),
   ).toBeNull()
+})
+
+test("a 480 x 320 all-children board scales rows down so all three children stay visible", () => {
+  const value = {
+    ...scanned,
+    kids: scanned.kids.slice(0, 3),
+  }
+  const { container } = renderInPanel({
+    width: 448,
+    height: 288,
+    value,
+    settings: {
+      isAllChildrenVisible: true,
+      scanSeconds: 30,
+    },
+  })
+  expect(
+    container.querySelector(".kids-points-rows"),
+  ).toHaveAttribute("data-compact-rows", "true")
+  expect(
+    container.querySelectorAll(".kids-points-row"),
+  ).toHaveLength(3)
+  value.kids.forEach((kid) => {
+    expect(
+      screen.getByRole("heading", { name: kid.name }),
+    ).toBeVisible()
+  })
+  expect(screen.queryByText(/more$/)).toBeNull()
+  expect(screen.getByText("Feed the Cat")).toBeVisible()
+})
+
+test("tapping the overflow control on an interactive panel pages through the remaining children", () => {
+  renderInPanel({
+    width: 226,
+    height: 98,
+    hasTouch: true,
+  })
+  expect(
+    screen.getByRole("heading", { name: "Robin" }),
+  ).toBeVisible()
+  const firstButton = screen.getByRole("button", {
+    name: "3 more",
+  })
+  expect(firstButton).toHaveAttribute(
+    "data-castkit-target",
+    "kids-points-overflow:0",
+  )
+  fireEvent.click(firstButton)
+  expect(
+    screen.getByRole("heading", { name: "Sky" }),
+  ).toBeVisible()
+  expect(
+    screen.getByRole("button", { name: "2 more" }),
+  ).toHaveAttribute(
+    "data-castkit-target",
+    "kids-points-overflow:1",
+  )
+  fireEvent.click(
+    screen.getByRole("button", { name: "2 more" }),
+  )
+  expect(
+    screen.getByRole("heading", { name: "Quinn" }),
+  ).toBeVisible()
+  fireEvent.click(
+    screen.getByRole("button", { name: "1 more" }),
+  )
+  expect(
+    screen.getByRole("heading", { name: "Wren" }),
+  ).toBeVisible()
+  const wrapButton = screen.getByRole("button", {
+    name: "Show first",
+  })
+  expect(wrapButton).toHaveAttribute(
+    "data-castkit-target",
+    "kids-points-overflow:3",
+  )
+  fireEvent.click(wrapButton)
+  expect(
+    screen.getByRole("heading", { name: "Robin" }),
+  ).toBeVisible()
+})
+
+test("dragging across the overflow button does not turn the page", () => {
+  renderInPanel({
+    width: 226,
+    height: 98,
+    hasTouch: true,
+  })
+  const button = screen.getByRole("button", {
+    name: "3 more",
+  })
+  fireEvent.pointerDown(button, {
+    clientX: 20,
+    clientY: 10,
+  })
+  fireEvent.pointerMove(button, {
+    clientX: 40,
+    clientY: 10,
+  })
+  fireEvent.click(button)
+  expect(
+    screen.getByRole("heading", { name: "Robin" }),
+  ).toBeVisible()
+})
+
+test("a non-interactive panel renders overflow as plain text rather than a button", () => {
+  renderInPanel({
+    width: 226,
+    height: 98,
+    hasTouch: false,
+  })
+  expect(screen.getByText("3 more")).toBeVisible()
+  expect(
+    screen.queryByRole("button", { name: "3 more" }),
+  ).toBeNull()
+})
+
+test("an interactive short panel switches to compact rows when a later child has a banked timer", () => {
+  const { container } = renderInPanel({
+    width: 659,
+    height: 154,
+    hasTouch: true,
+    settings: { isAllChildrenVisible: true },
+    value: {
+      kids: [
+        defined(data.kids[0]),
+        {
+          ...defined(data.kids[1]),
+          activeTask: {
+            name: "Instrument Practice",
+            startedAtMs: now - 30 * 60_000,
+            bankedMinutes: 45,
+            reader: "Desk Reader",
+          },
+        },
+        defined(data.kids[2]),
+      ],
+    },
+  })
+  expect(
+    container.querySelector(".kids-points-rows"),
+  ).toHaveAttribute("data-compact-rows", "true")
+  fireEvent.click(
+    screen.getByRole("button", { name: "2 more" }),
+  )
+  expect(
+    screen.getByRole("heading", { name: "Sky" }),
+  ).toBeVisible()
+  expect(
+    screen.getByText("30 min this session"),
+  ).toBeVisible()
+})
+
+test("a new scan turns back to the page holding the child who scanned", () => {
+  const settings = {
+    isAllChildrenVisible: true,
+    scanSeconds: 30,
+  }
+  const panel = (value: ContractData["kids-points.v1"]) => (
+    <DisplayPropertiesContext.Provider
+      value={{
+        delivery: "browser",
+        repaint: "instant",
+        hasTouch: true,
+      }}
+    >
+      <KidsPointsView
+        data={value}
+        now={now}
+        settings={settings}
+      />
+    </DisplayPropertiesContext.Provider>
+  )
+  const { rerender } = renderInPanel({
+    width: 448,
+    height: 207,
+    hasTouch: true,
+    settings,
+  })
+  fireEvent.click(
+    screen.getByRole("button", { name: "2 more" }),
+  )
+  expect(
+    screen.queryByRole("heading", { name: "Robin" }),
+  ).toBeNull()
+  rerender(panel(scanned))
+  expect(
+    screen.getByRole("heading", { name: "Robin" }),
+  ).toBeVisible()
+  expect(screen.getByText("Feed the Cat")).toBeVisible()
+})
+
+const quinnScanned: ContractData["kids-points.v1"] = {
+  ...data,
+  lastScan: {
+    ...defined(scanned.lastScan),
+    kidId: "quinn",
+  },
+}
+
+test("a panel that opens during a scan shows the page holding the child who scanned", () => {
+  renderInPanel({
+    width: 448,
+    height: 207,
+    hasTouch: true,
+    value: quinnScanned,
+    settings: { isAllChildrenVisible: true },
+  })
+  expect(
+    screen.getByRole("heading", { name: "Quinn" }),
+  ).toBeVisible()
+  expect(screen.getByText("Feed the Cat")).toBeVisible()
+  expect(
+    screen.queryByRole("heading", { name: "Robin" }),
+  ).toBeNull()
+})
+
+test("a tap during a scan still turns the page", () => {
+  renderInPanel({
+    width: 448,
+    height: 207,
+    hasTouch: true,
+    value: quinnScanned,
+    settings: { isAllChildrenVisible: true },
+  })
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show first" }),
+  )
+  expect(
+    screen.getByRole("heading", { name: "Robin" }),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole("heading", { name: "Quinn" }),
+  ).toBeNull()
+})
+
+test("a panel without touch keeps the first page and its count when a later child scans", () => {
+  const settings = { isAllChildrenVisible: true }
+  const { rerender } = renderInPanel({
+    width: 448,
+    height: 207,
+    hasTouch: false,
+    settings,
+  })
+  rerender(
+    <DisplayPropertiesContext.Provider
+      value={{
+        delivery: "browser",
+        repaint: "instant",
+        hasTouch: false,
+      }}
+    >
+      <KidsPointsView
+        data={quinnScanned}
+        now={now}
+        settings={settings}
+      />
+    </DisplayPropertiesContext.Provider>,
+  )
+  expect(
+    screen.getByRole("heading", { name: "Robin" }),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole("heading", { name: "Quinn" }),
+  ).toBeNull()
+  expect(screen.getByText("2 more")).toBeVisible()
 })

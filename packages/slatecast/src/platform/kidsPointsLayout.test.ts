@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 import {
+  ALL_CHILDREN_COMPACT_ROW_HEIGHT,
   ALL_CHILDREN_FINISHING_ROW_HEIGHTS,
   ALL_CHILDREN_ROW_HEIGHT,
   DEFAULT_SCAN_SECONDS,
@@ -11,6 +12,7 @@ import {
   getScanMotion,
   getScanText,
   getStarBurst,
+  KIDS_POINTS_COMPACT_GAP,
   readScanSeconds,
 } from "./kidsPointsLayout.ts"
 
@@ -180,6 +182,113 @@ test("an only child needs no overflow line, so its row takes the whole box", () 
       content: "timer",
     }),
   ).toBe(0)
+})
+
+const allChildrenCompactLayout = ({
+  height,
+  kidCount = 3,
+  content = "goal",
+}: {
+  height: number
+  kidCount?: number
+  content?: keyof typeof ALL_CHILDREN_FINISHING_ROW_HEIGHTS
+}) =>
+  getKidsPointsLayout({
+    width: 448,
+    height,
+    kidCount,
+    minimumRowHeight: ALL_CHILDREN_ROW_HEIGHT,
+    finishingRowHeight:
+      ALL_CHILDREN_FINISHING_ROW_HEIGHTS[content],
+    compactRowHeight: ALL_CHILDREN_COMPACT_ROW_HEIGHT,
+    compactGap: KIDS_POINTS_COMPACT_GAP,
+  })
+
+test("compact all-children rows fit three children on a 480 x 320 panel while keeping taller panels regular", () => {
+  expect(
+    allChildrenCompactLayout({ height: 408 }),
+  ).toMatchObject({
+    rowCount: 3,
+    isCompactRows: false,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 288 }),
+  ).toMatchObject({
+    rowCount: 3,
+    isCompactRows: true,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 208 }),
+  ).toMatchObject({
+    rowCount: 3,
+    isCompactRows: true,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 207 }),
+  ).toMatchObject({
+    rowCount: 2,
+    isCompactRows: true,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 172 }),
+  ).toMatchObject({
+    rowCount: 2,
+    isCompactRows: true,
+  })
+})
+
+test("compact mode activates only when it fits more children than regular rows", () => {
+  expect(
+    allChildrenCompactLayout({ height: 171 }),
+  ).toMatchObject({
+    rowCount: 1,
+    isCompactRows: false,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 154 }),
+  ).toMatchObject({
+    rowCount: 1,
+    isCompactRows: false,
+  })
+  expect(
+    allChildrenCompactLayout({
+      height: 154,
+      content: "banked-timer",
+    }),
+  ).toMatchObject({
+    rowCount: 1,
+    isCompactRows: true,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 128 }),
+  ).toMatchObject({
+    rowCount: 1,
+    isCompactRows: true,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 100 }),
+  ).toMatchObject({
+    rowCount: 1,
+    isCompactRows: true,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 99 }),
+  ).toMatchObject({
+    rowCount: 0,
+    isCompactRows: false,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 64, kidCount: 1 }),
+  ).toMatchObject({
+    rowCount: 1,
+    isCompactRows: true,
+  })
+  expect(
+    allChildrenCompactLayout({ height: 63, kidCount: 1 }),
+  ).toMatchObject({
+    rowCount: 0,
+    isCompactRows: false,
+  })
 })
 
 test("a compact row draws its timer only while it runs, and its scan otherwise", () => {

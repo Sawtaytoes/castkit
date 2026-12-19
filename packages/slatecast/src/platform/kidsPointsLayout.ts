@@ -31,6 +31,9 @@ export const KID_CARD_MIN_HEIGHT = 200
 export const KID_ROW_HEIGHT = 64
 /** Readable row floor when a persistent overview must show every child. */
 export const ALL_CHILDREN_ROW_HEIGHT = 128
+/** Compact row floor when an all-children view runs on a shorter panel (such as 480 x 320). */
+export const ALL_CHILDREN_COMPACT_ROW_HEIGHT = 64
+export const KIDS_POINTS_COMPACT_GAP = 8
 /**
  * What a compact row draws under its name and total. `KidRow` draws from this,
  * and the layout reads it to know how short the first row may get.
@@ -249,12 +252,16 @@ export const getKidsPointsLayout = ({
   kidCount,
   minimumRowHeight = KID_ROW_HEIGHT,
   finishingRowHeight = minimumRowHeight,
+  compactRowHeight,
+  compactGap = KIDS_POINTS_COMPACT_GAP,
 }: {
   width: number
   height: number
   kidCount: number
   minimumRowHeight?: number
   finishingRowHeight?: number
+  compactRowHeight?: number
+  compactGap?: number
 }) => {
   const candidates = Array.from(
     { length: kidCount },
@@ -289,13 +296,18 @@ export const getKidsPointsLayout = ({
   const chosen = selectPriorityLayout(candidates)
   const isBoard = chosen?.isBoard ?? false
   const columnCount = chosen?.columnCount ?? 1
-  const rowsThatFit = (available: number) =>
+  const rowsThatFit = ({
+    available,
+    rowHeight,
+    gap,
+  }: {
+    available: number
+    rowHeight: number
+    gap: number
+  }) =>
     Math.max(
       0,
-      Math.floor(
-        (available + KIDS_POINTS_GAP) /
-          (minimumRowHeight + KIDS_POINTS_GAP),
-      ),
+      Math.floor((available + gap) / (rowHeight + gap)),
     )
   // The line and the gap above it come out of the one row that would remain.
   const roomForFirstRow =
@@ -304,14 +316,45 @@ export const getKidsPointsLayout = ({
       : height - OVERFLOW_LINE_HEIGHT - KIDS_POINTS_GAP
   const hasRoomForOneFinishedRow =
     roomForFirstRow >= finishingRowHeight
-  const rowCount =
-    rowsThatFit(height) >= kidCount
+  const regularRowCount =
+    rowsThatFit({
+      available: height,
+      rowHeight: minimumRowHeight,
+      gap: KIDS_POINTS_GAP,
+    }) >= kidCount
       ? kidCount
       : Math.max(
-          rowsThatFit(height - OVERFLOW_LINE_HEIGHT),
+          rowsThatFit({
+            available: height - OVERFLOW_LINE_HEIGHT,
+            rowHeight: minimumRowHeight,
+            gap: KIDS_POINTS_GAP,
+          }),
           hasRoomForOneFinishedRow ? 1 : 0,
         )
-  return { isBoard, rowCount, columnCount }
+  // When regular all-children rows cannot fit every child, step down to compact
+  // rows only if that fits strictly more children without crowding a row.
+  const compactRowCount =
+    compactRowHeight === undefined ||
+    regularRowCount >= kidCount
+      ? 0
+      : rowsThatFit({
+            available: height,
+            rowHeight: compactRowHeight,
+            gap: compactGap,
+          }) >= kidCount
+        ? kidCount
+        : Math.max(
+            0,
+            Math.floor(
+              (height - OVERFLOW_LINE_HEIGHT) /
+                (compactRowHeight + compactGap),
+            ),
+          )
+  const isCompactRows = compactRowCount > regularRowCount
+  const rowCount = isCompactRows
+    ? compactRowCount
+    : regularRowCount
+  return { isBoard, rowCount, columnCount, isCompactRows }
 }
 
 /** How far toward today's goal, in percent; no goal means no bar. */
