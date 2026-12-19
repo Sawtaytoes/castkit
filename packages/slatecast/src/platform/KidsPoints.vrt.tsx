@@ -567,7 +567,7 @@ test("large initials preserve complete longer names and totals on a compact boar
   )
 })
 
-test("a shorter all-child panel omits rows before shrinking primary values", async () => {
+test("a shorter all-child panel steps down to compact rows so every child stays visible", async () => {
   await page.viewport(480, 320)
   renderDevicePage(
     compactBoardSnapshot({
@@ -579,11 +579,13 @@ test("a shorter all-child panel omits rows before shrinking primary values", asy
   const rows = Array.from(
     document.querySelectorAll(".kids-points-row"),
   )
-  expect(rows).toHaveLength(1)
+  expect(rows).toHaveLength(3)
   expect(
-    document.querySelector(".kids-points-overflow")
-      ?.textContent,
-  ).toBe("2 more")
+    document.querySelector(".kids-points-rows"),
+  ).toHaveAttribute("data-compact-rows", "true")
+  expect(
+    document.querySelector(".kids-points-overflow"),
+  ).toBeNull()
   rows.forEach((row) => {
     expect(row.scrollHeight).toBeLessThanOrEqual(
       row.clientHeight + 1,
