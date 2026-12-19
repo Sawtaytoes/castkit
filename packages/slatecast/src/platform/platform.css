@@ -1633,8 +1633,11 @@
   font-size: 15px;
   color: var(--fg-dim);
 }
-.kids-points-overflow-button {
+/* `.platform button` boxes every platform button; this one stays the 28 px line the layout reserves. */
+.kids-points-overflow-button,
+.platform .kids-points-overflow-button {
   display: flex;
+  min-block-size: 0;
   align-items: center;
   justify-content: flex-start;
   inline-size: 100%;
@@ -1650,11 +1653,13 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-.kids-points-overflow-button:focus-visible {
+.kids-points-overflow-button:focus-visible,
+.platform .kids-points-overflow-button:focus-visible {
   outline: 3px solid var(--accent-content);
   outline-offset: -3px;
 }
-.kids-points-overflow-button:active {
+.kids-points-overflow-button:active,
+.platform .kids-points-overflow-button:active {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 /*

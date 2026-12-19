@@ -90,6 +90,14 @@ test("a short panel with no scan lists the children as rows", async () => {
   expect(
     document.querySelector(".kids-points-rows"),
   ).not.toBeNull()
+  // The layout reserves a 28 px line for the count; a boxed platform button would squeeze the rows.
+  const overflow = document.querySelector(
+    ".kids-points-overflow-button",
+  )
+  expect(overflow).not.toBeNull()
+  expect(
+    overflow?.getBoundingClientRect().height,
+  ).toBeLessThanOrEqual(28)
   await capture("kids-points-rows-480x320")
 })
 
