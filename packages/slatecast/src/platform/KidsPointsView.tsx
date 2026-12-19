@@ -777,6 +777,26 @@ export const KidsPointsView = ({
       ) ?? undefined,
     )
   }, [])
+  /*
+   * A new scan turns to the page holding the child who scanned, so a tap on
+   * the overflow control never hides that child's feedback. The render below
+   * records that page once the layout is known.
+   */
+  const scannedKidPage = useRef<number | undefined>(
+    undefined,
+  )
+  const lastScanAtMs = data.lastScan?.atMs
+  const lastScanKidId = data.lastScan?.kidId
+  useLayoutEffect(() => {
+    if (
+      lastScanAtMs === undefined ||
+      lastScanKidId === undefined ||
+      scannedKidPage.current === undefined
+    ) {
+      return
+    }
+    setOverflowPageIndex(scannedKidPage.current)
+  }, [lastScanAtMs, lastScanKidId])
   const colorMode =
     properties.properties?.colorMode ?? "full"
   if (data.kids.length === 0) {
@@ -848,6 +868,16 @@ export const KidsPointsView = ({
     layout.rowCount < data.kids.length
       ? Math.ceil(data.kids.length / layout.rowCount)
       : 1
+  const scannedKidIndex =
+    isScanShowing && data.lastScan
+      ? data.kids.findIndex(
+          (kid) => kid.id === data.lastScan?.kidId,
+        )
+      : -1
+  scannedKidPage.current =
+    pageCount > 1 && scannedKidIndex >= 0
+      ? Math.floor(scannedKidIndex / layout.rowCount)
+      : undefined
   const activePageIndex =
     pageCount > 1 ? overflowPageIndex % pageCount : 0
   const pageStart = activePageIndex * layout.rowCount

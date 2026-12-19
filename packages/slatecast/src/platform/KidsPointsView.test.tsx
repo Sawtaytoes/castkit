@@ -944,3 +944,42 @@ test("an interactive short panel switches to compact rows when a later child has
     screen.getByText("30 min this session"),
   ).toBeVisible()
 })
+
+test("a new scan turns back to the page holding the child who scanned", () => {
+  const settings = {
+    isAllChildrenVisible: true,
+    scanSeconds: 30,
+  }
+  const panel = (value: ContractData["kids-points.v1"]) => (
+    <DisplayPropertiesContext.Provider
+      value={{
+        delivery: "browser",
+        repaint: "instant",
+        hasTouch: true,
+      }}
+    >
+      <KidsPointsView
+        data={value}
+        now={now}
+        settings={settings}
+      />
+    </DisplayPropertiesContext.Provider>
+  )
+  const { rerender } = renderInPanel({
+    width: 448,
+    height: 207,
+    hasTouch: true,
+    settings,
+  })
+  fireEvent.click(
+    screen.getByRole("button", { name: "2 more" }),
+  )
+  expect(
+    screen.queryByRole("heading", { name: "Robin" }),
+  ).toBeNull()
+  rerender(panel(scanned))
+  expect(
+    screen.getByRole("heading", { name: "Robin" }),
+  ).toBeVisible()
+  expect(screen.getByText("Feed the Cat")).toBeVisible()
+})
