@@ -247,19 +247,49 @@ const rowStates: {
   },
 ]
 
-// The box holds the row's floor, the 12 px gap and the 28 px line.
+// The box holds the compact row floor (64 px), the 8 px gap, and the 28 px overflow line (100 px total).
 test.each(
   rowStates,
-)("a row $state still finishes when the overflow line squeezes it to its floor", async ({
-  content,
+)("a compact all-children row $state fits cleanly at 480 x 320 with all three children visible", async ({
   drawnPart,
   data,
 }) => {
-  const height =
-    ALL_CHILDREN_FINISHING_ROW_HEIGHTS[content] + 40
   const { container } = renderInBox({
-    width: 640,
-    height,
+    width: 448,
+    height: 288,
+    data,
+  })
+  await waitFor(() =>
+    expect(
+      container.querySelectorAll(".kids-points-row"),
+    ).toHaveLength(3),
+  )
+  await document.fonts.ready
+  expect(
+    container.querySelector(".kids-points-rows"),
+  ).toHaveAttribute("data-compact-rows", "true")
+  expect(screen.queryByText(/more$/)).toBeNull()
+  const rows = Array.from(
+    container.querySelectorAll(".kids-points-row"),
+  )
+  expect(rows[0]?.querySelector(drawnPart)).not.toBeNull()
+  rows.forEach((row) => {
+    expect(getRowOverflow(row)).toEqual({
+      above: 0,
+      below: 0,
+    })
+  })
+})
+
+test.each(
+  rowStates,
+)("a compact row $state still finishes at its 64 px floor beside the overflow line", async ({
+  drawnPart,
+  data,
+}) => {
+  const { container } = renderInBox({
+    width: 448,
+    height: 100,
     data,
   })
   await waitFor(() =>
@@ -281,19 +311,14 @@ test.each(
   )
 })
 
-// Banked minutes are left out: from 156 px the rule for rows beside the line draws that row anyway.
 test.each(
-  rowStates.filter(
-    ({ content }) => content !== "banked-timer",
-  ),
-)("a box 1 px short of a row $state shows the count alone", async ({
-  content,
+  rowStates,
+)("a box 1 px short of a compact row $state shows the count alone", async ({
   data,
 }) => {
   const { container } = renderInBox({
-    width: 640,
-    height:
-      ALL_CHILDREN_FINISHING_ROW_HEIGHTS[content] + 39,
+    width: 448,
+    height: 99,
     data,
   })
   await waitFor(() =>

@@ -19,9 +19,10 @@ draws what that service already published.
 ## Keep the board visible on a compact panel
 
 Enable **Keep the board visible during scans** (`isAllChildrenVisible`) to use
-compact rows rather than focusing on one child. A three-child board fits a
-480×480 panel: all totals stay visible for the configured scan duration,
-with feedback beside the child who scanned.
+rows rather than focusing on one child. A three-child board fits a 480×480
+panel at full row height, and scales down to compact rows on shorter panels
+such as 480×320 so all three children stay visible for the configured scan
+duration, with feedback beside the child who scanned.
 
 The child’s initial and earned points total have equal prominence. Large
 initials anchor each name, with the remaining letters also enlarged for reading
@@ -32,13 +33,15 @@ goal bar. Other children’s timers stay visible.
 Running activities remain on their own rows, including simultaneous count-up
 and countdown activities. Instant panels show seconds; slower panels use whole
 minutes. Larger panels keep their existing complete cards, and panels with more
-children than readable rows report the remaining count. When the panel has
-room for the first child's row but not for that row and the count at full
-height, the row gets shorter to make room for the count. It gets only as short
-as its own content allows: a running timer needs more room than a goal bar,
-and banked minutes need the most. A panel with one child shows no count, so
-that child's row can use the whole panel. The panel shows the count alone only
-when the first child's row cannot fit beside it.
+children than readable rows report the remaining count. On interactive panels,
+tapping the overflow count cycles through the remaining children and back to
+the first page. When a panel has room for the first child's row but not for
+that row and the count at full height, the row gets shorter to make room for
+the count, and steps down to compact rows whenever that fits more children. It
+gets only as short as its own content allows: a running timer needs more room
+than a goal bar, and banked minutes need the most. A panel with one child shows
+no count, so that child's row can use the whole panel. The panel shows the
+count alone only when even a compact row cannot fit beside it.
 
 ![Three children stay visible during a scan on a 480×480 panel](images/kids-points-compact/after.png)
 
