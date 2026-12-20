@@ -210,7 +210,9 @@ games or for lip-sync in the same room.
 
 The tray menu shows what sending is doing under the switch. If the capture
 stops, for example because the device was unplugged, CastKit tries again
-every 5 seconds for as long as the switch is on. The switch is remembered
+every 5 seconds for as long as the switch is on. If startup produces no audio
+chunks within 15 seconds, CastKit releases that capture and retries too; silent
+audio chunks count as a working capture. The switch is remembered
 across restarts.
 
 ## Where settings are stored

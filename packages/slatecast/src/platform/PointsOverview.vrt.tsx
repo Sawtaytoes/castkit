@@ -1,5 +1,5 @@
 import { render } from "@testing-library/preact"
-import { afterEach, inject, test, vi } from "vitest"
+import { afterEach, expect, inject, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import { SCREENSHOT_EPOCH_MILLIS } from "../stories/freezeClockUnderAutomation.ts"
 import { pointsOverviewFixture } from "./__fixtures__/pointsOverview.ts"
@@ -121,6 +121,10 @@ test("desk overview: complete queue rows use spare height", async () => {
   )
   await document.fonts.ready
   await new Promise((resolve) => setTimeout(resolve, 500))
+  // The panel must be captured at native size, not shrunk by Vitest's outer window.
+  expect(
+    window.frameElement?.getBoundingClientRect().width,
+  ).toBe(window.innerWidth)
   await page.screenshot({
     element: document.body,
     path: `${inject("vrtActualDir")}/platform/points-overview-music-spare-queue.png`,
