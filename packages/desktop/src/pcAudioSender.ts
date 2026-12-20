@@ -28,6 +28,7 @@ const capturePartition = "castkit-audio-capture"
 // A capture that stops by itself (a device unplugged, the output device
 // changed) is opened again after this long, for as long as sending is on.
 const retryDelay = 5000
+const startupTimeout = 15000
 
 /**
  * Sends this computer's audio to a VBAN receiver, such as Music Assistant's
@@ -50,6 +51,7 @@ export const createPcAudioSender = ({
     socket: Socket | null
     packetizer: ReturnType<typeof createPacketizer> | null
     retryTimer?: ReturnType<typeof setTimeout>
+    startupTimer?: ReturnType<typeof setTimeout>
     // Bumped by every start and stop, so a start that finishes after a
     // newer change drops its result instead of resurrecting the old one.
     generation: number
@@ -111,9 +113,14 @@ export const createPcAudioSender = ({
         callback({})
         return
       }
+      const generation = current.generation
       void desktopCapturer
         .getSources({ types: ["screen"] })
         .then((sources) => {
+          if (generation !== current.generation) {
+            callback({})
+            return
+          }
           const [screenSource] = sources
           callback(
             screenSource
@@ -121,15 +128,20 @@ export const createPcAudioSender = ({
               : {},
           )
         })
+        .catch(() => {
+          callback({})
+        })
     },
   )
 
   const closeCapture = () => {
     clearTimeout(current.retryTimer)
-    if (current.window && !current.window.isDestroyed()) {
-      current.window.destroy()
-    }
+    clearTimeout(current.startupTimer)
+    const window = current.window
     current.window = null
+    if (window && !window.isDestroyed()) {
+      window.destroy()
+    }
     current.socket?.close()
     current.socket = null
     current.packetizer = null
@@ -181,6 +193,8 @@ export const createPcAudioSender = ({
     socket.on("error", (error) => {
       log(`The audio socket failed: ${String(error)}`)
     })
+    // Bind before capture: startup can fail before the first send.
+    socket.bind()
     current.socket = socket
     current.hasReportedSendError = false
     const destination = `${settings.host}:${settings.port}`
@@ -237,27 +251,65 @@ export const createPcAudioSender = ({
       "render-process-gone",
       () => {
         if (generation === current.generation) {
-          setStatus({
-            kind: "failed",
+          failCapture({
+            settings,
             message:
               "The audio capture stopped unexpectedly.",
           })
-          scheduleRetry(settings)
         }
       },
     )
     current.window = captureWindow
     current.settings = settings
-    void captureWindow.loadFile(
-      join(distDirectory, "audioCapture", "index.html"),
-      {
-        query: {
-          inputDeviceLabel: settings.inputDeviceLabel ?? "",
-          sampleRate: String(pcAudioFormat.sampleRate),
-          channels: String(pcAudioFormat.channels),
+    // A media request or AudioContext can stall without reporting an error.
+    // Require PCM, including silence, rather than trusting a ready message.
+    current.startupTimer = setTimeout(() => {
+      if (generation === current.generation) {
+        failCapture({
+          settings,
+          message:
+            "The audio capture did not start within 15 seconds.",
+        })
+      }
+    }, startupTimeout)
+    void captureWindow
+      .loadFile(
+        join(distDirectory, "audioCapture", "index.html"),
+        {
+          query: {
+            inputDeviceLabel:
+              settings.inputDeviceLabel ?? "",
+            sampleRate: String(pcAudioFormat.sampleRate),
+            channels: String(pcAudioFormat.channels),
+          },
         },
-      },
-    )
+      )
+      .catch((error: unknown) => {
+        if (generation === current.generation) {
+          failCapture({
+            settings,
+            message: `The audio capture page could not load: ${String(error)}`,
+          })
+        }
+      })
+  }
+
+  const failCapture = ({
+    settings,
+    message,
+  }: {
+    settings: PcAudioSettings
+    message: string
+  }) => {
+    // Invalidate pending work before destroying the window and its media tracks.
+    current.generation += 1
+    closeCapture()
+    log(`Audio capture failed: ${message}`)
+    setStatus({
+      kind: "failed",
+      message: message.slice(0, 300),
+    })
+    scheduleRetry(settings)
   }
 
   const scheduleRetry = (settings: PcAudioSettings) => {
@@ -280,6 +332,10 @@ export const createPcAudioSender = ({
     ) {
       return
     }
+    if (pcm.byteLength === 0) {
+      return
+    }
+    clearTimeout(current.startupTimer)
     current.packetizer?.push(
       pcm instanceof ArrayBuffer
         ? new Uint8Array(pcm)
@@ -315,12 +371,10 @@ export const createPcAudioSender = ({
         })
         return
       }
-      log(`Audio capture failed: ${String(status.message)}`)
-      setStatus({
-        kind: "failed",
-        message: String(status.message).slice(0, 300),
+      failCapture({
+        settings,
+        message: String(status.message),
       })
-      scheduleRetry(settings)
     },
   )
 
