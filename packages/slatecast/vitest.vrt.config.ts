@@ -45,6 +45,10 @@ export default defineConfig({
           ignoreDefaultArgs: await chooseVrtSharedMemory(),
         },
         contextOptions: {
+          // Vitest scales its iframe to fit this outer window. Keep every
+          // fixture, including the 3440 × 1440 panel, at native pixel size;
+          // fractional iframe scaling makes gradient rounding depend on repaint.
+          viewport: { width: 3840, height: 2160 },
           locale: "en-US",
           timezoneId: "America/Chicago",
         },
