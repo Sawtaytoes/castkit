@@ -201,24 +201,60 @@ export const splitClockTimeSegments = (time: string) => {
   ] as const
 }
 
-/** Choose up to five cleanly spaced stop indices for temperature and hour labels. */
+/** The most stops that carry a temperature, chance, and hour label. */
+const MAX_FORECAST_LABELS = 5
+
+/**
+ * Choose up to five stop indices for the temperature, chance, and hour labels.
+ * The stops are always the same number of hours apart. Rounding five of them
+ * onto a short forecast put some one hour apart, and their labels overlapped.
+ */
 export const selectForecastLabelIndices = (
   hourCount: number,
 ) => {
-  if (hourCount >= 14) {
-    return [1, 4, 7, 10, 13] as const
-  }
-  if (hourCount <= 5) {
-    return Array.from(
-      { length: hourCount },
-      (_, index) => index,
-    )
-  }
-  const maxIndex = hourCount - 1
-  return Array.from({ length: 5 }, (_, slot) =>
-    Math.round((slot / 4) * maxIndex),
+  const hoursPerLabel = Math.max(
+    1,
+    Math.ceil(hourCount / MAX_FORECAST_LABELS),
+  )
+  const labelCount = Math.ceil(hourCount / hoursPerLabel)
+  // Hours left over after the last stop are split between both ends.
+  const firstIndex = Math.floor(
+    (hourCount - 1 - (labelCount - 1) * hoursPerLabel) / 2,
+  )
+  return Array.from(
+    { length: labelCount },
+    (_, slot) => firstIndex + slot * hoursPerLabel,
   )
 }
+
+/** Bold glyph advances in the chance labels, in em, measured in Satori. */
+const BOLD_DIGIT_ADVANCE = 0.64
+const BOLD_ONE_ADVANCE = 0.45
+const BOLD_PERCENT_ADVANCE = 0.98
+
+/**
+ * The width of a bold chance label such as "60%". An average per character
+ * cannot serve both "100%", which has a narrow 1, and "60%", so each glyph
+ * counts for itself.
+ */
+export const estimateChanceLabelWidth = ({
+  probability,
+  fontSize,
+}: {
+  probability: number
+  fontSize: number
+}) =>
+  Math.ceil(
+    fontSize *
+      Array.from(String(probability)).reduce(
+        (total, digit) =>
+          total +
+          (digit === "1"
+            ? BOLD_ONE_ADVANCE
+            : BOLD_DIGIT_ADVANCE),
+        BOLD_PERCENT_ADVANCE,
+      ),
+  )
 
 /** Build a smooth Catmull-Rom cubic Bezier SVG path through plotted chart points. */
 export const buildSmoothLinePath = (

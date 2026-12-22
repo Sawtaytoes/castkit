@@ -3,6 +3,7 @@ import {
   type ClockAgendaForecastHour,
   fitForecastCallout,
   type PrecipitationKind,
+  selectForecastLabelIndices,
   summarizeForecastPrecipitation,
   summarizeForecastWind,
 } from "./clockAgendaForecast.ts"
@@ -267,5 +268,28 @@ describe("fitForecastCallout", () => {
       fontSize: 24,
       letterSpacing: 0,
     })
+  })
+})
+
+describe("selectForecastLabelIndices", () => {
+  test("a full forecast labels every third hour", () => {
+    expect(selectForecastLabelIndices(15)).toEqual([
+      1, 4, 7, 10, 13,
+    ])
+  })
+
+  test.each(
+    Array.from({ length: 14 }, (_, index) => index + 2),
+  )("spaces two to five labels evenly across %i hours", (hourCount) => {
+    const indices = selectForecastLabelIndices(hourCount)
+    const gaps = indices
+      .slice(1)
+      .map((stop, index) => stop - (indices[index] ?? 0))
+
+    expect(indices.length).toBeGreaterThanOrEqual(2)
+    expect(indices.length).toBeLessThanOrEqual(5)
+    expect(new Set(gaps).size).toBe(1)
+    expect(indices.at(0)).toBeGreaterThanOrEqual(0)
+    expect(indices.at(-1)).toBeLessThan(hourCount)
   })
 })

@@ -174,35 +174,127 @@ describe("ClockAgendaView hazards", () => {
     ).toBe(0)
   })
 
-  test("the closest two stops decide, because a short forecast spaces them unevenly", () => {
-    // Seven hours label hours 0, 2, 3, 5, and 6: some stops are neighbors.
-    const buildSevenHours = (
-      precipitationProbability: number,
-    ) => ({
-      ...FRONT,
-      hours: FRONT.hours.slice(0, 7).map((hour) => ({
-        ...hour,
-        precipitationProbability,
+  /**
+   * The width Satori draws each bold glyph, in em, measured on 2026-12-22.
+   * Kept apart from the view's own estimate, so a wrong estimate fails here.
+   */
+  const MEASURED_WIDTH_EM = {
+    "20%": 2.24,
+    "60%": 2.24,
+    "80%": 2.23,
+    "100%": 2.71,
+  } as const
+
+  const PANEL_SIZES = [
+    { width: 640, height: 400 },
+    { width: 800, height: 480 },
+    { width: 960, height: 540 },
+  ]
+  const COLOR_MODES = [
+    "grayscale",
+    "grayscale4",
+    "monochrome",
+    "spectra6",
+  ] as const
+
+  test.each(
+    PANEL_SIZES.flatMap((size) =>
+      COLOR_MODES.map((colorMode) => ({
+        ...size,
+        colorMode,
       })),
-    })
-    expect(
-      countChanceMarks(
-        drawPanel({
-          colorMode: "spectra6",
-          forecast: buildSevenHours(60),
-        }),
+    ),
+  )("no chance label touches the next at $width x $height on $colorMode, at any forecast length", ({
+    width,
+    height,
+    colorMode,
+  }) => {
+    const crowdedLabels = Array.from(
+      { length: 14 },
+      (_, index) => index + 2,
+    ).flatMap((hourCount) =>
+      ([20, 60, 80, 100] as const).flatMap(
+        (precipitationProbability) => {
+          const chanceText =
+            `${precipitationProbability}%` as const
+          const labels = collectElements(
+            drawPanel({
+              colorMode,
+              width,
+              height,
+              forecast: {
+                ...FRONT,
+                hours: FRONT.hours
+                  .slice(0, hourCount)
+                  .map((hour) => ({
+                    ...hour,
+                    precipitationProbability,
+                  })),
+              },
+            }),
+          ).flatMap(({ props }) => {
+            const style = props.style as
+              | {
+                  left: number
+                  width: number
+                  fontSize: number
+                  position?: string
+                }
+              | undefined
+            const text = collectText(
+              props.children as ReactNode,
+            )
+            return style?.position === "absolute" &&
+              text.length === 1 &&
+              text[0] === chanceText
+              ? [
+                  {
+                    center: style.left + style.width / 2,
+                    drawnWidth:
+                      style.fontSize *
+                        MEASURED_WIDTH_EM[chanceText] +
+                      (countChanceMarks(
+                        props.children as ReactNode,
+                      ) > 0
+                        ? style.fontSize + 2
+                        : 0),
+                  },
+                ]
+              : []
+          })
+          expect(labels.length).toBeGreaterThan(1)
+          // The chart is the panel less its margins, the left column, and a
+          // gap. A label may pass its edge, but stays well inside the panel.
+          const contentWidth =
+            width - Math.round(width * 0.04) * 2
+          const chartWidth =
+            contentWidth -
+            Math.round(contentWidth * 0.31) -
+            20
+          const spill = Math.max(
+            ...labels.map(({ center, drawnWidth }) =>
+              Math.max(
+                drawnWidth / 2 - center,
+                center + drawnWidth / 2 - chartWidth,
+              ),
+            ),
+          )
+          expect(spill).toBeLessThan(14)
+          return labels
+            .slice(1)
+            .map((label, index) => ({
+              hourCount,
+              chanceText,
+              gap:
+                label.center -
+                (labels[index]?.center ?? 0) -
+                label.drawnWidth,
+            }))
+            .filter(({ gap }) => gap < 3)
+        },
       ),
-    ).toBe(0)
-    expect(
-      countChanceMarks(
-        drawPanel({
-          colorMode: "grayscale4",
-          width: 640,
-          height: 400,
-          forecast: buildSevenHours(100),
-        }),
-      ),
-    ).toBe(0)
+    )
+    expect(crowdedLabels).toEqual([])
   })
 
   test("no mark is ever squeezed", () => {

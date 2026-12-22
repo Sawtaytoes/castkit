@@ -7,6 +7,7 @@ import {
   type ChartPoint,
   type ClockAgendaForecast,
   deriveHeaderDateParts,
+  estimateChanceLabelWidth,
   FORECAST_MIN_HEIGHT,
   FORECAST_MIN_WIDTH,
   fitForecastCallout,
@@ -97,9 +98,6 @@ const EVENT_LINE_HEIGHT = 1.1
 
 /** The agenda box's border, in px. A hairline at 1 px breaks up in a dither. */
 const AGENDA_BOX_BORDER_WIDTH = 2
-
-/** The width each character of a bold "100%" takes, in em of its font. */
-const BOLD_DIGIT_ADVANCE_RATIO = 0.67
 
 /** The large event-time column, in em of the row's font. */
 const EVENT_TIME_COLUMN_EM = 3.4
@@ -445,40 +443,41 @@ export const ClockAgendaView = ({
     )
     const labelBoxWidth = 64
     // A chance label carries its kind's mark only when the widest one fits
-    // between two stops; a squeezed mark is an unreadable sliver.
-    // Stops are not evenly spaced on a short forecast, so the closest pair
-    // decides.
-    const labelStopSpacing = labeledIndices
-      .slice(1)
-      .reduce<number>(
-        (closest, stopIndex, pairIndex) =>
-          Math.min(
-            closest,
-            stepX *
-              (stopIndex -
-                (labeledIndices[pairIndex] ?? 0)),
-          ),
-        svgWidth,
-      )
+    // between two stops and beside the chart's edge; a squeezed mark is an
+    // unreadable sliver.
+    const labelStopSpacing =
+      labeledIndices.length > 1
+        ? stepX *
+          ((labeledIndices[1] ?? 0) -
+            (labeledIndices[0] ?? 0))
+        : svgWidth
     const rainMarkGap = 2
-    const widestRainLabelLength = labeledIndices.reduce(
-      (widest, index) =>
-        Math.max(
-          widest,
-          `${chartHours[index]?.precipitationProbability ?? 0}%`
-            .length,
-        ),
-      0,
-    )
-    const markedRainLabelWidth = Math.ceil(
+    const markedRainLabelWidth =
       rainLabelFontSize +
-        rainMarkGap +
-        widestRainLabelLength *
-          rainLabelFontSize *
-          BOLD_DIGIT_ADVANCE_RATIO,
+      rainMarkGap +
+      Math.max(
+        0,
+        ...labeledIndices.map((index) =>
+          estimateChanceLabelWidth({
+            probability:
+              chartHours[index]?.precipitationProbability ??
+              0,
+            fontSize: rainLabelFontSize,
+          }),
+        ),
+      )
+    // A label at either end may reach a little past the chart, but not into
+    // the column beside it or off the panel.
+    const closestLabelToEdge = Math.min(
+      chartPoints[labeledIndices.at(0) ?? 0]?.coordinateX ??
+        0,
+      svgWidth -
+        (chartPoints[labeledIndices.at(-1) ?? 0]
+          ?.coordinateX ?? 0),
     )
     const isRainMarkShown =
-      markedRainLabelWidth <= labelStopSpacing - 4
+      markedRainLabelWidth <= labelStopSpacing - 4 &&
+      markedRainLabelWidth / 2 <= closestLabelToEdge + 8
     const rainLabelBoxWidth = isRainMarkShown
       ? Math.max(labelBoxWidth, markedRainLabelWidth)
       : labelBoxWidth

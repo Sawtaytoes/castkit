@@ -18,8 +18,11 @@ hazards when they apply, and nothing when they do not.
   rain. Without a temperature unit, the kind stays unknown and the panel says
   "Precip".
   - The chance labels over the bars carry the kind's weather mark, unless the
-    widest label would not fit between two stops (Spectra 6 at 640x400). Then
-    no label has one, because a squeezed mark cannot be read.
+    widest label would not fit between two stops, or would run off the chart's
+    edge. This happens on Spectra 6 panels, where the text is larger. Then no
+    label has a mark, because a squeezed one cannot be read.
+  - The labeled hours are always the same number of hours apart, so a short
+    forecast cannot push two labels together.
   - On gray panels, snow bars are open (outlined) beside filled rain bars, so
     a changeover shows in the bars. Black-and-white and Spectra 6 panels
     outline every bar, so there the marks tell the kinds apart.
@@ -71,5 +74,6 @@ Weather Service's sustained-wind floor for a High Wind Warning.
 - Story: `Views/Clock (Agenda)` "Four-gray (800x480) — rain to snow with high
   wind".
 - Tests: `packages/server/src/views/forecastHazards.test.ts`,
-  `packages/views/src/clockAgendaForecast.test.ts`, and
+  `packages/views/src/clockAgendaForecast.test.ts`,
+  `packages/views/src/ClockAgendaView.hazards.test.ts`, and
   `packages/shared/src/viewData/parsers.test.ts`.
