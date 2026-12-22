@@ -109,6 +109,23 @@ describe("NowPlayingDashboard on a landscape gray panel", () => {
     ])
   })
 
+  test("sets the album apart with a gray rule and regular black type", () => {
+    const tones = getToneRoles({ colorMode: "grayscale4" })
+    const styles = collectStyles(
+      NowPlayingGrayColumn(
+        element.props as Parameters<
+          typeof NowPlayingGrayColumn
+        >[0],
+      ),
+    )
+    const albumRule = styles.at(-2)
+    const albumLine = styles.at(-1)
+
+    expect(albumRule?.backgroundColor).toBe(tones.rule)
+    expect(albumLine?.fontWeight).toBe(400)
+    expect(albumLine?.color).toBe(tones.ink)
+  })
+
   test("drops a placeholder artist", () => {
     const placeholderElement = NowPlayingDashboard({
       ...SAMPLE,

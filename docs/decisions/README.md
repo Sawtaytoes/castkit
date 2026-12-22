@@ -1,5 +1,5 @@
 # CastKit decision records
-- [2026-12-22: Now Playing on a landscape gray panel uses a gray art column](2026-12-22-now-playing-on-a-landscape-gray-panel-uses-a-gray-art-column.md)
+- [2026-12-22: Now Playing on a landscape gray panel uses a gray art column, and only its art is dithered](2026-12-22-now-playing-on-a-landscape-gray-panel-uses-a-gray-art-column.md)
 - [2026-12-17: Wide short overviews set supporting panels side by side](2026-12-17-wide-short-overviews-set-supporting-panels-side-by-side.md)
 - [2026-12-16: Servers overview uses grouped cards with two-row physical and SMT core strips](2026-12-16-servers-overview-uses-grouped-cards-with-two-row-smt-core-strips.md)
 - [2026-12-14: Gray panels get a tonal role scale](2026-12-14-gray-panels-get-a-tonal-role-scale.md)

@@ -24,6 +24,11 @@ import {
  * legible at the column's sizes; the clock's colon and a/p take the secondary
  * gray, as on the Clock (Agenda) header.
  *
+ * A short gray rule sets the album apart from the title and the artist, and
+ * the album is regular weight in ink (owner's pick, 2026-12-22). With art,
+ * the title and artist center on the cover's height, and the album moves down
+ * beside the clock, so the paper side has the same two rows as the column.
+ *
  * Artist and album may wrap to two lines each instead of truncating, and the
  * title may wrap to two (three when it is the only line), so a long credit
  * such as "Koji Kondo/Kozue Ishikawa" is read whole. Every line is clipped at
@@ -160,7 +165,7 @@ export const NowPlayingGrayColumn = ({
     lineCount: 2,
   })
   const baseAlbumFontSize = Math.min(
-    Math.round(height * 0.05),
+    Math.round(height * 0.052),
     Math.round(fittedTitle.fontSize * 0.55),
   )
   const fittedAlbum = fitText({
@@ -173,6 +178,32 @@ export const NowPlayingGrayColumn = ({
     text: album ?? "",
     lineCount: 2,
   })
+
+  const albumGap = Math.round(height * 0.033)
+  const dateRowGap = Math.round(height * 0.025)
+  const pillPaddingVertical = Math.round(
+    pillFontSize * 0.33,
+  )
+  // The clock block's height (time line, gap, date row) and where it starts,
+  // so the album's row can span exactly the same band and center on it.
+  const clockBlockHeight =
+    fittedTime.fontSize +
+    dateRowGap +
+    Math.max(
+      pillFontSize + pillPaddingVertical * 2,
+      fittedDate.fontSize,
+    )
+  const clockBandGap = Math.max(
+    0,
+    height -
+      columnPaddingVertical * 2 -
+      artworkSide -
+      clockBlockHeight,
+  )
+  const albumRuleThickness = Math.max(
+    2,
+    Math.round(height * 0.006),
+  )
 
   const rootStyle: CSSProperties = {
     ...buildPanelRootStyle({
@@ -236,7 +267,7 @@ export const NowPlayingGrayColumn = ({
     display: "flex",
     flexDirection: "row",
     alignItems: "center",
-    marginTop: Math.round(height * 0.025),
+    marginTop: dateRowGap,
   }
 
   const pillStyle: CSSProperties = {
@@ -245,8 +276,8 @@ export const NowPlayingGrayColumn = ({
     justifyContent: "center",
     paddingLeft: pillPaddingHorizontal,
     paddingRight: pillPaddingHorizontal,
-    paddingTop: Math.round(pillFontSize * 0.33),
-    paddingBottom: Math.round(pillFontSize * 0.33),
+    paddingTop: pillPaddingVertical,
+    paddingBottom: pillPaddingVertical,
     borderRadius: Math.round(pillFontSize * 0.45),
     backgroundColor: tones.ink,
     color: tones.paper,
@@ -281,6 +312,26 @@ export const NowPlayingGrayColumn = ({
     boxSizing: "border-box",
   }
 
+  // With art, the track splits into two rows that match the gray column:
+  // title and artist centered on the cover's height, and the album centered
+  // on the clock and date beside it (owner's picks, 2026-12-22).
+  const coverRowStyle: CSSProperties = {
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    height: artworkSide,
+    flexShrink: 0,
+  }
+
+  const clockRowStyle: CSSProperties = {
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    flexGrow: 1,
+    minHeight: 0,
+    paddingTop: clockBandGap,
+  }
+
   const titleStyle: CSSProperties = {
     ...buildWrappingLineStyle({
       fontSize: fittedTitle.fontSize,
@@ -309,8 +360,20 @@ export const NowPlayingGrayColumn = ({
       lineHeight: ALBUM_LINE_HEIGHT,
       lineCount: 2,
     }),
-    color: tones.secondaryText,
-    marginTop: Math.round(height * 0.021),
+    // Regular weight in ink, against the bold gray artist: the album reads
+    // as its own line instead of a third line of credits. Crisp threshold
+    // quantizing keeps the thinner strokes whole.
+    fontWeight: 400,
+    color: tones.ink,
+    marginTop: albumGap,
+  }
+
+  const albumRuleStyle: CSSProperties = {
+    display: "flex",
+    width: Math.round(width * 0.09),
+    height: albumRuleThickness,
+    backgroundColor: columnFill,
+    marginTop: hasArtwork ? 0 : Math.round(height * 0.046),
   }
 
   return (
@@ -350,15 +413,42 @@ export const NowPlayingGrayColumn = ({
         </div>
       </div>
 
-      <div style={trackColumnStyle}>
-        <div style={titleStyle}>{title}</div>
-        {hasArtist ? (
-          <div style={artistStyle}>{visibleArtist}</div>
-        ) : null}
-        {hasAlbum ? (
-          <div style={albumStyle}>{album}</div>
-        ) : null}
-      </div>
+      {hasArtwork ? (
+        <div
+          style={{
+            ...trackColumnStyle,
+            justifyContent: "flex-start",
+            paddingTop: columnPaddingVertical,
+            paddingBottom: columnPaddingVertical,
+          }}
+        >
+          <div style={coverRowStyle}>
+            <div style={titleStyle}>{title}</div>
+            {hasArtist ? (
+              <div style={artistStyle}>{visibleArtist}</div>
+            ) : null}
+          </div>
+          <div style={clockRowStyle}>
+            {hasAlbum ? (
+              <div style={albumRuleStyle} />
+            ) : null}
+            {hasAlbum ? (
+              <div style={albumStyle}>{album}</div>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <div style={trackColumnStyle}>
+          <div style={titleStyle}>{title}</div>
+          {hasArtist ? (
+            <div style={artistStyle}>{visibleArtist}</div>
+          ) : null}
+          {hasAlbum ? <div style={albumRuleStyle} /> : null}
+          {hasAlbum ? (
+            <div style={albumStyle}>{album}</div>
+          ) : null}
+        </div>
+      )}
     </div>
   )
 }
