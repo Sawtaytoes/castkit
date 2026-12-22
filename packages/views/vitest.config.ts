@@ -1,8 +1,9 @@
-import { defineConfig } from "vitest/config"
+import { createVitestConfig } from "@charcuterie/vitest-config"
 
-export default defineConfig({
+export default createVitestConfig({
   test: {
-    exclude: ["**/node_modules/**", "**/dist/**"],
+    browser: { enabled: false },
+    globals: false,
     name: "views",
     // Node-only: a view is a pure function of its props, so a test calls it
     // directly and walks the element tree it returns. No DOM, no renderer —

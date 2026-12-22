@@ -1,5 +1,10 @@
-import { defineConfig } from "vitest/config"
+import { createVitestConfig } from "@charcuterie/vitest-config"
 
-export default defineConfig({
-  test: { name: "sdk", include: ["src/**/*.test.ts"] },
+export default createVitestConfig({
+  test: {
+    browser: { enabled: false },
+    globals: false,
+    name: "sdk",
+    include: ["src/**/*.test.ts"],
+  },
 })

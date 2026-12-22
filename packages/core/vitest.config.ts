@@ -1,8 +1,9 @@
-import { defineConfig } from "vitest/config"
+import { createVitestConfig } from "@charcuterie/vitest-config"
 
-export default defineConfig({
+export default createVitestConfig({
   test: {
-    exclude: ["**/node_modules/**", "**/dist/**"],
+    browser: { enabled: false },
+    globals: false,
     name: "core",
     include: ["src/**/*.test.ts"],
   },
