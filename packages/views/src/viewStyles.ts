@@ -114,6 +114,26 @@ export const AVERAGE_GLYPH_ADVANCE_RATIO = 0.52
  */
 const MAXIMUM_CONDENSE_EM = 0.06
 
+/** The widest type may grow against a panel's width, as a height. */
+const TYPE_HEIGHT_PER_WIDTH = 0.7
+
+/**
+ * The height that sizes a view's type. Views scale their fonts from the panel
+ * height, which overruns a panel that is tall for its width; there the width
+ * decides instead. A panel wider than about 10:7 gets its own height back.
+ */
+export const resolveTypeHeight = ({
+  width,
+  height,
+}: {
+  width: number
+  height: number
+}) =>
+  Math.min(
+    height,
+    Math.round(width * TYPE_HEIGHT_PER_WIDTH),
+  )
+
 /**
  * Absolute floor (px) a fitted line may shrink to before the view should wrap
  * or ellipsis-truncate instead of shrinking further. Below these the text

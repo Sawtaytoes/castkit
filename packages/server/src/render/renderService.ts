@@ -11,6 +11,7 @@ import type {
   StreamFrameCapture,
   StreamFrameRequest,
 } from "@castkit/render/engine"
+import { getImageProbeDataUri } from "@castkit/render/imageProbe"
 import { renderDeviceImage } from "@castkit/render/renderDeviceImage"
 import { createSatoriEngine } from "@castkit/render/satoriEngine"
 import type { ViewName } from "@castkit/shared/views/viewNames"
@@ -23,6 +24,7 @@ import type {
 } from "../state/viewDataStore.ts"
 import {
   type ClockConfig,
+  getIsNowPlayingView,
   renderViewElement,
 } from "../views/registry.ts"
 import { createIdleClosingBrowser } from "./idleClosingBrowser.ts"
@@ -128,23 +130,46 @@ export const createRenderService = async ({
         height: contentHeight,
       }
 
-      return renderDeviceImage({
-        engine,
-        element: renderViewElement({
+      const buildElement = (
+        viewNowPlaying: NowPlayingData | undefined,
+      ) =>
+        renderViewElement({
           viewName,
           device: contentDevice,
           now,
           clock,
-          nowPlaying,
+          nowPlaying: viewNowPlaying,
           photoFrame,
           weather,
           agenda,
-        }),
-        device,
-        adjustments,
-        margin,
-        fullColorEncoding,
-      })
+        })
+      // A now-playing frame is text beside at most one album cover, so only
+      // the cover is dithered. The probe copy tells the dither where the
+      // cover landed; without a cover, `null` keeps all of it crisp.
+      const buildImageProbeElement = async () => {
+        if (!getIsNowPlayingView(viewName)) {
+          return undefined
+        }
+        return nowPlaying?.artworkDataUri
+          ? buildElement({
+              ...nowPlaying,
+              artworkDataUri: await getImageProbeDataUri(),
+            })
+          : null
+      }
+
+      return buildImageProbeElement().then(
+        (imageProbeElement) =>
+          renderDeviceImage({
+            engine,
+            element: buildElement(nowPlaying),
+            imageProbeElement,
+            device,
+            adjustments,
+            margin,
+            fullColorEncoding,
+          }),
+      )
     },
     renderPage: async ({
       device,
