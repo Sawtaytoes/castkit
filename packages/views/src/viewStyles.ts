@@ -102,7 +102,7 @@ export const getAccentColor = ({
  * rendered width without measuring text (neither render engine exposes
  * metrics to the view).
  */
-const AVERAGE_GLYPH_ADVANCE_RATIO = 0.52
+export const AVERAGE_GLYPH_ADVANCE_RATIO = 0.52
 
 /**
  * The most a line may be condensed, as a fraction of the font size subtracted

@@ -10,6 +10,8 @@ import {
   type QueueData,
   type QueueItem,
   WEATHER_CONDITION_CODES,
+  WEATHER_TEMPERATURE_UNITS,
+  WEATHER_WIND_SPEED_UNITS,
   type WeatherConditionCode,
   type WeatherData,
   type WeatherForecastData,
@@ -237,6 +239,19 @@ const clampPrecipitationProbability = (value: unknown) => {
   return Math.max(0, Math.min(100, Math.round(numeric)))
 }
 
+const readNonNegativeNumber = (value: unknown) => {
+  const numeric = readFiniteNumber(value)
+  return numeric === undefined || numeric < 0
+    ? undefined
+    : numeric
+}
+
+const readWindSpeedUnit = (value: unknown) =>
+  WEATHER_WIND_SPEED_UNITS.find((unit) => unit === value)
+
+const readTemperatureUnit = (value: unknown) =>
+  WEATHER_TEMPERATURE_UNITS.find((unit) => unit === value)
+
 const parseWeatherForecast = ({
   record,
   currentTemperature,
@@ -282,6 +297,12 @@ const parseWeatherForecast = ({
       )
         ? rawCondition
         : undefined
+      const windSpeed = readNonNegativeNumber(
+        entry.wind_speed ?? entry.windSpeed,
+      )
+      const windGustSpeed = readNonNegativeNumber(
+        entry.wind_gust_speed ?? entry.windGustSpeed,
+      )
       return {
         startMs,
         temperature: entryTemperature,
@@ -290,6 +311,10 @@ const parseWeatherForecast = ({
           : {}),
         ...(entryCondition
           ? { condition: entryCondition }
+          : {}),
+        ...(windSpeed !== undefined ? { windSpeed } : {}),
+        ...(windGustSpeed !== undefined
+          ? { windGustSpeed }
           : {}),
       }
     })
@@ -327,11 +352,20 @@ const parseWeatherForecast = ({
   const rawHigh = dailyHigh ?? Math.max(...allTemperatures)
   const rawLow = dailyLow ?? Math.min(...allTemperatures)
 
+  const windSpeedUnit = readWindSpeedUnit(
+    record.wind_speed_unit ?? record.windSpeedUnit,
+  )
+  const temperatureUnit = readTemperatureUnit(
+    record.temperature_unit ?? record.temperatureUnit,
+  )
+
   return {
     currentTemperature,
     highTemperature: Math.max(rawHigh, rawLow),
     lowTemperature: Math.min(rawHigh, rawLow),
     hourly,
+    ...(windSpeedUnit ? { windSpeedUnit } : {}),
+    ...(temperatureUnit ? { temperatureUnit } : {}),
   }
 }
 

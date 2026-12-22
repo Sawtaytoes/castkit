@@ -216,6 +216,77 @@ export const Gray4Forecast: Story = {
   ),
 }
 
+/**
+ * A cold front: rain changing to snow, with gusts past 40 mph. The marks over
+ * the percentages and the open snow bars show the changeover; the column names
+ * the peak chance and the strongest gust.
+ */
+const HAZARD_FORECAST_FIXTURE: ClockAgendaForecast = {
+  currentTemperature: 36,
+  condition: "cloudy",
+  highTemperature: 37,
+  lowTemperature: 18,
+  highText: "37°",
+  lowText: "18°",
+  hours: Array.from({ length: 15 }, (_, index) => {
+    const hourOfDay = (5 + index) % 24
+    const temperature = Math.round(34 - index * 0.8)
+    const precipitationProbability =
+      index < 3 ? 0 : Math.min(100, 20 + index * 6)
+    const gust =
+      30 + (index < 8 ? index * 3 : 24 - (index - 8) * 2)
+    return {
+      hourText: `${hourOfDay % 12 === 0 ? 12 : hourOfDay % 12}${hourOfDay < 12 ? "a" : "p"}`,
+      temperature,
+      temperatureText: `${temperature}°`,
+      precipitationProbability,
+      ...(index < 3
+        ? {}
+        : {
+            precipitationKind:
+              index < 7
+                ? ("rain" as const)
+                : index < 9
+                  ? ("sleet" as const)
+                  : ("snow" as const),
+          }),
+      ...(gust >= 40
+        ? {
+            highWindSpeed: gust,
+            highWindText: `Gusts ${gust} mph`,
+          }
+        : {}),
+    }
+  }),
+}
+
+export const Gray4ForecastHazards: Story = {
+  name: "Four-gray (800x480) — rain to snow with high wind",
+  render: () => (
+    <PanelFrame
+      label="Four-gray forecast hazards"
+      width={800}
+      height={480}
+      colorMode="grayscale4"
+      zoom={1}
+    >
+      <ClockAgendaView
+        width={800}
+        height={480}
+        colorMode="grayscale4"
+        time="5:10a"
+        date="Tuesday, December 22"
+        weekdayShort="TUE"
+        shortDate="Dec 22"
+        temperatureText="36°"
+        conditionText="Cloudy"
+        forecast={HAZARD_FORECAST_FIXTURE}
+        events={[]}
+      />
+    </PanelFrame>
+  ),
+}
+
 export const M5PaperForecast: Story = {
   name: "M5Paper 16-gray (960x540) — forecast + agenda",
   render: () => (

@@ -1,5 +1,10 @@
 import type { DeviceMetadata } from "@castkit/core/devices/device"
 import { compactClockTime } from "@castkit/shared/compactClockTime"
+import type {
+  WeatherHourlyForecast,
+  WeatherTemperatureUnit,
+  WeatherWindSpeedUnit,
+} from "@castkit/shared/viewData/types"
 import type { ViewName } from "@castkit/shared/views/viewNames"
 import { getIsPhotoView } from "@castkit/shared/views/viewNames"
 import { AgendaView } from "@castkit/views/AgendaView"
@@ -21,6 +26,10 @@ import type {
   PhotoFrameData,
   WeatherData,
 } from "../state/viewDataStore.ts"
+import {
+  classifyPrecipitationKind,
+  describeHighWind,
+} from "./forecastHazards.ts"
 
 /**
  * The views a device can show, and how to turn a view name + device + view
@@ -149,6 +158,25 @@ const formatHeaderDateParts = (
   return { weekdayShort, shortDate }
 }
 
+const buildHourHazards = ({
+  hour,
+  windSpeedUnit,
+  temperatureUnit,
+}: {
+  hour: WeatherHourlyForecast
+  windSpeedUnit?: WeatherWindSpeedUnit
+  temperatureUnit?: WeatherTemperatureUnit
+}) => {
+  const precipitationKind = classifyPrecipitationKind({
+    hour,
+    temperatureUnit,
+  })
+  return {
+    ...(precipitationKind ? { precipitationKind } : {}),
+    ...describeHighWind({ hour, windSpeedUnit }),
+  }
+}
+
 const buildClockAgendaForecast = ({
   weather,
   now,
@@ -182,6 +210,11 @@ const buildClockAgendaForecast = ({
               entry.precipitationProbability,
           }
         : {}),
+      ...buildHourHazards({
+        hour: entry,
+        windSpeedUnit: forecast.windSpeedUnit,
+        temperatureUnit: forecast.temperatureUnit,
+      }),
     }))
   if (upcomingHours.length < 2) {
     return undefined
