@@ -29,19 +29,31 @@ export default createVitestConfig({
   // run. Same fix, same reasoning as mux-magic's web project.
   optimizeDeps: {
     include: [
+      "@charcuterie/logic/charts/preact",
+      "@charcuterie/logic/core",
+      "@charcuterie/logic/preact",
+      "@charcuterie/logic/signals",
+      "@charcuterie/tokens",
       "@charcuterie/vitest-config/testingLibrarySetup.js",
       "@charcuterie/vitest-config/viewports.js",
       "@preact/signals",
       "@testing-library/jest-dom/vitest",
       "@testing-library/preact",
       "@testing-library/user-event",
+      "expect-type",
+      "hls.js",
       // Only the subpaths — the bare "msw" entry is a node/browser
       // conditional export and esbuild refuses to pre-bundle it.
       "msw/browser",
       "msw/core/ws",
       "preact",
+      "preact/compat",
+      "preact/debug",
+      "preact/devtools",
       "preact/hooks",
+      "preact/jsx-dev-runtime",
       "preact/jsx-runtime",
+      "zod",
     ],
   },
 })
