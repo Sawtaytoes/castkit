@@ -331,10 +331,48 @@ test("builds artwork addresses only from a well-formed proxy id on the source or
   )
   expect(
     readArtworkUrl({
+      image: { proxy_id: PROXY_ID },
+      baseUrl: "https://music.example/",
+      size: 1024,
+    }),
+  ).toBe(
+    `https://music.example/imageproxy/${PROXY_ID}?size=1024`,
+  )
+  expect(
+    readArtworkUrl({
       image: { proxy_id: "../escape" },
       baseUrl: "https://music.example",
     }),
   ).toBe(undefined)
+})
+
+test("the current track carries a large cover while the queue rows keep small ones", () => {
+  const data = buildMusicPlayerData({
+    playerIds: ["group-1"],
+    players: new Map(
+      PLAYERS.map((player) => [player.player_id, player]),
+    ),
+    manualPlayerId: undefined,
+    queue: QUEUE,
+    queueWindow: {
+      offset: 11,
+      items: [queueRow(11), queueRow(12), queueRow(13)],
+    },
+    extras: undefined,
+    baseUrl: "https://music.example",
+  })
+  expect(data.current?.artworkPath).toBe(
+    `https://music.example/imageproxy/${PROXY_ID}?size=1024`,
+  )
+  expect(
+    data.queue?.items.map((item) => item.artworkPath),
+  ).toEqual(
+    Array.from(
+      { length: 3 },
+      () =>
+        `https://music.example/imageproxy/${PROXY_ID}?size=256`,
+    ),
+  )
 })
 
 test("splits a stream row's display name when it has no media item", () => {

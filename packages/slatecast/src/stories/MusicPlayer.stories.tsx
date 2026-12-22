@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/preact-vite"
 import { buildMusicPlayer } from "../__fixtures__/buildMusicPlayer.ts"
+import { CompactMusicPlayer } from "../views/CompactMusicPlayer.tsx"
 import { MusicPlayer } from "../views/MusicPlayer.tsx"
 import "../styles.css"
+import "../platform/platform.css"
 
 /*
  * Read once, at import. Under automation the preview freezes the clock first,
@@ -98,4 +100,28 @@ export const Wide1080: Story = {
 /** Too narrow for two columns: the player alone. */
 export const Narrow: Story = {
   parameters: { panelWidth: 480, panelHeight: 600 },
+}
+
+/** Opened from a compact card: the way back shares the player's column. */
+export const OpenedFromOverview: Story = {
+  render: (args) => (
+    <main
+      class="platform"
+      style={{
+        display: "flex",
+        width: "100%",
+        height: "100%",
+        minHeight: 0,
+        padding: 0,
+      }}
+    >
+      <CompactMusicPlayer {...args} isExpanded />
+    </main>
+  ),
+}
+
+/** The same way back in the wide-waveform layout. */
+export const OpenedWideWaveform: Story = {
+  ...OpenedFromOverview,
+  args: { layout: "wide-waveform" },
 }

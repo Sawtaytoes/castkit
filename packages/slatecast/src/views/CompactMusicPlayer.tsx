@@ -373,16 +373,21 @@ export const CompactMusicPlayer = ({
   if (isExpanded)
     return (
       <div class="compact-music-detail">
-        <button
-          type="button"
-          class="compact-music-back"
-          onClick={() => selectExpanded(false)}
-        >
-          <Icon path={ICON_PATHS.chevronLeft} size="20px" />
-          Back to overview
-        </button>
         <MusicPlayer
           {...playerOptions}
+          backControl={
+            <button
+              type="button"
+              class="compact-music-back"
+              onClick={() => selectExpanded(false)}
+            >
+              <Icon
+                path={ICON_PATHS.chevronLeft}
+                size="20px"
+              />
+              Back to overview
+            </button>
+          }
           data={data}
           isControlEnabled={isControlEnabled}
           onAction={onAction}
