@@ -36,22 +36,13 @@ const probePngPromise = sharp({
 export const getImageProbeDataUri = async () =>
   `data:image/png;base64,${(await probePngPromise).toString("base64")}`
 
-const getIsProbePixel = ({
-  red,
-  green,
-  blue,
-}: {
-  red: number
-  green: number
-  blue: number
-}) =>
-  red >= PROBE_RED - PROBE_CHANNEL_TOLERANCE &&
-  green <= PROBE_GREEN + PROBE_CHANNEL_TOLERANCE &&
-  blue >= PROBE_BLUE - PROBE_CHANNEL_TOLERANCE
-
 /**
  * The bounding box of the probe color in a rendered PNG, or `null` when the
  * render holds none (the view drew no picture).
+ *
+ * Scans with plain loops over the raw bytes, as `quantize.ts` does: a clock
+ * view runs this every minute, and an object per pixel costs a large panel
+ * two million allocations each time.
  */
 export const findImageProbeRect = async (
   probePng: Buffer,
@@ -61,44 +52,34 @@ export const findImageProbeRect = async (
     .raw()
     .toBuffer({ resolveWithObject: true })
   const { width, height, channels } = info
-  const bounds = Array.from(
-    { length: width * height },
-    (_, pixelIndex) => pixelIndex,
-  ).reduce(
-    (accumulated, pixelIndex) => {
-      const offset = pixelIndex * channels
+  const minimumRed = PROBE_RED - PROBE_CHANNEL_TOLERANCE
+  const maximumGreen = PROBE_GREEN + PROBE_CHANNEL_TOLERANCE
+  const minimumBlue = PROBE_BLUE - PROBE_CHANNEL_TOLERANCE
+  let left = width
+  let top = height
+  let right = 0
+  let bottom = 0
+  for (let row = 0; row < height; row += 1) {
+    for (let column = 0; column < width; column += 1) {
+      const offset = (row * width + column) * channels
       if (
-        !getIsProbePixel({
-          red: data[offset] ?? 0,
-          green: data[offset + 1] ?? 0,
-          blue: data[offset + 2] ?? 0,
-        })
+        (data[offset] ?? 0) >= minimumRed &&
+        (data[offset + 1] ?? 0) <= maximumGreen &&
+        (data[offset + 2] ?? 0) >= minimumBlue
       ) {
-        return accumulated
+        left = Math.min(left, column)
+        top = Math.min(top, row)
+        right = Math.max(right, column + 1)
+        bottom = Math.max(bottom, row + 1)
       }
-      const column = pixelIndex % width
-      const row = Math.floor(pixelIndex / width)
-      return {
-        left: Math.min(accumulated.left, column),
-        top: Math.min(accumulated.top, row),
-        right: Math.max(accumulated.right, column + 1),
-        bottom: Math.max(accumulated.bottom, row + 1),
-      }
-    },
-    {
-      left: width,
-      top: height,
-      right: 0,
-      bottom: 0,
-    },
-  )
-  return bounds.right > bounds.left &&
-    bounds.bottom > bounds.top
+    }
+  }
+  return right > left && bottom > top
     ? {
-        left: bounds.left,
-        top: bounds.top,
-        width: bounds.right - bounds.left,
-        height: bounds.bottom - bounds.top,
+        left,
+        top,
+        width: right - left,
+        height: bottom - top,
       }
     : null
 }

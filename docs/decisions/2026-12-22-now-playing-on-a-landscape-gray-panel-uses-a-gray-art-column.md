@@ -11,7 +11,8 @@
 `Now Playing (Dashboard)` has two layouts.
 
 - **A landscape panel that paints a gray, above the compact size** (`rule` tone is
-  not `null`, width greater than height, height above 200 px) gets the
+  not `null`, width greater than height, width at least 400 px, height above
+  200 px) gets the
   **gray art column**: a column filled with the `rule` gray down the left edge
   holds the album art, the time, and a weekday pill with a short date. The
   clock's colon and a/p are `secondaryText`, as on the Clock (Agenda) header.
@@ -20,11 +21,13 @@
     centered on the cover's height.
   - Beside the clock: a short rule in the column's gray, then the album in
     regular weight and ink, centered on the clock and date.
-  The artist and the album may each wrap to two lines instead of truncating.
+  The title, the artist, and the album may each wrap to two lines, and a line
+  that needs more ends with an ellipsis.
   Without art, the title, artist, rule, and album stack as one centered block.
-- **Only the album art is dithered.** A Now Playing frame with art is
-  quantized with `threshold`, the same crisp mode the text-only views use,
-  except the art's own rectangle, which keeps the panel's dither algorithm.
+- **Only the album art is dithered.** A Now Playing frame is quantized with
+  `threshold`, the same crisp mode the text-only views use, except the art's
+  own rectangle, which keeps the panel's dither algorithm. A frame without art
+  is crisp all over.
   The render service finds that rectangle by rendering the view again with
   the art swapped for a flat probe color.
 - **Every other panel** keeps album art beside the track with a footer strip.
@@ -91,5 +94,7 @@ every glyph edge.
   column".
 - Tests: `packages/views/src/NowPlayingDashboard.test.ts`,
   `packages/core/src/pipeline/quantize.test.ts`
-  (`quantizeRgbaWithDitherRegions`), and
-  `packages/render/src/imageProbe.test.ts`.
+  (`quantizeRgbaWithDitherRegions`),
+  `packages/render/src/imageProbe.test.ts`,
+  `packages/render/src/renderDeviceImage.test.ts`, and
+  `packages/server/src/render/renderService.test.ts`.

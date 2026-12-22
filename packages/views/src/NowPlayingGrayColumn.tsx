@@ -10,6 +10,7 @@ import {
   buildPanelRootStyle,
   fitText,
   READABLE_FONT_FLOOR_PX,
+  resolveTypeHeight,
 } from "./viewStyles.ts"
 
 /**
@@ -29,18 +30,20 @@ import {
  * the title and artist center on the cover's height, and the album moves down
  * beside the clock, so the paper side has the same two rows as the column.
  *
- * Artist and album may wrap to two lines each instead of truncating, and the
+ * Artist and album may wrap to two lines each before truncating, and the
  * title may wrap to two (three when it is the only line), so a long credit
- * such as "Koji Kondo/Kozue Ishikawa" is read whole. Every line is clipped at
- * its line boundary, which works in both render engines.
+ * such as "Koji Kondo/Kozue Ishikawa" is read whole. Text that needs still
+ * more lines ends with an ellipsis.
  */
-export type NowPlayingGrayColumnProps =
-  NowPlayingViewProps & {
-    /** The track's artist, already blank when it is a placeholder. */
-    visibleArtist: string
-    time: string
-    date: string
-  }
+export type NowPlayingGrayColumnProps = Omit<
+  NowPlayingViewProps,
+  "artist" | "isPlaying"
+> & {
+  /** The track's artist, already blank when it is a placeholder. */
+  visibleArtist: string
+  time: string
+  date: string
+}
 
 const TITLE_LINE_HEIGHT = 1.06
 const ARTIST_LINE_HEIGHT = 1.14
@@ -64,13 +67,15 @@ const buildWrappingLineStyle = ({
   WebkitLineClamp: lineCount,
   maxWidth: "100%",
   overflow: "hidden",
+  // A word longer than a line breaks instead of running off the panel.
+  overflowWrap: "break-word",
   fontSize,
   letterSpacing,
   fontWeight: 700,
   lineHeight,
-  maxHeight: Math.ceil(fontSize * lineHeight * lineCount),
 })
 
+/** The gray-column layout `NowPlayingDashboard` draws on landscape gray panels. */
 export const NowPlayingGrayColumn = ({
   width,
   height,
@@ -85,7 +90,8 @@ export const NowPlayingGrayColumn = ({
   const tones = getToneRoles({ colorMode })
   const columnFill = tones.rule ?? tones.paper
   const readableFloor = READABLE_FONT_FLOOR_PX[colorMode]
-  const hasArtwork = artworkDataUri !== undefined
+  const typeHeight = resolveTypeHeight({ width, height })
+  const hasArtwork = Boolean(artworkDataUri)
   const hasArtist = visibleArtist !== ""
   const hasAlbum = album !== undefined && album !== ""
 
@@ -100,7 +106,7 @@ export const NowPlayingGrayColumn = ({
   )
 
   const fittedTime = fitText({
-    baseFontSize: Math.round(height * 0.146),
+    baseFontSize: Math.round(typeHeight * 0.146),
     minimumFontSize: readableFloor,
     availableWidth: columnInnerWidth,
     text: time,
@@ -111,9 +117,12 @@ export const NowPlayingGrayColumn = ({
   })
   const pillFontSize = Math.max(
     readableFloor,
-    Math.round(height * 0.046),
+    Math.round(typeHeight * 0.046),
   )
-  const dateFontSize = Math.round(height * 0.071)
+  const dateFontSize = Math.max(
+    readableFloor,
+    Math.round(typeHeight * 0.071),
+  )
   const dateGap = Math.round(width * 0.018)
   const pillPaddingHorizontal = Math.round(
     pillFontSize * 0.6,
@@ -130,7 +139,7 @@ export const NowPlayingGrayColumn = ({
         dateGap
   const fittedDate = fitText({
     baseFontSize: dateFontSize,
-    minimumFontSize: Math.min(dateFontSize, readableFloor),
+    minimumFontSize: readableFloor,
     availableWidth: columnInnerWidth - pillWidth,
     text: dateLabel,
   })
@@ -141,43 +150,43 @@ export const NowPlayingGrayColumn = ({
     width - columnWidth - trackPaddingHorizontal * 2
   const titleLineCount = !hasArtist && !hasAlbum ? 3 : 2
 
-  const baseTitleFontSize = Math.round(height * 0.117)
+  const baseTitleFontSize = Math.max(
+    readableFloor,
+    Math.round(typeHeight * 0.117),
+  )
   const fittedTitle = fitText({
     baseFontSize: baseTitleFontSize,
-    minimumFontSize: Math.min(
-      baseTitleFontSize,
-      readableFloor,
-    ),
+    minimumFontSize: readableFloor,
     availableWidth: trackTextWidth,
     text: title,
     lineCount: titleLineCount,
   })
   // The title is the anchor: when a long title shrinks, the artist and album
   // shrink with it so the hierarchy never inverts.
-  const baseArtistFontSize = Math.min(
-    Math.round(height * 0.067),
-    Math.round(fittedTitle.fontSize * 0.7),
+  const baseArtistFontSize = Math.max(
+    readableFloor,
+    Math.min(
+      Math.round(typeHeight * 0.067),
+      Math.round(fittedTitle.fontSize * 0.7),
+    ),
   )
   const fittedArtist = fitText({
     baseFontSize: baseArtistFontSize,
-    minimumFontSize: Math.min(
-      baseArtistFontSize,
-      readableFloor,
-    ),
+    minimumFontSize: readableFloor,
     availableWidth: trackTextWidth,
     text: visibleArtist,
     lineCount: 2,
   })
-  const baseAlbumFontSize = Math.min(
-    Math.round(height * 0.052),
-    Math.round(fittedTitle.fontSize * 0.55),
+  const baseAlbumFontSize = Math.max(
+    readableFloor,
+    Math.min(
+      Math.round(typeHeight * 0.052),
+      Math.round(fittedTitle.fontSize * 0.55),
+    ),
   )
   const fittedAlbum = fitText({
     baseFontSize: baseAlbumFontSize,
-    minimumFontSize: Math.min(
-      baseAlbumFontSize,
-      readableFloor,
-    ),
+    minimumFontSize: readableFloor,
     availableWidth: trackTextWidth,
     text: album ?? "",
     lineCount: 2,

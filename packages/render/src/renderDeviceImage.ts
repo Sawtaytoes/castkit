@@ -31,7 +31,9 @@ import { findImageProbeRect } from "./imageProbe.ts"
  * an algorithm other than `threshold`, only the picture's rectangle is
  * dithered and the rest of the frame is quantized with `threshold`, so the
  * text beside an album cover stays crisp. A probe that finds no picture
- * leaves the whole frame on `threshold`.
+ * leaves the whole frame on `threshold`, and so does `null`, which says the
+ * view has no picture to look for and skips the probe render. Leave it out to
+ * dither the whole frame.
  */
 export const renderDeviceImage = async ({
   engine,
@@ -44,7 +46,7 @@ export const renderDeviceImage = async ({
 }: {
   engine: RenderEngine
   element: ReactElement
-  imageProbeElement?: ReactElement
+  imageProbeElement?: ReactElement | null
   device: DeviceMetadata
   adjustments?: DitherAdjustments
   margin?: PanelMargin
@@ -93,16 +95,19 @@ export const renderDeviceImage = async ({
     imageProbeElement !== undefined &&
     algorithm !== "off" &&
     algorithm !== "threshold"
-  const probeRect = isRegionDithered
-    ? await findImageProbeRect(
-        await engine.render({
-          element: imageProbeElement,
-          width: hasInset ? contentWidth : device.width,
-          height: hasInset ? contentHeight : device.height,
-          supersampleFactor: 1,
-        }),
-      )
-    : null
+  const probeRect =
+    isRegionDithered && imageProbeElement !== null
+      ? await findImageProbeRect(
+          await engine.render({
+            element: imageProbeElement,
+            width: hasInset ? contentWidth : device.width,
+            height: hasInset
+              ? contentHeight
+              : device.height,
+            supersampleFactor: 1,
+          }),
+        )
+      : null
   const ditherRegions = isRegionDithered
     ? probeRect === null
       ? []

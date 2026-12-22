@@ -6,6 +6,7 @@ import {
 } from "./NowPlayingDashboard.tsx"
 import { NowPlayingGrayColumn } from "./NowPlayingGrayColumn.tsx"
 import { getToneRoles } from "./toneRoles.ts"
+import { READABLE_FONT_FLOOR_PX } from "./viewStyles.ts"
 
 /**
  * A view is a pure function of its props, so these call it directly and read
@@ -197,5 +198,148 @@ describe("NowPlayingDashboard on a portrait gray panel", () => {
     })
 
     expect(element.type).toBe("div")
+  })
+
+  test("sizes the footer from the width, so the time stays on the panel", () => {
+    const width = 540
+    const element = NowPlayingDashboard({
+      ...SAMPLE,
+      time: "12:57PM",
+      width,
+      height: 960,
+      colorMode: "grayscale",
+    })
+    const styles = collectStyles(element)
+    const footerStyles = styles.slice(
+      styles.findLastIndex(
+        (style) => style.justifyContent === "space-between",
+      ),
+    )
+    const fontSizes = footerStyles.flatMap((style) =>
+      typeof style.fontSize === "number"
+        ? [style.fontSize]
+        : [],
+    )
+
+    expect(fontSizes).toHaveLength(3)
+    // "TUE", "Dec 22", and "12:57PM" at the 0.6 em a bold glyph can take.
+    const [pillFontSize, dateFontSize, timeFontSize] =
+      fontSizes as [number, number, number]
+    expect(
+      0.6 *
+        (3 * pillFontSize +
+          6 * dateFontSize +
+          7 * timeFontSize),
+    ).toBeLessThan(width - 2 * 58 - 40)
+  })
+})
+
+describe("NowPlayingGrayColumn at other landscape sizes", () => {
+  const readColumnStyles = ({
+    width,
+    height,
+  }: {
+    width: number
+    height: number
+  }) => {
+    const element = NowPlayingDashboard({
+      ...SAMPLE,
+      width,
+      height,
+      colorMode: "grayscale4",
+    })
+    expect(element.type).toBe(NowPlayingGrayColumn)
+    return collectStyles(
+      NowPlayingGrayColumn(
+        element.props as Parameters<
+          typeof NowPlayingGrayColumn
+        >[0],
+      ),
+    )
+  }
+
+  test.each([
+    { width: 400, height: 240 },
+    { width: 500, height: 480 },
+    { width: 800, height: 480 },
+    { width: 960, height: 540 },
+    { width: 1360, height: 480 },
+  ])("keeps every line readable and the title and artist inside the cover's height at $width x $height", ({
+    width,
+    height,
+  }) => {
+    const styles = readColumnStyles({ width, height })
+    const fontSizes = styles.flatMap((style) =>
+      typeof style.fontSize === "number"
+        ? [style.fontSize]
+        : [],
+    )
+    expect(Math.min(...fontSizes)).toBeGreaterThanOrEqual(
+      READABLE_FONT_FLOOR_PX.grayscale4,
+    )
+
+    const [titleStyle, artistStyle] = styles.filter(
+      (style) => style.WebkitLineClamp !== undefined,
+    ) as {
+      fontSize: number
+      lineHeight: number
+      marginTop?: number
+    }[]
+    const coverRow = styles[
+      styles.indexOf(titleStyle as never) - 1
+    ] as { height: number }
+    const readHeight = (style?: {
+      fontSize: number
+      lineHeight: number
+      marginTop?: number
+    }) =>
+      (style?.fontSize ?? 0) *
+        (style?.lineHeight ?? 0) *
+        2 +
+      (style?.marginTop ?? 0)
+    expect(
+      readHeight(titleStyle) + readHeight(artistStyle),
+    ).toBeLessThanOrEqual(coverRow.height)
+  })
+
+  test("a word longer than a line breaks instead of running off the panel", () => {
+    expect(
+      readColumnStyles({ width: 800, height: 480 })
+        .filter(
+          (style) => style.WebkitLineClamp !== undefined,
+        )
+        .map((style) => style.overflowWrap),
+    ).toEqual(["break-word", "break-word", "break-word"])
+  })
+
+  test("a panel too narrow for the pill and date keeps the classic layout", () => {
+    expect(
+      NowPlayingDashboard({
+        ...SAMPLE,
+        width: 250,
+        height: 210,
+        colorMode: "grayscale4",
+      }).type,
+    ).toBe("div")
+  })
+
+  test("an empty artwork string counts as no artwork", () => {
+    const element = NowPlayingDashboard({
+      ...SAMPLE,
+      artworkDataUri: "",
+      width: 800,
+      height: 480,
+      colorMode: "grayscale4",
+    })
+    const column = NowPlayingGrayColumn(
+      element.props as Parameters<
+        typeof NowPlayingGrayColumn
+      >[0],
+    )
+    expect(
+      collectStyles(column).some(
+        (style) => style.objectFit === "cover",
+      ),
+    ).toBe(false)
   })
 })

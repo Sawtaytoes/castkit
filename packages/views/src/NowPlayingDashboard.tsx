@@ -12,6 +12,7 @@ import {
   fitText,
   getPanelColors,
   READABLE_FONT_FLOOR_PX,
+  resolveTypeHeight,
 } from "./viewStyles.ts"
 
 /**
@@ -48,6 +49,9 @@ const ARTIST_PLACEHOLDER = "—"
 /** At or below this height the panel keeps the plain one-string footer. */
 const COMPACT_PANEL_MAX_HEIGHT = 200
 
+/** Below this width the weekday pill and the date do not fit in the column. */
+const GRAY_COLUMN_MIN_WIDTH = 400
+
 export const NowPlayingDashboard = ({
   width,
   height,
@@ -55,12 +59,11 @@ export const NowPlayingDashboard = ({
   artist,
   title,
   album,
-  isPlaying,
   time,
   date,
   artworkDataUri,
 }: NowPlayingDashboardProps) => {
-  const hasArtwork = artworkDataUri !== undefined
+  const hasArtwork = Boolean(artworkDataUri)
   const trimmedArtist = artist.trim()
   const hasVisibleArtist =
     trimmedArtist !== "" &&
@@ -73,6 +76,7 @@ export const NowPlayingDashboard = ({
   if (
     tones.rule !== null &&
     !isCompactPanel &&
+    width >= GRAY_COLUMN_MIN_WIDTH &&
     width > height
   ) {
     return (
@@ -80,13 +84,11 @@ export const NowPlayingDashboard = ({
         width={width}
         height={height}
         colorMode={colorMode}
-        artist={artist}
         visibleArtist={
           hasVisibleArtist ? trimmedArtist : ""
         }
         title={title}
         album={album}
-        isPlaying={isPlaying}
         time={time}
         date={date}
         artworkDataUri={artworkDataUri}
@@ -107,13 +109,19 @@ export const NowPlayingDashboard = ({
     ? { weekdayPill: "", dateLabel: date }
     : deriveHeaderDateParts({ date })
   const timeSegments = splitClockTimeSegments(time)
+  // The footer is one unbroken line, so its type follows the width on a
+  // portrait panel instead of pushing the time off the edge.
+  const footerTypeHeight = resolveTypeHeight({
+    width,
+    height,
+  })
   const dateFontSize = Math.round(
-    height * (isCompactPanel ? 0.12 : 0.096),
+    footerTypeHeight * (isCompactPanel ? 0.12 : 0.096),
   )
   const timeFontSize = Math.round(
-    height * (isCompactPanel ? 0.12 : 0.13),
+    footerTypeHeight * (isCompactPanel ? 0.12 : 0.13),
   )
-  const pillFontSize = Math.round(height * 0.05)
+  const pillFontSize = Math.round(footerTypeHeight * 0.05)
   const padding = Math.round(height * 0.06)
 
   const artworkSide = Math.round(
@@ -231,8 +239,7 @@ export const NowPlayingDashboard = ({
     titleLineCount > 1
       ? {
           // Wrapping variant: normal white-space across a capped number of
-          // lines, clipped at the line boundary (works under both engines,
-          // unlike -webkit-line-clamp).
+          // lines, clipped at the line boundary.
           display: "flex",
           maxWidth: "100%",
           overflow: "hidden",

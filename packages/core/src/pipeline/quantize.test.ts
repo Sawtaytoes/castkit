@@ -739,5 +739,40 @@ describe("quantizeRgbaWithDitherRegions", () => {
     expect(clipped.length).toBe(
       FRAME_WIDTH * FRAME_HEIGHT * 4,
     )
+    // Only columns 8 and up of rows 0-2 are both in the region and on the
+    // frame.
+    const regionAlone = quantizeRgbaToPalette({
+      rgbaPixels: buildFlatFrame({
+        width: FRAME_WIDTH - 8,
+        height: 3,
+      }),
+      width: FRAME_WIDTH - 8,
+      height: 3,
+      palette: MONOCHROME_PALETTE,
+      algorithm: "floyd-steinberg",
+    })
+    const readCells = (isInside: boolean) =>
+      cells
+        .filter(
+          ({ column, row }) =>
+            (column >= 8 && row < 3) === isInside,
+        )
+        .map((cell) =>
+          readRedChannel({
+            pixels: clipped,
+            width: FRAME_WIDTH,
+            ...cell,
+          }),
+        )
+    expect(readCells(true)).toEqual(
+      Array.from(
+        { length: (FRAME_WIDTH - 8) * 3 },
+        (_, index) => regionAlone[index * 4],
+      ),
+    )
+    expect(new Set(readCells(true))).toEqual(
+      new Set([0, 255]),
+    )
+    expect(new Set(readCells(false))).toEqual(new Set([0]))
   })
 })

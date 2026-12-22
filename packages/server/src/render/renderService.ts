@@ -143,32 +143,32 @@ export const createRenderService = async ({
           weather,
           agenda,
         })
-      // A now-playing frame is text beside one album cover, so only the cover
-      // is dithered; the probe copy tells the dither where the cover landed.
-      const hasProbedArtwork =
-        getIsNowPlayingView(viewName) &&
-        nowPlaying?.artworkDataUri !== undefined
-      const imageProbeElement = hasProbedArtwork
-        ? getImageProbeDataUri().then((probeDataUri) =>
-            buildElement({
+      // A now-playing frame is text beside at most one album cover, so only
+      // the cover is dithered. The probe copy tells the dither where the
+      // cover landed; without a cover, `null` keeps all of it crisp.
+      const buildImageProbeElement = async () => {
+        if (!getIsNowPlayingView(viewName)) {
+          return undefined
+        }
+        return nowPlaying?.artworkDataUri
+          ? buildElement({
               ...nowPlaying,
-              artworkDataUri: probeDataUri,
-            }),
-          )
-        : Promise.resolve(undefined)
+              artworkDataUri: await getImageProbeDataUri(),
+            })
+          : null
+      }
 
-      return imageProbeElement.then((probeElement) =>
-        renderDeviceImage({
-          engine,
-          element: buildElement(nowPlaying),
-          device,
-          adjustments,
-          margin,
-          fullColorEncoding,
-          ...(probeElement
-            ? { imageProbeElement: probeElement }
-            : {}),
-        }),
+      return buildImageProbeElement().then(
+        (imageProbeElement) =>
+          renderDeviceImage({
+            engine,
+            element: buildElement(nowPlaying),
+            imageProbeElement,
+            device,
+            adjustments,
+            margin,
+            fullColorEncoding,
+          }),
       )
     },
     renderPage: async ({
