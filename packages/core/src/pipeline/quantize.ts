@@ -579,3 +579,126 @@ export const quantizeRgbaToPalette = ({
 
   return outputPixels
 }
+
+/** A rectangle of panel pixels, in the unrotated frame. */
+export type PixelRect = {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** Clip a rectangle to the frame, rounding outward to whole pixels. */
+const clipRectToFrame = ({
+  rect,
+  width,
+  height,
+}: {
+  rect: PixelRect
+  width: number
+  height: number
+}) => {
+  const left = Math.max(0, Math.floor(rect.left))
+  const top = Math.max(0, Math.floor(rect.top))
+  const right = Math.min(
+    width,
+    Math.ceil(rect.left + rect.width),
+  )
+  const bottom = Math.min(
+    height,
+    Math.ceil(rect.top + rect.height),
+  )
+  return right > left && bottom > top
+    ? {
+        left,
+        top,
+        width: right - left,
+        height: bottom - top,
+      }
+    : null
+}
+
+/**
+ * Quantize a frame that mixes text and pictures: `threshold` (every pixel to
+ * its nearest palette tone, no error diffusion) everywhere, and `algorithm`
+ * only inside `ditherRegions`.
+ *
+ * Error diffusion is for tone a palette cannot paint, which is what a photo or
+ * album cover holds. Text and flat fills are drawn in exact palette tones, so
+ * diffusing them only scatters stray dots along every glyph edge. Each region
+ * is dithered on its own, so its error never leaks onto the text beside it.
+ */
+export const quantizeRgbaWithDitherRegions = ({
+  rgbaPixels,
+  width,
+  height,
+  palette,
+  algorithm,
+  ditherRegions,
+}: {
+  rgbaPixels: Uint8ClampedArray
+  width: number
+  height: number
+  palette: Palette
+  algorithm: QuantizeAlgorithm
+  ditherRegions: readonly PixelRect[]
+}) => {
+  const outputPixels = quantizeRgbaToPalette({
+    rgbaPixels,
+    width,
+    height,
+    palette,
+    algorithm: "threshold",
+  })
+  if (algorithm === "threshold") {
+    return outputPixels
+  }
+
+  ditherRegions.forEach((rect) => {
+    const region = clipRectToFrame({ rect, width, height })
+    if (region === null) {
+      return
+    }
+    const rowLength = region.width * PIXEL_STRIDE
+    const regionPixels = new Uint8ClampedArray(
+      rowLength * region.height,
+    )
+    Array.from(
+      { length: region.height },
+      (_, rowIndex) => rowIndex,
+    ).forEach((rowIndex) => {
+      const sourceStart =
+        ((region.top + rowIndex) * width + region.left) *
+        PIXEL_STRIDE
+      regionPixels.set(
+        rgbaPixels.subarray(
+          sourceStart,
+          sourceStart + rowLength,
+        ),
+        rowIndex * rowLength,
+      )
+    })
+    const ditheredRegion = quantizeRgbaToPalette({
+      rgbaPixels: regionPixels,
+      width: region.width,
+      height: region.height,
+      palette,
+      algorithm,
+    })
+    Array.from(
+      { length: region.height },
+      (_, rowIndex) => rowIndex,
+    ).forEach((rowIndex) => {
+      outputPixels.set(
+        ditheredRegion.subarray(
+          rowIndex * rowLength,
+          (rowIndex + 1) * rowLength,
+        ),
+        ((region.top + rowIndex) * width + region.left) *
+          PIXEL_STRIDE,
+      )
+    })
+  })
+
+  return outputPixels
+}
