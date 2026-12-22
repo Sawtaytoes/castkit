@@ -16,6 +16,7 @@ import {
 import { page } from "vitest/browser"
 import { buildMusicPlayer } from "../__fixtures__/buildMusicPlayer.ts"
 import { pointsOverviewFixture } from "../platform/__fixtures__/pointsOverview.ts"
+import { CompositionVisibility } from "../platform/CompositionVisibility.ts"
 import { DisplayPropertiesContext } from "../platform/displayProperties.ts"
 import { IdleDashboard } from "../platform/IdleDashboard.tsx"
 import { DisplayComposition } from "../platform/PlatformApp.tsx"
@@ -412,4 +413,61 @@ test.each([
       name: "Enlarge album cover",
     }),
   ).toBeNull()
+})
+
+test("a view that is hidden while its cover is enlarged closes it, so the next view takes input", async () => {
+  const data = buildMusicPlayer({ nowMs: Date.now() })
+  const onNextView = vi.fn()
+  // CompositionDeck keeps a hidden music player mounted, inert, and invisible.
+  const content = (isVisible: boolean) => (
+    <main class="platform">
+      <div
+        inert={!isVisible}
+        style={{
+          position: "relative",
+          height: 500,
+          visibility: isVisible ? "visible" : "hidden",
+        }}
+      >
+        <CompositionVisibility.Provider value={isVisible}>
+          <MusicPlayer
+            data={{
+              ...data,
+              current: {
+                ...defined(data.current),
+                artworkPath: "/music-artwork-red.svg",
+              },
+            }}
+            layout="side-by-side"
+            isLyricsTabVisible
+            playedRowCount={2}
+            isControlEnabled
+            onAction={async () => undefined}
+          />
+        </CompositionVisibility.Provider>
+      </div>
+      <button type="button" onClick={onNextView}>
+        Next view
+      </button>
+    </main>
+  )
+  await page.viewport(1024, 600)
+  const mounted = render(content(true))
+  await userEvent.click(
+    screen.getByRole("button", {
+      name: "Enlarge album cover",
+    }),
+  )
+  const dialog = defined(
+    mounted.container.querySelector("dialog"),
+  )
+  expect(dialog.open).toBe(true)
+  mounted.rerender(content(false))
+  await waitFor(() => expect(dialog.open).toBe(false))
+  await page
+    .getByRole("button", { name: "Next view" })
+    .click({ timeout: 2000 })
+  expect(onNextView).toHaveBeenCalledOnce()
+  mounted.rerender(content(true))
+  expect(dialog.open).toBe(false)
 })

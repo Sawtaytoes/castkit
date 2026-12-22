@@ -7037,6 +7037,14 @@ button.music-lyric:hover:not(:disabled):not(.is-current) {
 .has-back > .music-seek {
   grid-area: seek;
 }
+/* The header's controls need the width that the way back would take. */
+@container music-player (max-width: 960px) {
+  .music-layout.is-wide-waveform.has-back {
+    grid-template-areas: "back" "header" "seek" "side";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+}
 /* Too narrow for two columns: the player alone. */
 @container music-player (max-width: 720px) {
   .music-layout.is-side-by-side {
@@ -7054,11 +7062,6 @@ button.music-lyric:hover:not(:disabled):not(.is-current) {
   }
   .is-side-by-side.has-back > .music-side {
     border-left: 0;
-  }
-  .music-layout.is-wide-waveform.has-back {
-    grid-template-areas: "back" "header" "seek" "side";
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr);
   }
   .music-header-controls {
     flex-wrap: wrap;

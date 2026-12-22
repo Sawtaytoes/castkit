@@ -167,3 +167,20 @@ test("a display too short for every control keeps the way back uncovered", async
     readBox(".music-title").top,
   )
 })
+
+test("a wide-waveform player too narrow for the way back beside its header keeps every control whole", async () => {
+  const { back, readBox } = await renderOpened({
+    width: 800,
+    height: 600,
+    layout: "wide-waveform",
+  })
+  expect(back.bottom).toBeLessThanOrEqual(
+    readBox(".music-header").top,
+  )
+  expect(
+    readBox(".music-volume").right,
+  ).toBeLessThanOrEqual(readBox(".music-chip").left)
+  expect(readBox(".music-chip").right).toBeLessThanOrEqual(
+    800,
+  )
+})

@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
 } from "preact/hooks"
+import { useCompositionVisibility } from "../platform/CompositionVisibility.ts"
 import { ZoomableMedia } from "./ZoomableMedia.tsx"
 
 /** Lightweight display reproduction of Charcuterie's Lightbox shape, without React. */
@@ -19,6 +20,14 @@ export const ExpandableMedia = ({
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [isExpanded, setIsExpanded] = useState(false)
+  const isVisible = useCompositionVisibility()
+  // A retained view goes inert when another replaces it. An open modal would
+  // stay in the top layer and take every press meant for the new view.
+  useLayoutEffect(() => {
+    if (!isVisible) {
+      setIsExpanded(false)
+    }
+  }, [isVisible])
   useLayoutEffect(() => {
     const element = dialog.current
     if (!element) {

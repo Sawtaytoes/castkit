@@ -15,7 +15,8 @@
 2. **"Back to overview" takes no height from the queue.** Side by side, it sits
    at the top of the player's own column and the Queue / Lyrics panel starts at
    the top of the view. In the wide-waveform layout it sits beside the header.
-   A window of 720 px or less has one column, so it stacks above the player.
+   It stacks above the player where the player is too narrow for that: 720 px
+   or less side by side, and 960 px or less in the wide-waveform layout.
 3. **The current track's cover is requested at 1024 px**, the largest size Music
    Assistant's image proxy serves. Queue rows stay at 256 px.
 
