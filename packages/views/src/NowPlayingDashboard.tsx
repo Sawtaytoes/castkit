@@ -1,5 +1,11 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import type { CSSProperties } from "react"
+import {
+  deriveHeaderDateParts,
+  splitClockTimeSegments,
+} from "./clockAgendaForecast.ts"
+import { NowPlayingGrayColumn } from "./NowPlayingGrayColumn.tsx"
+import { getToneRoles } from "./toneRoles.ts"
 import type { NowPlayingViewProps } from "./viewProps.ts"
 import {
   buildPanelRootStyle,
@@ -17,12 +23,19 @@ import {
  * artist). Long lines condense/shrink-to-fit via `fitText` (down to the
  * panel's readable floor) before the ellipsis truncation kicks in.
  *
+ * A landscape panel that paints a gray (the four-gray desk panel) gets
+ * `NowPlayingGrayColumn` instead: art, time, and date in a gray column, and
+ * the track beside it. Every other panel gets the layout below.
+ *
  * The layout: album art beside the title/artist/album block (nudged optically
- * high so it isn't bottom-heavy), and the date + time on one footer strip
- * ("Thursday, July 2" · "2:46 AM", pre-formatted server-side). There is no
- * "Now Playing / Last Played" banner — the big panel matches the small one
- * (the banner read as clutter on the wall). All text is bold so it survives
- * 1-bit dithering. Inline styles + flexbox only (Satori-safe).
+ * high so it isn't bottom-heavy), and the date + time on one footer strip,
+ * pre-formatted server-side. Above the compact size the footer shows the
+ * weekday as a pill and the date short ("TUE" "Dec 22"), with the time on the
+ * right, because the long date ("Tuesday, December 22") wrapped onto a second
+ * line beside the time on an 800x480 panel. There is no "Now Playing / Last
+ * Played" banner — the big panel matches the small one (the banner read as
+ * clutter on the wall). All text is bold so it survives 1-bit dithering.
+ * Inline styles + flexbox only (Satori-safe).
  */
 export type NowPlayingDashboardProps =
   NowPlayingViewProps & {
@@ -32,6 +45,9 @@ export type NowPlayingDashboardProps =
 
 const ARTIST_PLACEHOLDER = "—"
 
+/** At or below this height the panel keeps the plain one-string footer. */
+const COMPACT_PANEL_MAX_HEIGHT = 200
+
 export const NowPlayingDashboard = ({
   width,
   height,
@@ -39,6 +55,7 @@ export const NowPlayingDashboard = ({
   artist,
   title,
   album,
+  isPlaying,
   time,
   date,
   artworkDataUri,
@@ -48,6 +65,34 @@ export const NowPlayingDashboard = ({
   const hasVisibleArtist =
     trimmedArtist !== "" &&
     trimmedArtist !== ARTIST_PLACEHOLDER
+  const tones = getToneRoles({ colorMode })
+  const isCompactPanel = height <= COMPACT_PANEL_MAX_HEIGHT
+
+  // The gray column needs a real gray to fill it and room beside it for the
+  // track, so it is for landscape panels above the compact size only.
+  if (
+    tones.rule !== null &&
+    !isCompactPanel &&
+    width > height
+  ) {
+    return (
+      <NowPlayingGrayColumn
+        width={width}
+        height={height}
+        colorMode={colorMode}
+        artist={artist}
+        visibleArtist={
+          hasVisibleArtist ? trimmedArtist : ""
+        }
+        title={title}
+        album={album}
+        isPlaying={isPlaying}
+        time={time}
+        date={date}
+        artworkDataUri={artworkDataUri}
+      />
+    )
+  }
   // Generated playlists (YouTube Music) often cram everything into the
   // title with no artist/album — give the lonely title a second line
   // instead of truncating one long line.
@@ -56,8 +101,19 @@ export const NowPlayingDashboard = ({
   const baseTitleFontSize = Math.round(height * 0.16)
   const baseArtistFontSize = Math.round(height * 0.13)
   const baseAlbumFontSize = Math.round(height * 0.11)
-  const dateFontSize = Math.round(height * 0.12)
-  const timeFontSize = Math.round(height * 0.12)
+  // The long date wraps beside the time on a large panel, so above the
+  // compact size the footer uses a weekday pill and a short date instead.
+  const { weekdayPill, dateLabel } = isCompactPanel
+    ? { weekdayPill: "", dateLabel: date }
+    : deriveHeaderDateParts({ date })
+  const timeSegments = splitClockTimeSegments(time)
+  const dateFontSize = Math.round(
+    height * (isCompactPanel ? 0.12 : 0.096),
+  )
+  const timeFontSize = Math.round(
+    height * (isCompactPanel ? 0.12 : 0.13),
+  )
+  const pillFontSize = Math.round(height * 0.05)
   const padding = Math.round(height * 0.06)
 
   const artworkSide = Math.round(
@@ -200,6 +256,7 @@ export const NowPlayingDashboard = ({
 
   const artistStyle: CSSProperties = {
     ...truncatingLineStyle,
+    color: tones.secondaryText,
     fontSize: fittedArtist.fontSize,
     letterSpacing: fittedArtist.letterSpacing,
     // Small text dithers away on the 1-bit panel unless it is bold.
@@ -210,6 +267,7 @@ export const NowPlayingDashboard = ({
 
   const albumStyle: CSSProperties = {
     ...truncatingLineStyle,
+    color: tones.secondaryText,
     fontSize: fittedAlbum.fontSize,
     letterSpacing: fittedAlbum.letterSpacing,
     fontWeight: 700,
@@ -228,7 +286,32 @@ export const NowPlayingDashboard = ({
     display: "flex",
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     marginTop: Math.round(height * 0.02),
+  }
+
+  const footerDateGroupStyle: CSSProperties = {
+    display: "flex",
+    flexDirection: "row",
+    alignItems: "center",
+  }
+
+  const pillStyle: CSSProperties = {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingLeft: Math.round(pillFontSize * 0.6),
+    paddingRight: Math.round(pillFontSize * 0.6),
+    paddingTop: Math.round(pillFontSize * 0.33),
+    paddingBottom: Math.round(pillFontSize * 0.33),
+    borderRadius: Math.round(pillFontSize * 0.45),
+    backgroundColor: tones.ink,
+    color: tones.paper,
+    fontSize: pillFontSize,
+    fontWeight: 700,
+    lineHeight: 1,
+    letterSpacing: "0.08em",
+    whiteSpace: "nowrap",
   }
 
   const dateStyle: CSSProperties = {
@@ -236,13 +319,20 @@ export const NowPlayingDashboard = ({
     fontSize: dateFontSize,
     fontWeight: 700,
     lineHeight: 1,
+    whiteSpace: "nowrap",
+    color: isCompactPanel ? undefined : tones.secondaryText,
+    marginLeft:
+      weekdayPill === "" ? 0 : Math.round(width * 0.018),
   }
 
   const timeStyle: CSSProperties = {
     display: "flex",
+    flexDirection: "row",
+    alignItems: "baseline",
     fontSize: timeFontSize,
     fontWeight: 700,
     lineHeight: 1,
+    whiteSpace: "nowrap",
   }
 
   return (
@@ -272,8 +362,28 @@ export const NowPlayingDashboard = ({
       <div style={footerRuleStyle} />
 
       <div style={footerRowStyle}>
-        <div style={dateStyle}>{date}</div>
-        <div style={timeStyle}>{time}</div>
+        <div style={footerDateGroupStyle}>
+          {weekdayPill === "" ? null : (
+            <div style={pillStyle}>{weekdayPill}</div>
+          )}
+          <div style={dateStyle}>{dateLabel}</div>
+        </div>
+        <div style={timeStyle}>
+          {isCompactPanel
+            ? time
+            : timeSegments.map((segment) => (
+                <span
+                  key={segment.role}
+                  style={{
+                    color: segment.isSecondary
+                      ? tones.secondaryText
+                      : tones.ink,
+                  }}
+                >
+                  {segment.text}
+                </span>
+              ))}
+        </div>
       </div>
     </div>
   )
