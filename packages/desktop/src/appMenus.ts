@@ -30,12 +30,18 @@ export type MenuActions = {
   removeWindow: (windowId: string) => void
   setLaunchAtLogin: (isLaunchedAtLogin: boolean) => void
   setPcAudioSending: (isSending: boolean) => void
+  setPcAudioLocalSpeakersMuted: (
+    isLocalSpeakersMuted: boolean,
+  ) => void
   quit: () => void
 }
 
 /** Sending this computer's audio, as the tray shows it. */
 export type PcAudioMenuState = {
   isSending: boolean
+  isLocalSpeakersMuted: boolean
+  /** True only when capturing Windows system audio, where loopback mute applies. */
+  isLocalSpeakerMuteAvailable: boolean
   /** One line that says what sending is doing, or `null` while it is off. */
   statusText: string | null
 }
@@ -227,6 +233,20 @@ export const buildTrayMenu = ({
       click: (item) =>
         actions.setPcAudioSending(item.checked),
     },
+    ...(pcAudio.isLocalSpeakerMuteAvailable
+      ? [
+          {
+            label:
+              "Mute this computer's speakers while sending",
+            type: "checkbox",
+            checked: pcAudio.isLocalSpeakersMuted,
+            click: (item) =>
+              actions.setPcAudioLocalSpeakersMuted(
+                item.checked,
+              ),
+          } satisfies MenuItemConstructorOptions,
+        ]
+      : []),
     ...(pcAudio.statusText === null
       ? []
       : [{ label: pcAudio.statusText, enabled: false }]),

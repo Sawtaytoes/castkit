@@ -651,6 +651,42 @@ try {
     },
   )
 
+  await check(
+    "the local-speaker mute choice saves and updates through settings IPC",
+    async () => {
+      const settingsPage = app
+        .windows()
+        .find((candidate) =>
+          candidate.url().includes("settings/index.html"),
+        )
+      const mutedResult = await settingsPage.evaluate(() =>
+        window.castkitDesktop.savePcAudio({
+          isLocalSpeakersMuted: true,
+        }),
+      )
+      assert.equal(mutedResult.isDone, true)
+      await waitFor(
+        () =>
+          readState().pcAudio?.isLocalSpeakersMuted ===
+          true,
+        "isLocalSpeakersMuted true in the state file",
+      )
+      const unmutedResult = await settingsPage.evaluate(
+        () =>
+          window.castkitDesktop.savePcAudio({
+            isLocalSpeakersMuted: false,
+          }),
+      )
+      assert.equal(unmutedResult.isDone, true)
+      await waitFor(
+        () =>
+          readState().pcAudio?.isLocalSpeakersMuted ===
+          false,
+        "isLocalSpeakersMuted false in the state file",
+      )
+    },
+  )
+
   const settingsPage = app
     .windows()
     .find((candidate) =>

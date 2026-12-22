@@ -15,9 +15,11 @@ import {
 } from "./ipcChannels.ts"
 import {
   canCaptureSystemAudio,
+  canMuteLocalSpeakers,
   type PcAudioSettings,
   type PcAudioStatus,
   pcAudioFormat,
+  resolveSystemAudioLoopbackMode,
 } from "./pcAudioSettings.ts"
 import { createPacketizer } from "./vbanPacket.ts"
 
@@ -30,6 +32,28 @@ const capturePartition = "castkit-audio-capture"
 const retryDelay = 5000
 const startupTimeout = 15000
 
+const areActiveCaptureSettingsEqual = ({
+  previous,
+  next,
+  platform,
+}: {
+  previous: PcAudioSettings
+  next: PcAudioSettings
+  platform: NodeJS.Platform
+}) =>
+  previous.host === next.host &&
+  previous.port === next.port &&
+  previous.streamName === next.streamName &&
+  previous.inputDeviceLabel === next.inputDeviceLabel &&
+  resolveSystemAudioLoopbackMode({
+    platform,
+    settings: previous,
+  }) ===
+    resolveSystemAudioLoopbackMode({
+      platform,
+      settings: next,
+    })
+
 /**
  * Sends this computer's audio to a VBAN receiver, such as Music Assistant's
  * VBAN Receiver plugin. A hidden window captures the audio, and this process
@@ -40,10 +64,12 @@ export const createPcAudioSender = ({
   distDirectory,
   onStatusChanged,
   log,
+  platform = process.platform,
 }: {
   distDirectory: string
   onStatusChanged: () => void
   log: (message: string) => void
+  platform?: NodeJS.Platform
 }) => {
   const current: {
     status: PcAudioStatus
@@ -95,8 +121,8 @@ export const createPcAudioSender = ({
       isFromCaptureWindow(webContents.id),
   )
   // `getDisplayMedia` in the capture page is answered with the system
-  // loopback: everything this computer plays. Chromium needs a video source
-  // as well; the page stops that track at once.
+  // loopback: everything this computer plays, optionally muting local speakers.
+  // Chromium needs a video source as well; the page stops that track at once.
   captureSession.setDisplayMediaRequestHandler(
     (request, callback) => {
       const mainFrame =
@@ -104,7 +130,9 @@ export const createPcAudioSender = ({
           ? current.window.webContents.mainFrame
           : null
       if (
-        !canCaptureSystemAudio(process.platform) ||
+        !canCaptureSystemAudio(platform) ||
+        current.settings === null ||
+        current.settings.inputDeviceLabel !== null ||
         request.frame === null ||
         mainFrame === null ||
         request.frame.processId !== mainFrame.processId ||
@@ -114,17 +142,25 @@ export const createPcAudioSender = ({
         return
       }
       const generation = current.generation
+      const audio = resolveSystemAudioLoopbackMode({
+        platform,
+        settings: current.settings,
+      })
       void desktopCapturer
         .getSources({ types: ["screen"] })
         .then((sources) => {
-          if (generation !== current.generation) {
+          if (
+            generation !== current.generation ||
+            current.window === null ||
+            current.window.isDestroyed()
+          ) {
             callback({})
             return
           }
           const [screenSource] = sources
           callback(
             screenSource
-              ? { video: screenSource, audio: "loopback" }
+              ? { video: screenSource, audio }
               : {},
           )
         })
@@ -154,7 +190,7 @@ export const createPcAudioSender = ({
     setStatus({ kind: "starting" })
     if (
       settings.inputDeviceLabel === null &&
-      !canCaptureSystemAudio(process.platform)
+      !canCaptureSystemAudio(platform)
     ) {
       setStatus({
         kind: "failed",
@@ -358,8 +394,14 @@ export const createPcAudioSender = ({
       }
       const settings = current.settings
       if (status.kind === "capturing") {
+        const isLocalSpeakersMuted =
+          settings.isLocalSpeakersMuted &&
+          canMuteLocalSpeakers({
+            platform,
+            inputDeviceLabel: settings.inputDeviceLabel,
+          })
         log(
-          `Sending "${status.sourceLabel}" to ${settings.host}:${settings.port} as VBAN stream "${settings.streamName}".`,
+          `Sending "${status.sourceLabel}" to ${settings.host}:${settings.port} as VBAN stream "${settings.streamName}"${isLocalSpeakersMuted ? " (local speakers muted)" : ""}.`,
         )
         setStatus({
           kind: "sending",
@@ -368,6 +410,7 @@ export const createPcAudioSender = ({
             200,
           ),
           destination: `${settings.host}:${settings.port}`,
+          isLocalSpeakersMuted,
         })
         return
       }
@@ -381,6 +424,19 @@ export const createPcAudioSender = ({
   /** Start, restart, or stop sending to match the settings. */
   const apply = (settings: PcAudioSettings) => {
     if (settings.isSending) {
+      if (
+        current.settings !== null &&
+        current.window !== null &&
+        !current.window.isDestroyed() &&
+        areActiveCaptureSettingsEqual({
+          previous: current.settings,
+          next: settings,
+          platform,
+        })
+      ) {
+        current.settings = settings
+        return
+      }
       void start(settings)
       return
     }
@@ -397,6 +453,7 @@ export const createPcAudioSender = ({
     readStatus: () => current.status,
     stop: () => {
       current.generation += 1
+      current.settings = null
       closeCapture()
     },
   }

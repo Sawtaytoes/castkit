@@ -66,6 +66,7 @@ const savedState: DesktopState = {
     port: 6980,
     streamName: "CastKit",
     inputDeviceLabel: null,
+    isLocalSpeakersMuted: false,
   },
 }
 
@@ -162,6 +163,44 @@ describe(loadDesktopState.name, () => {
     expect(
       loadDesktopState(filePath).state.pcAudio,
     ).toEqual(defaultDesktopState.pcAudio)
+  })
+
+  test("a file saved before local speaker muting existed keeps speakers playing", () => {
+    const filePath = createStatePath()
+    const {
+      isLocalSpeakersMuted: _isLocalSpeakersMuted,
+      ...olderPcAudio
+    } = savedState.pcAudio
+    writeFileSync(
+      filePath,
+      JSON.stringify({
+        ...savedState,
+        pcAudio: olderPcAudio,
+      }),
+      "utf8",
+    )
+    expect(
+      loadDesktopState(filePath).state.pcAudio,
+    ).toEqual({
+      ...olderPcAudio,
+      isLocalSpeakersMuted: false,
+    })
+  })
+
+  test("a saved local speaker mute choice round-trips unchanged", () => {
+    const filePath = createStatePath()
+    const mutedState: DesktopState = {
+      ...savedState,
+      pcAudio: {
+        ...savedState.pcAudio,
+        isLocalSpeakersMuted: true,
+      },
+    }
+    saveDesktopState({ filePath, state: mutedState })
+    expect(loadDesktopState(filePath)).toEqual({
+      state: mutedState,
+      problem: null,
+    })
   })
 
   test("one invalid window is skipped and the others are kept", () => {
