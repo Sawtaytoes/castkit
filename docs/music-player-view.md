@@ -25,6 +25,14 @@ controls, queue, and lyrics.
 Below 720 px wide the side panel is hidden and the player stands alone. The
 artwork shrinks before any control does, and below 400 px tall it is hidden.
 
+Selecting the artwork enlarges it over the whole display, with zoom controls.
+Selecting it again, **Close**, or Escape returns to the player. A display
+without input, or a track without artwork, shows a plain picture.
+
+When the player opens from a compact card, **Back to overview** sits in the
+player's own column (side by side) or beside the header (wide waveform), so the
+queue keeps the full height. A narrow window stacks it above the player.
+
 ## Transport and seeking
 
 The transport row is Favorite, Previous, Play/Pause, and Next. There is no
@@ -92,7 +100,7 @@ token, and reconnects with a backoff of 1 to 30 seconds. It reads:
 | `queue_time_updated` | The position, republished only when it jumps 2 seconds or more; the view runs the clock between updates |
 | `audio_analysis/wave_form` | The track's loudness, sampled to 300 peaks |
 | `metadata/get_track_lyrics` | Synced or plain lyrics |
-| `/imageproxy/<id>` | Artwork, through the channel media proxy |
+| `/imageproxy/<id>` | Artwork, through the channel media proxy: 1024 px for the current track, which can be enlarged, and 256 px for queue rows |
 
 A channel's **Players** setting lists the Music Assistant player ids the view
 may control. The management form discovers them from the server.

@@ -24,8 +24,10 @@ export const PLAYED_ROW_COUNT = 3
 export const UPCOMING_ROW_COUNT = 40
 /** Waveform bins sent to a panel; enough for one bar per pixel at 1024 x 600. */
 export const WAVEFORM_BIN_COUNT = 300
-/** Music Assistant's image proxy only answers these sizes. */
+/** Music Assistant's image proxy answers 80, 160, 256, 512, and 1024 only. */
 const ARTWORK_SIZE = 256
+/** The current track's cover, which a panel can enlarge to its full height. */
+const CURRENT_ARTWORK_SIZE = 1024
 /** A reported position this far from the extrapolated one is a seek, not drift. */
 const POSITION_JUMP_SECONDS = 2
 
@@ -146,9 +148,11 @@ const splitDisplayName = (name: string) => {
 export const readArtworkUrl = ({
   image,
   baseUrl,
+  size = ARTWORK_SIZE,
 }: {
   image: unknown
   baseUrl: unknown
+  size?: number
 }) => {
   const proxyId = textValue(record(image).proxy_id)
   if (!/^[0-9a-f]{64}$/.test(proxyId)) {
@@ -157,7 +161,7 @@ export const readArtworkUrl = ({
   try {
     return sourceUrl({
       baseUrl,
-      path: `/imageproxy/${proxyId}?size=${ARTWORK_SIZE}`,
+      path: `/imageproxy/${proxyId}?size=${size}`,
     })
   } catch {
     return undefined
@@ -448,15 +452,19 @@ export const buildMusicPlayerData = ({
   const current = items.find(
     (item) => item.index === currentIndex,
   )
-  const currentMedia = record(
-    record(
-      (queueWindow?.items ?? []).find(
-        (item) =>
-          textValue(record(item).queue_item_id) ===
-          current?.queueItemId,
-      ),
-    ).media_item,
+  const currentRow = record(
+    (queueWindow?.items ?? []).find(
+      (item) =>
+        textValue(record(item).queue_item_id) ===
+        current?.queueItemId,
+    ),
   )
+  const currentMedia = record(currentRow.media_item)
+  const currentArtworkPath = readArtworkUrl({
+    image: currentRow.image ?? currentMedia.image,
+    baseUrl,
+    size: CURRENT_ARTWORK_SIZE,
+  })
   const elapsedSeconds = finiteNumber(queue?.elapsed_time)
   const elapsedUpdatedAt = finiteNumber(
     queue?.elapsed_time_last_updated,
@@ -545,6 +553,9 @@ export const buildMusicPlayerData = ({
       ? {
           current: {
             ...current,
+            ...(currentArtworkPath
+              ? { artworkPath: currentArtworkPath }
+              : {}),
             isFavorite: currentMedia.favorite === true,
           },
         }

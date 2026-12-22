@@ -488,6 +488,28 @@ test("desk music expands to its queue, returns, and retains a paused track", asy
       ),
     })
   await capture("full")
+  // The queue starts level with the way back, not under it.
+  const backBounds = await page
+    .getByRole("button", { name: "Back to overview" })
+    .boundingBox()
+  const queueBounds = await page
+    .locator(".music-side")
+    .boundingBox()
+  if (!backBounds || !queueBounds)
+    throw new Error("Missing full player geometry")
+  expect(queueBounds.y).toBeLessThanOrEqual(backBounds.y)
+  await page
+    .getByRole("button", { name: "Enlarge album cover" })
+    .click()
+  const cover = page.locator(
+    ".expandable-media-dialog[open] img",
+  )
+  await expect
+    .poll(async () => (await cover.boundingBox())?.height)
+    .toBeGreaterThan(400)
+  await capture("full-cover")
+  await cover.click()
+  await expect(cover).toHaveCount(0)
   await request.post("/__test__/mqtt", {
     data: {
       topic: "castkit/channels/compact-music/set",

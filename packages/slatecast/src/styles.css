@@ -6377,7 +6377,8 @@ html[data-grayscale-text="true"] {
  * class rules below are scoped `.music-player button.<class>` to outrank
  * `.platform button` and `.platform button:disabled`.
  */
-.platform .music-player button,
+.platform .music-player
+  button:where(:not(.media-zoom-controls > *)),
 .platform
   :where(.compact-music)
   button:is(.music-button, .music-chip, .music-menu-item) {
@@ -6389,7 +6390,9 @@ html[data-grayscale-text="true"] {
   color: inherit;
   font: inherit;
 }
-.platform .music-player button:disabled,
+.platform
+  .music-player
+  button:where(:not(.media-zoom-controls > *)):disabled,
 .platform
   :where(.compact-music)
   button:is(
@@ -6462,6 +6465,20 @@ html[data-grayscale-text="true"] {
 .music-art-frame .music-art {
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
+}
+/* The wrapper keeps the cover's place while the picture is enlarged. */
+.music-art-enlarge {
+  display: grid;
+  flex: none;
+}
+.music-art-frame .music-art-enlarge {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+}
+.expandable-media-dialog[open] .music-art {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 .music-art-empty {
   display: flex;
@@ -6932,7 +6949,7 @@ button.music-lyric:hover:not(:disabled):not(.is-current) {
   gap: 16px;
   padding: 14px 16px 8px;
 }
-.music-header .music-art {
+.music-header :is(.music-art, .music-art-enlarge) {
   width: 120px;
   height: 120px;
 }
@@ -6989,6 +7006,45 @@ button.music-lyric:hover:not(:disabled):not(.is-current) {
   font-size: 14px;
   transform: translateX(-50%);
 }
+/*
+ * The way back shares the player's column, so the queue keeps the full
+ * height. The wide-waveform layout puts it beside the header instead.
+ */
+.music-layout.is-side-by-side.has-back {
+  grid-template-areas: "back side" "main side";
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.music-layout.is-wide-waveform.has-back {
+  grid-template-areas: "back header" "seek seek" "side side";
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.has-back > .music-main {
+  grid-area: main;
+  /* Too little height cuts the last control, never covers the way back. */
+  justify-content: safe center;
+  padding-top: 8px;
+  border-right: 0;
+}
+.has-back > .music-side {
+  grid-area: side;
+}
+.is-side-by-side.has-back > .music-side {
+  border-left: 1px solid var(--music-line);
+}
+.has-back > .music-header {
+  grid-area: header;
+}
+.has-back > .music-seek {
+  grid-area: seek;
+}
+/* The header's controls need the width that the way back would take. */
+@container music-player (max-width: 960px) {
+  .music-layout.is-wide-waveform.has-back {
+    grid-template-areas: "back" "header" "seek" "side";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+}
 /* Too narrow for two columns: the player alone. */
 @container music-player (max-width: 720px) {
   .music-layout.is-side-by-side {
@@ -7000,6 +7056,13 @@ button.music-lyric:hover:not(:disabled):not(.is-current) {
   .is-side-by-side .music-main {
     border-right: 0;
   }
+  .music-layout.is-side-by-side.has-back {
+    grid-template-areas: "back" "main" "side";
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .is-side-by-side.has-back > .music-side {
+    border-left: 0;
+  }
   .music-header-controls {
     flex-wrap: wrap;
   }
@@ -7009,7 +7072,8 @@ button.music-lyric:hover:not(:disabled):not(.is-current) {
  * is too short to show more than a thumbnail of it.
  */
 @container music-player (max-height: 400px) {
-  .music-art-frame {
+  /* An open enlarged cover is a modal; hiding it would leave a dead page. */
+  .music-art-frame:not(:has([data-expanded="true"])) {
     display: none;
   }
 }
