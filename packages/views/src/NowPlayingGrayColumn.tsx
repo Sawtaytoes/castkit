@@ -57,7 +57,11 @@ const buildWrappingLineStyle = ({
   lineHeight: number
   lineCount: number
 }): CSSProperties => ({
-  display: "flex",
+  // Satori and the browser both end a clamped line with an ellipsis only in
+  // the -webkit-box form, so a cut name never reads as a shorter real one.
+  display: "-webkit-box",
+  WebkitBoxOrient: "vertical",
+  WebkitLineClamp: lineCount,
   maxWidth: "100%",
   overflow: "hidden",
   fontSize,
