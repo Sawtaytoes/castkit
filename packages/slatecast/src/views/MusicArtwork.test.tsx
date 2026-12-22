@@ -6,9 +6,18 @@ import {
 import userEvent from "@testing-library/user-event"
 import { HttpResponse, http } from "msw"
 import { setupWorker } from "msw/browser"
-import { afterAll, beforeAll, expect, test } from "vitest"
+import {
+  afterAll,
+  beforeAll,
+  expect,
+  test,
+  vi,
+} from "vitest"
+import { page } from "vitest/browser"
 import { buildMusicPlayer } from "../__fixtures__/buildMusicPlayer.ts"
 import { pointsOverviewFixture } from "../platform/__fixtures__/pointsOverview.ts"
+import { CompositionVisibility } from "../platform/CompositionVisibility.ts"
+import { DisplayPropertiesContext } from "../platform/displayProperties.ts"
 import { IdleDashboard } from "../platform/IdleDashboard.tsx"
 import { DisplayComposition } from "../platform/PlatformApp.tsx"
 import { CompactMusicPlayer } from "./CompactMusicPlayer.tsx"
@@ -274,4 +283,191 @@ test("idle dashboard music card owns the track tint across its full card surface
   expect(getComputedStyle(inner).backgroundImage).toBe(
     "none",
   )
+})
+
+/** The full player at 1024 x 600 with a cover that really loads. */
+const renderFullPlayer = async ({
+  artworkPath = "/music-artwork-red.svg",
+  hasTouch = true,
+}: {
+  artworkPath?: string | null
+  hasTouch?: boolean
+} = {}) => {
+  await page.viewport(1024, 600)
+  const data = buildMusicPlayer({ nowMs: Date.now() })
+  const onAction = vi.fn(async () => undefined)
+  render(
+    <DisplayPropertiesContext.Provider
+      value={{ repaint: "instant", hasTouch }}
+    >
+      <main class="platform">
+        <div
+          style={{
+            position: "relative",
+            width: 1024,
+            height: 600,
+          }}
+        >
+          <MusicPlayer
+            data={{
+              ...data,
+              current: {
+                ...defined(data.current),
+                queueItemId: "enlarged-cover",
+                artworkPath: artworkPath ?? undefined,
+              },
+            }}
+            layout="side-by-side"
+            isLyricsTabVisible
+            playedRowCount={2}
+            isControlEnabled
+            onAction={onAction}
+          />
+        </div>
+      </main>
+    </DisplayPropertiesContext.Provider>,
+  )
+  return { onAction, user: userEvent.setup() }
+}
+
+test("selecting the cover enlarges it, and selecting it again returns to the player", async () => {
+  const { onAction, user } = await renderFullPlayer()
+  const cover = defined(
+    document.querySelector<HTMLImageElement>(
+      ".music-main img.music-art",
+    ),
+  )
+  await waitFor(() =>
+    expect(cover.naturalWidth).toBeGreaterThan(0),
+  )
+  const before = cover.getBoundingClientRect()
+  const trigger = screen.getByRole("button", {
+    name: "Enlarge album cover",
+  })
+  await user.click(trigger)
+  expect(
+    screen.getByRole("dialog", { name: "album cover" }),
+  ).toBeVisible()
+  expect(
+    cover.getBoundingClientRect().height,
+  ).toBeGreaterThan(before.height * 1.5)
+  const zoomIn = screen.getByRole("button", {
+    name: "Zoom in",
+  })
+  expect(
+    zoomIn.getBoundingClientRect().height,
+  ).toBeGreaterThanOrEqual(44)
+  await user.click(cover)
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).toBeNull(),
+  )
+  expect(cover.getBoundingClientRect().height).toBeCloseTo(
+    before.height,
+    0,
+  )
+  expect(trigger).toHaveFocus()
+  expect(onAction).not.toHaveBeenCalled()
+})
+
+test("an enlarged cover stays closable when the player becomes too short for its cover", async () => {
+  const { user } = await renderFullPlayer()
+  await user.click(
+    screen.getByRole("button", {
+      name: "Enlarge album cover",
+    }),
+  )
+  const host = defined(
+    document.querySelector<HTMLElement>(".music-player")
+      ?.parentElement,
+  )
+  host.style.height = "360px"
+  await waitFor(() =>
+    expect(
+      defined(
+        document.querySelector(".music-player"),
+      ).getBoundingClientRect().height,
+    ).toBe(360),
+  )
+  const close = screen.getByRole("button", {
+    name: "Close album cover",
+  })
+  expect(close).toBeVisible()
+  await user.click(close)
+  expect(
+    defined(document.querySelector(".music-art-frame")),
+  ).not.toBeVisible()
+})
+
+test.each([
+  ["a track without a cover", { artworkPath: null }],
+  ["a display without input", { hasTouch: false }],
+] as const)("%s offers no enlarge control", async (_, options) => {
+  await renderFullPlayer(options)
+  expect(
+    defined(
+      document.querySelector(".music-main .music-art"),
+    ),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole("button", {
+      name: "Enlarge album cover",
+    }),
+  ).toBeNull()
+})
+
+test("a view that is hidden while its cover is enlarged closes it, so the next view takes input", async () => {
+  const data = buildMusicPlayer({ nowMs: Date.now() })
+  const onNextView = vi.fn()
+  // CompositionDeck keeps a hidden music player mounted, inert, and invisible.
+  const content = (isVisible: boolean) => (
+    <main class="platform">
+      <div
+        inert={!isVisible}
+        style={{
+          position: "relative",
+          height: 500,
+          visibility: isVisible ? "visible" : "hidden",
+        }}
+      >
+        <CompositionVisibility.Provider value={isVisible}>
+          <MusicPlayer
+            data={{
+              ...data,
+              current: {
+                ...defined(data.current),
+                artworkPath: "/music-artwork-red.svg",
+              },
+            }}
+            layout="side-by-side"
+            isLyricsTabVisible
+            playedRowCount={2}
+            isControlEnabled
+            onAction={async () => undefined}
+          />
+        </CompositionVisibility.Provider>
+      </div>
+      <button type="button" onClick={onNextView}>
+        Next view
+      </button>
+    </main>
+  )
+  await page.viewport(1024, 600)
+  const mounted = render(content(true))
+  await userEvent.click(
+    screen.getByRole("button", {
+      name: "Enlarge album cover",
+    }),
+  )
+  const dialog = defined(
+    mounted.container.querySelector("dialog"),
+  )
+  expect(dialog.open).toBe(true)
+  mounted.rerender(content(false))
+  await waitFor(() => expect(dialog.open).toBe(false))
+  await page
+    .getByRole("button", { name: "Next view" })
+    .click({ timeout: 2000 })
+  expect(onNextView).toHaveBeenCalledOnce()
+  mounted.rerender(content(true))
+  expect(dialog.open).toBe(false)
 })
