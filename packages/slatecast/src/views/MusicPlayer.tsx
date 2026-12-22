@@ -1,4 +1,4 @@
-import type { JSX } from "preact"
+import type { ComponentChildren, JSX } from "preact"
 import {
   useEffect,
   useLayoutEffect,
@@ -8,8 +8,10 @@ import {
 import { formatTime } from "../formatTime.ts"
 import { ICON_PATHS, Icon } from "../Icon.tsx"
 import { useCompositionVisibility } from "../platform/CompositionVisibility.ts"
+import { useDisplayProperties } from "../platform/displayProperties.ts"
 import { safeMediaUrl } from "../platform/protocol.ts"
 import { getStageFractionX } from "../stagePointer.ts"
+import { ExpandableMedia } from "./ExpandableMedia.tsx"
 import {
   countUpcomingRows,
   findCurrentLyricIndex,
@@ -93,14 +95,25 @@ const useElementSize = <
 const Artwork = ({
   path,
   className,
+  enlargeName,
 }: {
   path: string | undefined
   className: string
+  /** Names the picture and lets a tap enlarge it; omit for a plain picture. */
+  enlargeName?: string
 }) => {
+  const { isInteractive } = useDisplayProperties()
   const source = safeMediaUrl(path)
   // A picture that fails to load shows the note, not the browser's broken-image mark.
   const [failedSource, setFailedSource] = useState<string>()
-  return source && source !== failedSource ? (
+  if (!source || source === failedSource) {
+    return (
+      <div class={`${className} music-art-empty`}>
+        <Icon path={ICON_PATHS.note} size="40%" />
+      </div>
+    )
+  }
+  const picture = (
     <img
       data-castkit-media-readiness="optional"
       class={className}
@@ -108,10 +121,16 @@ const Artwork = ({
       alt=""
       onError={() => setFailedSource(source)}
     />
+  )
+  return enlargeName && isInteractive ? (
+    <ExpandableMedia
+      name={enlargeName}
+      className="music-art-enlarge"
+    >
+      {picture}
+    </ExpandableMedia>
   ) : (
-    <div class={`${className} music-art-empty`}>
-      <Icon path={ICON_PATHS.note} size="40%" />
-    </div>
+    picture
   )
 }
 
@@ -868,8 +887,11 @@ export const MusicPlayer = ({
   isControlEnabled,
   onAction,
   initialTab = "queue",
+  backControl,
 }: {
   data: MusicPlayerData | null
+  /** A way out of the player, placed where it takes no height from the queue. */
+  backControl?: ComponentChildren
   initialTab?: "queue" | "lyrics"
   layout: "side-by-side" | "wide-waveform"
   isLyricsTabVisible: boolean
@@ -910,6 +932,7 @@ export const MusicPlayer = ({
   if (!data) {
     return (
       <section class="music-player">
+        {backControl}
         <div class="music-empty">
           Waiting for the music player…
         </div>
@@ -1011,13 +1034,17 @@ export const MusicPlayer = ({
         accent ? { "--music-accent": accent } : undefined
       }
     >
-      <div class={`music-layout is-${layout}`}>
+      <div
+        class={`music-layout is-${layout}${backControl ? " has-back" : ""}`}
+      >
+        {backControl}
         {layout === "wide-waveform" ? (
           <>
             <header class="music-header">
               <Artwork
                 path={current?.artworkPath}
                 className="music-art"
+                enlargeName="album cover"
               />
               <div class="music-header-main">
                 {title}
@@ -1041,6 +1068,7 @@ export const MusicPlayer = ({
                 <Artwork
                   path={current?.artworkPath}
                   className="music-art"
+                  enlargeName="album cover"
                 />
               </div>
               {title}
