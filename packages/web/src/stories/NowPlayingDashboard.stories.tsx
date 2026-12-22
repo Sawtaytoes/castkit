@@ -1,6 +1,7 @@
 import { PHAT_DEVICE } from "@castkit/core/devices/device"
 import { NowPlayingDashboard } from "@castkit/views/NowPlayingDashboard"
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { PanelFrame } from "../PanelFrame.tsx"
 import { DitherPreview } from "../storybook/DitherPreview.tsx"
 import {
   DEFAULT_PANEL_ARGS,
@@ -61,6 +62,37 @@ export const M5PaperDithered: Story = {
     isDithered: true,
     ditherAlgorithm: "floyd-steinberg",
   },
+}
+
+/**
+ * A landscape panel with a real gray: art, time, and date in a gray column,
+ * the track beside it, and the artist and album wrapping instead of clipping.
+ */
+export const Gray4ArtColumn: Story = {
+  name: "Four-gray (800x480) — gray art column",
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <PanelFrame
+      label="Four-gray art column"
+      width={800}
+      height={480}
+      colorMode="grayscale4"
+      zoom={1}
+    >
+      <NowPlayingDashboard
+        width={800}
+        height={480}
+        colorMode="grayscale4"
+        title="Morning Light"
+        artist="The Quiet Harbor Ensemble/Mira Castellanos"
+        album="Songs for a Slow Sunday Original Soundtrack"
+        artworkDataUri="/sample-photos/landscape-color.jpg"
+        date="Tuesday, December 22"
+        time="2:57a"
+        isPlaying
+      />
+    </PanelFrame>
+  ),
 }
 
 /** The first canvas draw must include offline Japanese font glyphs. */
