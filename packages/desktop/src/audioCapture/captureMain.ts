@@ -111,14 +111,39 @@ const openInputDevice = async (label: string) => {
   return { stream, sourceLabel: label }
 }
 
+const active: {
+  stream: MediaStream | null
+  context: AudioContext | null
+} = {
+  stream: null,
+  context: null,
+}
+
+// Stop captured tracks and close the AudioContext when capture fails or a
+// track ends, without waiting for the main process to destroy this window.
+const releaseCapture = () => {
+  const stream = active.stream
+  active.stream = null
+  stream?.getTracks().forEach((track) => {
+    track.stop()
+  })
+  const context = active.context
+  active.context = null
+  if (context && context.state !== "closed") {
+    void context.close().catch(() => undefined)
+  }
+}
+
 const start = async () => {
   const { stream, sourceLabel } =
     request.inputDeviceLabel === null
       ? await openSystemAudio()
       : await openInputDevice(request.inputDeviceLabel)
+  active.stream = stream
   const context = new AudioContext({
     sampleRate: request.sampleRate,
   })
+  active.context = context
   const moduleUrl = URL.createObjectURL(
     new Blob([`(${pcmTapModule.toString()})()`], {
       type: "text/javascript",
@@ -151,6 +176,10 @@ const start = async () => {
   await context.resume()
   stream.getAudioTracks().forEach((track) => {
     track.addEventListener("ended", () => {
+      if (active.stream === null) {
+        return
+      }
+      releaseCapture()
       bridge.reportStatus({
         kind: "failed",
         message: `The capture of "${sourceLabel}" stopped.`,
@@ -161,6 +190,7 @@ const start = async () => {
 }
 
 start().catch((error: unknown) => {
+  releaseCapture()
   bridge.reportStatus({
     kind: "failed",
     message:

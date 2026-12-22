@@ -4,9 +4,11 @@ import {
   Field,
   Picker,
   type PickerOption,
+  SegmentedControl,
   Switch,
 } from "@charcuterie/ui"
-import { useEffect, useState } from "react"
+import { Volume2, VolumeX } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
 import {
   describePcAudioStatus,
   pcAudioFormat,
@@ -107,6 +109,37 @@ export const PcAudioPanel = ({
   ]
 
   const statusText = describePcAudioStatus(pcAudio.status)
+  const isLocalSpeakerMuteAvailable =
+    pcAudio.isSystemAudioCapturable &&
+    settings.inputDeviceLabel === null
+  const isEffectiveSpeakersMuted =
+    isLocalSpeakerMuteAvailable &&
+    settings.isLocalSpeakersMuted
+  const speakerValue = isEffectiveSpeakersMuted
+    ? "mute"
+    : "keep"
+  const latestSpeakerValue = useRef(speakerValue)
+  latestSpeakerValue.current = speakerValue
+  const lastSpeakerValue = useRef(speakerValue)
+  const lastMuteAvailable = useRef(
+    isLocalSpeakerMuteAvailable,
+  )
+  const [speakerSyncVersion, setSpeakerSyncVersion] =
+    useState(0)
+
+  useEffect(() => {
+    if (
+      speakerValue !== lastSpeakerValue.current ||
+      isLocalSpeakerMuteAvailable !==
+        lastMuteAvailable.current
+    ) {
+      lastSpeakerValue.current = speakerValue
+      lastMuteAvailable.current =
+        isLocalSpeakerMuteAvailable
+      setSpeakerSyncVersion((version) => version + 1)
+    }
+  }, [speakerValue, isLocalSpeakerMuteAvailable])
+
   const isUnsaved =
     host !== settings.host ||
     port !== String(settings.port) ||
@@ -117,18 +150,83 @@ export const PcAudioPanel = ({
       <p className="settings-muted">
         Plays this computer's audio on Music Assistant
         speakers, through Music Assistant's VBAN Receiver.
-        Your speakers here keep playing as before. The room
-        plays the audio about 1 to 2 seconds later.
+        The room plays the audio about 1 to 2 seconds later.
       </p>
-      <Switch
-        // The switch keeps its own state; a new key follows a change
-        // made from the tray menu.
-        key={String(settings.isSending)}
-        label="Send this computer's audio"
-        isChecked={settings.isSending}
-        isDisabled={settings.host === ""}
-        onChange={(isSending) => void save({ isSending })}
-      />
+      <div className="settings-audio-controls">
+        <Switch
+          // The switch keeps its own state; a new key follows a change
+          // made from the tray menu.
+          key={String(settings.isSending)}
+          label="Send this computer's audio"
+          isChecked={settings.isSending}
+          isDisabled={settings.host === ""}
+          onChange={(isSending) => void save({ isSending })}
+        />
+        {pcAudio.isSystemAudioCapturable ? (
+          <SegmentedControl
+            // Remount only on external updates (tray menu, capture source change,
+            // or failed save rollback) so keyboard navigation keeps focus.
+            key={speakerSyncVersion}
+            label="This computer's speakers"
+            size="sm"
+            selectedValue={speakerValue}
+            onChange={(value) => {
+              if (value === null) {
+                return
+              }
+              const nextValue =
+                value === "mute" ? "mute" : "keep"
+              lastSpeakerValue.current = nextValue
+              const isLocalSpeakersMuted =
+                nextValue === "mute"
+              if (
+                isLocalSpeakersMuted !==
+                settings.isLocalSpeakersMuted
+              ) {
+                void save({ isLocalSpeakersMuted }).then(
+                  (isDone) => {
+                    if (!isDone) {
+                      lastSpeakerValue.current =
+                        latestSpeakerValue.current
+                      setSpeakerSyncVersion(
+                        (version) => version + 1,
+                      )
+                    }
+                  },
+                )
+              }
+            }}
+            items={[
+              {
+                value: "keep",
+                label: (
+                  <span className="settings-choice-label">
+                    <Volume2 size={16} aria-hidden />
+                    Speakers on
+                  </span>
+                ),
+              },
+              {
+                value: "mute",
+                isDisabled: !isLocalSpeakerMuteAvailable,
+                label: (
+                  <span className="settings-choice-label">
+                    <VolumeX size={16} aria-hidden />
+                    Mute
+                  </span>
+                ),
+              },
+            ]}
+          />
+        ) : null}
+      </div>
+      {pcAudio.isSystemAudioCapturable ? (
+        <p className="settings-muted settings-field-note">
+          {isLocalSpeakerMuteAvailable
+            ? "Muting restores your speakers when sending stops. If a Windows driver silences the room too, switch back to Speakers on."
+            : "Muting applies only when capturing everything this computer plays."}
+        </p>
+      ) : null}
       {settings.host === "" ? (
         <p className="settings-muted">
           To turn this on, open “Where to send, and what to
@@ -138,10 +236,15 @@ export const PcAudioPanel = ({
       {statusText ? (
         <p
           role="status"
+          title={
+            pcAudio.status.kind === "failed"
+              ? undefined
+              : statusText
+          }
           className={
             pcAudio.status.kind === "failed"
               ? "settings-error"
-              : "settings-muted"
+              : "settings-muted settings-status-line"
           }
         >
           {statusText}

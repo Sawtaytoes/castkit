@@ -19,6 +19,7 @@ const actions: MenuActions = {
   removeWindow: vi.fn(),
   setLaunchAtLogin: vi.fn(),
   setPcAudioSending: vi.fn(),
+  setPcAudioLocalSpeakersMuted: vi.fn(),
   quit: vi.fn(),
 }
 
@@ -54,7 +55,12 @@ describe(buildTrayMenu.name, () => {
       ],
       displays,
       isLaunchedAtLogin: false,
-      pcAudio: { isSending: false, statusText: null },
+      pcAudio: {
+        isSending: false,
+        isLocalSpeakersMuted: false,
+        isLocalSpeakerMuteAvailable: false,
+        statusText: null,
+      },
       actions,
     })
     const windows = menu.filter((item) => item.submenu)
@@ -85,6 +91,8 @@ describe(buildTrayMenu.name, () => {
       isLaunchedAtLogin: false,
       pcAudio: {
         isSending: true,
+        isLocalSpeakersMuted: false,
+        isLocalSpeakerMuteAvailable: false,
         statusText:
           "Sending everything this computer plays to music.local:6980.",
       },
@@ -116,7 +124,12 @@ describe(buildTrayMenu.name, () => {
       entries: [],
       displays,
       isLaunchedAtLogin: false,
-      pcAudio: { isSending: false, statusText: null },
+      pcAudio: {
+        isSending: false,
+        isLocalSpeakersMuted: false,
+        isLocalSpeakerMuteAvailable: false,
+        statusText: null,
+      },
       actions,
     })
     const switchIndex = menu.findIndex(
@@ -125,6 +138,42 @@ describe(buildTrayMenu.name, () => {
     expect(menu[switchIndex + 1]).toEqual({
       type: "separator",
     })
+  })
+
+  test("shows the local-speaker mute switch in the tray when system-audio muting is available", () => {
+    const menu = buildTrayMenu({
+      entries: [],
+      displays,
+      isLaunchedAtLogin: false,
+      pcAudio: {
+        isSending: true,
+        isLocalSpeakersMuted: true,
+        isLocalSpeakerMuteAvailable: true,
+        statusText:
+          "Sending everything this computer plays to music.local:6980 (speakers muted).",
+      },
+      actions,
+    })
+    const switchIndex = menu.findIndex(
+      (item) => item.label === "Send this computer's audio",
+    )
+    const muteItem = menu[switchIndex + 1]
+    expect(muteItem).toMatchObject({
+      label: "Mute this computer's speakers while sending",
+      type: "checkbox",
+      checked: true,
+    })
+    expect(menu[switchIndex + 2]).toEqual({
+      label:
+        "Sending everything this computer plays to music.local:6980 (speakers muted).",
+      enabled: false,
+    })
+    ;(muteItem?.click as (...args: unknown[]) => void)({
+      checked: false,
+    })
+    expect(
+      actions.setPcAudioLocalSpeakersMuted,
+    ).toHaveBeenCalledWith(false)
   })
 })
 

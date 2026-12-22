@@ -40,6 +40,7 @@ import { createPcAudioSender } from "./pcAudioSender.ts"
 import {
   applyPcAudioChange,
   canCaptureSystemAudio,
+  canMuteLocalSpeakers,
   describePcAudioStatus,
   type PcAudioSettings,
 } from "./pcAudioSettings.ts"
@@ -110,6 +111,14 @@ const start = () => {
           isLaunchedAtLogin,
           pcAudio: {
             isSending: settings.pcAudio.isSending,
+            isLocalSpeakersMuted:
+              settings.pcAudio.isLocalSpeakersMuted,
+            isLocalSpeakerMuteAvailable:
+              canMuteLocalSpeakers({
+                platform: process.platform,
+                inputDeviceLabel:
+                  settings.pcAudio.inputDeviceLabel,
+              }),
             statusText: describePcAudioStatus(
               pcAudioSender.readStatus(),
             ),
@@ -293,6 +302,11 @@ const start = () => {
         return
       }
       changePcAudio({ isSending })
+    },
+    setPcAudioLocalSpeakersMuted: (
+      isLocalSpeakersMuted,
+    ) => {
+      changePcAudio({ isLocalSpeakersMuted })
     },
     quit: () => {
       app.quit()
