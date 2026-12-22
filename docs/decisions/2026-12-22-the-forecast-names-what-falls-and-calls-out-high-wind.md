@@ -37,6 +37,15 @@ Home Assistant's weather payload carries `temperature_unit` and
 the server (`packages/server/src/views/forecastHazards.ts`); the view
 receives finished words.
 
+## Context
+
+The Clock (Agenda) forecast drew a temperature line and the chance of
+precipitation as bars. It did not say whether that chance was rain or snow, and
+it had no wind at all. Home Assistant's hourly rows from Pirate Weather
+already carry `condition`, `wind_speed`, and `wind_gust_speed`, so the data
+was there; CastKit dropped it. The rows' numbers have no units of their own,
+so the payload also needs the weather entity's temperature and wind units.
+
 ## Why
 
 The owner asked for the forecast to show high wind and the chance of rain,
