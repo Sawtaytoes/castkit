@@ -737,7 +737,8 @@ export const ClockAgendaView = ({
               // The bars already show when it peaks, so the hour is the
               // first thing to go: the words never squeeze to make room.
               const isHourShown =
-                fittedWithHour.fontSize === calloutFontSize &&
+                fittedWithHour.fontSize ===
+                  calloutFontSize &&
                 fittedWithHour.letterSpacing === 0
               const fittedCallout = isHourShown
                 ? fittedWithHour
