@@ -9,6 +9,7 @@ import { ditherToPanel } from "@castkit/core/pipeline/dither"
 import type { ReactElement } from "react"
 import sharp from "sharp"
 import type { RenderEngine } from "./engine.ts"
+import { findImageProbeRect } from "./imageProbe.ts"
 
 /**
  * The core server primitive: turn a view + a device into the exact panel-ready
@@ -24,6 +25,13 @@ import type { RenderEngine } from "./engine.ts"
  *
  * The engine is passed in (not created here) so the caller reuses one browser
  * across many renders instead of paying the launch cost per image.
+ *
+ * `imageProbeElement` is the same view with its picture swapped for the probe
+ * color (`getImageProbeDataUri`). When it is given and the panel dithers with
+ * an algorithm other than `threshold`, only the picture's rectangle is
+ * dithered and the rest of the frame is quantized with `threshold`, so the
+ * text beside an album cover stays crisp. A probe that finds no picture
+ * leaves the whole frame on `threshold`.
  */
 export const renderDeviceImage = async ({
   engine,
@@ -32,9 +40,11 @@ export const renderDeviceImage = async ({
   adjustments,
   margin,
   fullColorEncoding,
+  imageProbeElement,
 }: {
   engine: RenderEngine
   element: ReactElement
+  imageProbeElement?: ReactElement
   device: DeviceMetadata
   adjustments?: DitherAdjustments
   margin?: PanelMargin
@@ -78,6 +88,33 @@ export const renderDeviceImage = async ({
         .toBuffer()
     : supersampledPng
 
+  const algorithm = device.ditherProfile.algorithm
+  const isRegionDithered =
+    imageProbeElement !== undefined &&
+    algorithm !== "off" &&
+    algorithm !== "threshold"
+  const probeRect = isRegionDithered
+    ? await findImageProbeRect(
+        await engine.render({
+          element: imageProbeElement,
+          width: hasInset ? contentWidth : device.width,
+          height: hasInset ? contentHeight : device.height,
+          supersampleFactor: 1,
+        }),
+      )
+    : null
+  const ditherRegions = isRegionDithered
+    ? probeRect === null
+      ? []
+      : [
+          {
+            ...probeRect,
+            left: probeRect.left + inset.left,
+            top: probeRect.top + inset.top,
+          },
+        ]
+    : undefined
+
   return ditherToPanel({
     imageBuffer: framedPng,
     width: device.width,
@@ -87,5 +124,6 @@ export const renderDeviceImage = async ({
     rotation: device.rotation,
     adjustments,
     ...(fullColorEncoding ? { fullColorEncoding } : {}),
+    ...(ditherRegions ? { ditherRegions } : {}),
   })
 }

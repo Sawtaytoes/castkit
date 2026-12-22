@@ -19,6 +19,7 @@ import {
 import {
   type QuantizeAlgorithm,
   quantizeRgbaToPalette,
+  quantizeRgbaWithDitherRegions,
 } from "./quantize.ts"
 
 /** A flat field of one RGB color, as the RGBA pixels the quantizer takes. */
@@ -607,6 +608,136 @@ describe("quantizeRgbaToPalette matches the image-q output it replaced", () => {
 
     expect(getFnv1aChecksum(result)).toBe(
       GOLDEN_LARGE_CHECKSUMS[paletteName][algorithm],
+    )
+  })
+})
+
+describe("quantizeRgbaWithDitherRegions", () => {
+  const FRAME_WIDTH = 12
+  const FRAME_HEIGHT = 8
+  const REGION = { left: 4, top: 2, width: 6, height: 4 }
+  const MID_GRAY = 100
+
+  const buildFlatFrame = ({
+    width,
+    height,
+  }: {
+    width: number
+    height: number
+  }) =>
+    new Uint8ClampedArray(
+      Array.from({ length: width * height }, () => [
+        MID_GRAY,
+        MID_GRAY,
+        MID_GRAY,
+        255,
+      ]).flat(),
+    )
+
+  const readRedChannel = ({
+    pixels,
+    width,
+    column,
+    row,
+  }: {
+    pixels: Uint8ClampedArray
+    width: number
+    column: number
+    row: number
+  }) => pixels[(row * width + column) * 4]
+
+  const getIsInsideRegion = ({
+    column,
+    row,
+  }: {
+    column: number
+    row: number
+  }) =>
+    column >= REGION.left &&
+    column < REGION.left + REGION.width &&
+    row >= REGION.top &&
+    row < REGION.top + REGION.height
+
+  const output = quantizeRgbaWithDitherRegions({
+    rgbaPixels: buildFlatFrame({
+      width: FRAME_WIDTH,
+      height: FRAME_HEIGHT,
+    }),
+    width: FRAME_WIDTH,
+    height: FRAME_HEIGHT,
+    palette: MONOCHROME_PALETTE,
+    algorithm: "floyd-steinberg",
+    ditherRegions: [REGION],
+  })
+
+  const cells = Array.from(
+    { length: FRAME_WIDTH * FRAME_HEIGHT },
+    (_, index) => ({
+      column: index % FRAME_WIDTH,
+      row: Math.floor(index / FRAME_WIDTH),
+    }),
+  )
+
+  test("thresholds every pixel outside the region to the nearest ink", () => {
+    const outsideValues = cells
+      .filter((cell) => !getIsInsideRegion(cell))
+      .map((cell) =>
+        readRedChannel({
+          pixels: output,
+          width: FRAME_WIDTH,
+          ...cell,
+        }),
+      )
+
+    expect(new Set(outsideValues)).toEqual(new Set([0]))
+  })
+
+  test("dithers inside the region exactly as the region alone, so no error leaks in or out", () => {
+    const regionAlone = quantizeRgbaToPalette({
+      rgbaPixels: buildFlatFrame({
+        width: REGION.width,
+        height: REGION.height,
+      }),
+      width: REGION.width,
+      height: REGION.height,
+      palette: MONOCHROME_PALETTE,
+      algorithm: "floyd-steinberg",
+    })
+    const insideValues = cells
+      .filter((cell) => getIsInsideRegion(cell))
+      .map((cell) =>
+        readRedChannel({
+          pixels: output,
+          width: FRAME_WIDTH,
+          ...cell,
+        }),
+      )
+    const aloneValues = Array.from(
+      { length: REGION.width * REGION.height },
+      (_, index) => regionAlone[index * 4],
+    )
+
+    expect(insideValues).toEqual(aloneValues)
+    expect(new Set(insideValues)).toEqual(new Set([0, 255]))
+  })
+
+  test("clips a region that runs past the frame edge", () => {
+    const clipped = quantizeRgbaWithDitherRegions({
+      rgbaPixels: buildFlatFrame({
+        width: FRAME_WIDTH,
+        height: FRAME_HEIGHT,
+      }),
+      width: FRAME_WIDTH,
+      height: FRAME_HEIGHT,
+      palette: MONOCHROME_PALETTE,
+      algorithm: "floyd-steinberg",
+      ditherRegions: [
+        { left: 8, top: -3, width: 20, height: 6 },
+      ],
+    })
+
+    expect(clipped.length).toBe(
+      FRAME_WIDTH * FRAME_HEIGHT * 4,
     )
   })
 })

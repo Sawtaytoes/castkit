@@ -1,7 +1,11 @@
 import sharp from "sharp"
 import type { DitherAlgorithm } from "../devices/device.ts"
 import type { Palette } from "../panels/palette.ts"
-import { quantizeRgbaToPalette } from "./quantize.ts"
+import {
+  type PixelRect,
+  quantizeRgbaToPalette,
+  quantizeRgbaWithDitherRegions,
+} from "./quantize.ts"
 
 /**
  * The per-panel image pipeline: take a full-color render, downscale it to the
@@ -64,6 +68,10 @@ const encodeFullColor = ({
  * to the panel palette. `imageBuffer` may be rendered larger than native
  * (supersampled) — the Lanczos downscale here is what bakes in the anti-alias.
  * Returns a PNG at `width × height`, rotated into the panel's mount orientation.
+ *
+ * With `ditherRegions`, only those rectangles (panel pixels, before rotation)
+ * are dithered with `algorithm`; the rest of the frame is quantized with
+ * `threshold`, so text stays crisp beside a dithered picture.
  */
 export const ditherToPanel = async ({
   imageBuffer,
@@ -74,6 +82,7 @@ export const ditherToPanel = async ({
   rotation = 0,
   adjustments,
   fullColorEncoding = { format: "png" },
+  ditherRegions,
 }: {
   imageBuffer: Buffer
   width: number
@@ -83,6 +92,7 @@ export const ditherToPanel = async ({
   rotation?: number
   adjustments?: DitherAdjustments
   fullColorEncoding?: FullColorEncoding
+  ditherRegions?: readonly PixelRect[]
 }): Promise<Buffer> => {
   const brightness = adjustments?.brightness ?? 1
   const saturation = adjustments?.saturation ?? 1
@@ -121,17 +131,28 @@ export const ditherToPanel = async ({
     .raw()
     .toBuffer({ resolveWithObject: true })
 
-  const ditheredPixels = quantizeRgbaToPalette({
-    rgbaPixels: new Uint8ClampedArray(
-      rgbaBuffer.buffer,
-      rgbaBuffer.byteOffset,
-      rgbaBuffer.byteLength,
-    ),
-    width,
-    height,
-    palette,
-    algorithm,
-  })
+  const rgbaPixels = new Uint8ClampedArray(
+    rgbaBuffer.buffer,
+    rgbaBuffer.byteOffset,
+    rgbaBuffer.byteLength,
+  )
+  const ditheredPixels =
+    ditherRegions === undefined
+      ? quantizeRgbaToPalette({
+          rgbaPixels,
+          width,
+          height,
+          palette,
+          algorithm,
+        })
+      : quantizeRgbaWithDitherRegions({
+          rgbaPixels,
+          width,
+          height,
+          palette,
+          algorithm,
+          ditherRegions,
+        })
 
   return (
     sharp(ditheredPixels, {
