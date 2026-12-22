@@ -728,13 +728,25 @@ export const ClockAgendaView = ({
               </div>
             </div>
             {visibleCallouts.map((callout) => {
-              const calloutText = `${callout.text} · ${callout.hourText}`
-              const fittedCallout = fitText({
+              const fittedWithHour = fitText({
                 baseFontSize: calloutFontSize,
                 minimumFontSize: readableFloor,
                 availableWidth: calloutTextWidth,
-                text: calloutText,
+                text: `${callout.text} · ${callout.hourText}`,
               })
+              // The bars already show when it peaks, so the hour is the
+              // first thing to go: the words never squeeze to make room.
+              const isHourShown =
+                fittedWithHour.fontSize === calloutFontSize &&
+                fittedWithHour.letterSpacing === 0
+              const fittedCallout = isHourShown
+                ? fittedWithHour
+                : fitText({
+                    baseFontSize: calloutFontSize,
+                    minimumFontSize: readableFloor,
+                    availableWidth: calloutTextWidth,
+                    text: callout.text,
+                  })
               return (
                 <div
                   key={callout.key}
@@ -784,16 +796,18 @@ export const ClockAgendaView = ({
                     }}
                   >
                     {callout.text}
-                    <span
-                      style={{
-                        color: tones.secondaryText,
-                        marginLeft: Math.round(
-                          fittedCallout.fontSize * 0.3,
-                        ),
-                      }}
-                    >
-                      {`· ${callout.hourText}`}
-                    </span>
+                    {isHourShown ? (
+                      <span
+                        style={{
+                          color: tones.secondaryText,
+                          marginLeft: Math.round(
+                            fittedCallout.fontSize * 0.3,
+                          ),
+                        }}
+                      >
+                        {`· ${callout.hourText}`}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               )
