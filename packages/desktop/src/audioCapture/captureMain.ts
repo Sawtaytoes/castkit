@@ -119,8 +119,8 @@ const active: {
   context: null,
 }
 
-// Stop every captured track and close the AudioContext so Chromium releases
-// loopback capture (and restores local-speaker mute) without waiting for GC.
+// Stop captured tracks and close the AudioContext when capture fails or a
+// track ends, without waiting for the main process to destroy this window.
 const releaseCapture = () => {
   const stream = active.stream
   active.stream = null
@@ -133,9 +133,6 @@ const releaseCapture = () => {
     void context.close().catch(() => undefined)
   }
 }
-
-window.addEventListener("pagehide", releaseCapture)
-window.addEventListener("beforeunload", releaseCapture)
 
 const start = async () => {
   const { stream, sourceLabel } =

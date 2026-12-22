@@ -134,6 +134,10 @@ body,
   min-block-size: 0;
 }
 
+.settings-audio > .settings-stack {
+  gap: 0.5rem;
+}
+
 .settings-input {
   box-sizing: border-box;
   inline-size: 100%;
@@ -160,6 +164,14 @@ body,
 .settings-field-note {
   margin: 0;
   font-size: 0.8125rem;
+}
+
+/* Keep non-error sending status on one line so toggling Mute never changes
+   the panel height or shifts the controls in taller wide windows. */
+.settings-status-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-choice-label {

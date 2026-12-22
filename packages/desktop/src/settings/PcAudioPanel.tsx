@@ -8,7 +8,7 @@ import {
   Switch,
 } from "@charcuterie/ui"
 import { Volume2, VolumeX } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   describePcAudioStatus,
   pcAudioFormat,
@@ -115,6 +115,29 @@ export const PcAudioPanel = ({
   const isEffectiveSpeakersMuted =
     isLocalSpeakerMuteAvailable &&
     settings.isLocalSpeakersMuted
+  const speakerValue = isEffectiveSpeakersMuted
+    ? "mute"
+    : "keep"
+  const lastSpeakerValue = useRef(speakerValue)
+  const lastMuteAvailable = useRef(
+    isLocalSpeakerMuteAvailable,
+  )
+  const [speakerSyncVersion, setSpeakerSyncVersion] =
+    useState(0)
+
+  useEffect(() => {
+    if (
+      speakerValue !== lastSpeakerValue.current ||
+      isLocalSpeakerMuteAvailable !==
+        lastMuteAvailable.current
+    ) {
+      lastSpeakerValue.current = speakerValue
+      lastMuteAvailable.current =
+        isLocalSpeakerMuteAvailable
+      setSpeakerSyncVersion((version) => version + 1)
+    }
+  }, [speakerValue, isLocalSpeakerMuteAvailable])
+
   const isUnsaved =
     host !== settings.host ||
     port !== String(settings.port) ||
@@ -139,24 +162,36 @@ export const PcAudioPanel = ({
         />
         {pcAudio.isSystemAudioCapturable ? (
           <SegmentedControl
-            // Charcuterie owns selection; a new key follows changes from the
-            // tray menu or switching between system audio and an input device.
-            key={`${String(isLocalSpeakerMuteAvailable)}:${String(isEffectiveSpeakersMuted)}`}
+            // Remount only on external updates (tray menu, capture source change,
+            // or failed save rollback) so keyboard navigation keeps focus.
+            key={speakerSyncVersion}
             label="This computer's speakers"
             size="sm"
-            selectedValue={
-              isEffectiveSpeakersMuted ? "mute" : "keep"
-            }
+            selectedValue={speakerValue}
             onChange={(value) => {
               if (value === null) {
                 return
               }
-              const isLocalSpeakersMuted = value === "mute"
+              const nextValue =
+                value === "mute" ? "mute" : "keep"
+              lastSpeakerValue.current = nextValue
+              const isLocalSpeakersMuted =
+                nextValue === "mute"
               if (
                 isLocalSpeakersMuted !==
                 settings.isLocalSpeakersMuted
               ) {
-                void save({ isLocalSpeakersMuted })
+                void save({ isLocalSpeakersMuted }).then(
+                  (isDone) => {
+                    if (!isDone) {
+                      lastSpeakerValue.current =
+                        speakerValue
+                      setSpeakerSyncVersion(
+                        (version) => version + 1,
+                      )
+                    }
+                  },
+                )
               }
             }}
             items={[
@@ -199,10 +234,15 @@ export const PcAudioPanel = ({
       {statusText ? (
         <p
           role="status"
+          title={
+            pcAudio.status.kind === "failed"
+              ? undefined
+              : statusText
+          }
           className={
             pcAudio.status.kind === "failed"
               ? "settings-error"
-              : "settings-muted"
+              : "settings-muted settings-status-line"
           }
         >
           {statusText}
