@@ -160,6 +160,63 @@ describe("parseQueuePayload", () => {
 })
 
 describe("parseWeatherPayload", () => {
+  test("keeps each hour's wind and gust and the payload's units", () => {
+    const parsed = parseWeatherPayload({
+      temperature: 62,
+      condition: "windy",
+      wind_speed_unit: "mph",
+      temperature_unit: "°F",
+      hourly: [
+        {
+          datetime: "2026-12-22T09:00:00+00:00",
+          temperature: 59,
+          condition: "windy",
+          wind_speed: 21.5,
+          wind_gust_speed: 41.2,
+        },
+        {
+          datetime: "2026-12-22T10:00:00+00:00",
+          temperature: 58,
+          wind_speed: -3,
+          wind_gust_speed: "gusty",
+        },
+      ],
+    })
+
+    expect(parsed?.forecast?.windSpeedUnit).toBe("mph")
+    expect(parsed?.forecast?.temperatureUnit).toBe("°F")
+    expect(parsed?.forecast?.hourly[0]).toEqual({
+      startMs: Date.parse("2026-12-22T09:00:00+00:00"),
+      temperature: 59,
+      condition: "windy",
+      windSpeed: 21.5,
+      windGustSpeed: 41.2,
+    })
+    expect(parsed?.forecast?.hourly[1]).toEqual({
+      startMs: Date.parse("2026-12-22T10:00:00+00:00"),
+      temperature: 58,
+    })
+  })
+
+  test("drops a wind unit it does not know", () => {
+    const parsed = parseWeatherPayload({
+      temperature: 10,
+      wind_speed_unit: "furlongs/fortnight",
+      hourly: [
+        {
+          datetime: "2026-12-22T09:00:00Z",
+          temperature: 9,
+        },
+        {
+          datetime: "2026-12-22T10:00:00Z",
+          temperature: 8,
+        },
+      ],
+    })
+
+    expect(parsed?.forecast?.windSpeedUnit).toBeUndefined()
+  })
+
   test("rounds temperature and maps the HA condition code", () => {
     expect(
       parseWeatherPayload({

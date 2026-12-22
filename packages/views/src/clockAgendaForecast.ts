@@ -10,6 +10,47 @@ export type ClockAgendaForecastHour = {
   temperatureText: string
   /** Chance of precipitation, 0–100, when present. */
   precipitationProbability?: number
+  /** What is expected to fall this hour, when the server can tell. */
+  precipitationKind?: PrecipitationKind
+  /**
+   * The hour's stronger of sustained wind and gust, in the weather entity's
+   * own unit, present only when it reaches the high-wind threshold.
+   */
+  highWindSpeed?: number
+  /** Pre-formatted high-wind label, e.g. "Gusts 45 mph" or "Wind 42 km/h". */
+  highWindText?: string
+}
+
+/** What falls in an hour that may be wet. */
+export type PrecipitationKind =
+  | "rain"
+  | "snow"
+  | "sleet"
+  | "hail"
+  | "storm"
+
+/** The word a panel prints for each kind. */
+export const PRECIPITATION_KIND_LABEL: Record<
+  PrecipitationKind,
+  string
+> = {
+  rain: "Rain",
+  snow: "Snow",
+  sleet: "Sleet",
+  hail: "Hail",
+  storm: "Storms",
+}
+
+/** The weather mark drawn for each kind. */
+export const PRECIPITATION_KIND_MARK: Record<
+  PrecipitationKind,
+  WeatherConditionCode
+> = {
+  rain: "rainy",
+  snow: "snowy",
+  sleet: "snowy-rainy",
+  hail: "hail",
+  storm: "lightning-rainy",
 }
 
 /** Pre-formatted daily + hourly forecast input for the large Clock (Agenda) layout. */
@@ -229,4 +270,91 @@ export const buildSmoothAreaPath = ({
     return ""
   }
   return `${buildSmoothLinePath(points)} L ${lastPoint.coordinateX.toFixed(1)} ${baselineY.toFixed(1)} L ${firstPoint.coordinateX.toFixed(1)} ${baselineY.toFixed(1)} Z`
+}
+
+/**
+ * One line that names what falls in the plotted hours: the kind, or the first
+ * and last kinds of a changeover ("Rain to snow"), the highest chance, and
+ * the hour it peaks.
+ * Undefined when no plotted hour reaches `RAIN_CHANCE_SHOWN_FROM`.
+ */
+export const summarizeForecastPrecipitation = (
+  hours: readonly ClockAgendaForecastHour[],
+) => {
+  const wetHours = hours.filter(
+    (hour) =>
+      (hour.precipitationProbability ?? 0) >=
+      RAIN_CHANCE_SHOWN_FROM,
+  )
+  const peakHour = wetHours.reduce<
+    ClockAgendaForecastHour | undefined
+  >(
+    (highest, hour) =>
+      highest === undefined ||
+      (hour.precipitationProbability ?? 0) >
+        (highest.precipitationProbability ?? 0)
+        ? hour
+        : highest,
+    undefined,
+  )
+  if (peakHour === undefined) {
+    return undefined
+  }
+  const kinds = wetHours.reduce<
+    readonly PrecipitationKind[]
+  >(
+    (seen, hour) =>
+      hour.precipitationKind === undefined ||
+      seen.includes(hour.precipitationKind)
+        ? seen
+        : seen.concat(hour.precipitationKind),
+    [],
+  )
+  const kindWords = kinds.map(
+    (kind) => PRECIPITATION_KIND_LABEL[kind],
+  )
+  // A changeover names where it starts and ends ("Rain to snow"); the bars
+  // and the marks over them show the hours in between.
+  const firstWord = kindWords.at(0)
+  const lastWord = kindWords.at(-1)
+  const label =
+    firstWord === undefined || lastWord === undefined
+      ? "Precip"
+      : kindWords.length === 1
+        ? firstWord
+        : `${firstWord} to ${lastWord.toLowerCase()}`
+  return {
+    text: `${label} ${peakHour.precipitationProbability ?? 0}%`,
+    hourText: peakHour.hourText,
+    markCondition:
+      PRECIPITATION_KIND_MARK[
+        peakHour.precipitationKind ?? kinds[0] ?? "rain"
+      ],
+  }
+}
+
+/**
+ * The strongest high-wind hour in the plotted hours, or undefined when none
+ * reaches the threshold (the server sets `highWindSpeed` only past it).
+ */
+export const summarizeForecastWind = (
+  hours: readonly ClockAgendaForecastHour[],
+) => {
+  const peakHour = hours.reduce<
+    ClockAgendaForecastHour | undefined
+  >(
+    (strongest, hour) =>
+      hour.highWindSpeed !== undefined &&
+      (strongest === undefined ||
+        hour.highWindSpeed > (strongest.highWindSpeed ?? 0))
+        ? hour
+        : strongest,
+    undefined,
+  )
+  return peakHour?.highWindText === undefined
+    ? undefined
+    : {
+        text: peakHour.highWindText,
+        hourText: peakHour.hourText,
+      }
 }

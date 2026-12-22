@@ -84,6 +84,10 @@ export type WeatherHourlyForecast = {
   precipitationProbability?: number
   /** HA weather condition code, when known. */
   condition?: WeatherConditionCode
+  /** Sustained wind speed, in `WeatherForecastData.windSpeedUnit`. */
+  windSpeed?: number
+  /** Wind gust speed, in `WeatherForecastData.windSpeedUnit`. */
+  windGustSpeed?: number
 }
 
 /** Optional daily + hourly forecast carried beside current weather. */
@@ -96,7 +100,40 @@ export type WeatherForecastData = {
   lowTemperature: number
   /** Upcoming hourly forecast rows, sorted ascending by `startMs` (capped at 48). */
   hourly: readonly WeatherHourlyForecast[]
+  /**
+   * The weather entity's wind unit as Home Assistant spells it ("mph",
+   * "km/h", "m/s", "kn", "ft/s"), when the payload carries it. Without it a
+   * view cannot tell a high wind from a breeze, so it shows no wind.
+   */
+  windSpeedUnit?: WeatherWindSpeedUnit
+  /**
+   * The weather entity's temperature unit ("°F" or "°C"), when the payload
+   * carries it. It lets the server guess snow from a cold wet hour whose
+   * condition does not say what is falling.
+   */
+  temperatureUnit?: WeatherTemperatureUnit
 }
+
+/** Wind speed units Home Assistant's weather entities report. */
+export const WEATHER_WIND_SPEED_UNITS = [
+  "mph",
+  "km/h",
+  "m/s",
+  "kn",
+  "ft/s",
+] as const
+
+export type WeatherWindSpeedUnit =
+  (typeof WEATHER_WIND_SPEED_UNITS)[number]
+
+/** Temperature units Home Assistant's weather entities report. */
+export const WEATHER_TEMPERATURE_UNITS = [
+  "°F",
+  "°C",
+] as const
+
+export type WeatherTemperatureUnit =
+  (typeof WEATHER_TEMPERATURE_UNITS)[number]
 
 /** Current-weather data for the weather-bearing views, pushed by HA. */
 export type WeatherData = {

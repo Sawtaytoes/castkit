@@ -10,9 +10,12 @@ import {
   FORECAST_MIN_HEIGHT,
   FORECAST_MIN_WIDTH,
   MAX_FORECAST_CHART_HOURS,
+  PRECIPITATION_KIND_MARK,
   RAIN_CHANCE_SHOWN_FROM,
   selectForecastLabelIndices,
   splitClockTimeSegments,
+  summarizeForecastPrecipitation,
+  summarizeForecastWind,
 } from "./clockAgendaForecast.ts"
 import { getToneRoles } from "./toneRoles.ts"
 import type { PanelViewProps } from "./viewProps.ts"
@@ -74,6 +77,7 @@ export type ClockAgendaViewProps = PanelViewProps & {
 export type {
   ClockAgendaForecast,
   ClockAgendaForecastHour,
+  PrecipitationKind,
 } from "./clockAgendaForecast.ts"
 
 const COMPACT_PANEL_MAX_HEIGHT = 200
@@ -287,6 +291,62 @@ export const ClockAgendaView = ({
     )
     const hasRain =
       peakRainProbability >= RAIN_CHANCE_SHOWN_FROM
+
+    // Hazard callouts under the range bar: what falls, then high wind. Each
+    // is one line; the column draws only the lines that finish inside it.
+    const precipitationSummary =
+      summarizeForecastPrecipitation(chartHours)
+    const windSummary = summarizeForecastWind(chartHours)
+    const calloutFontSize = Math.max(
+      readableFloor,
+      Math.round(height * 0.042),
+    )
+    const calloutGap = Math.round(height * 0.016)
+    const calloutLineHeight = 1.15
+    const calloutMarkSize = Math.round(
+      calloutFontSize * 1.15,
+    )
+    const heroBlockHeight =
+      Math.max(heroIconSize, heroTemperatureSize) +
+      (hasCondition
+        ? Math.round(height * 0.02) +
+          Math.ceil(heroConditionSize * 1.1)
+        : 0) +
+      Math.round(height * 0.022) +
+      Math.max(rangeDotRadius * 2, heroRangeFontSize)
+    const calloutCandidates = [
+      precipitationSummary
+        ? {
+            key: "precipitation",
+            markCondition:
+              precipitationSummary.markCondition,
+            text: precipitationSummary.text,
+            hourText: precipitationSummary.hourText,
+          }
+        : undefined,
+      windSummary
+        ? {
+            key: "wind",
+            markCondition: "windy" as const,
+            text: windSummary.text,
+            hourText: windSummary.hourText,
+          }
+        : undefined,
+    ].filter((callout) => callout !== undefined)
+    const visibleCallouts = calloutCandidates.slice(
+      0,
+      countRowsThatFit({
+        availableHeight: middleHeight - heroBlockHeight,
+        rowHeight:
+          calloutGap +
+          Math.max(
+            calloutMarkSize,
+            Math.ceil(calloutFontSize * calloutLineHeight),
+          ),
+      }),
+    )
+    const calloutTextWidth =
+      leftColumnWidth - calloutMarkSize - 8
     const smallLabelFontSize = Math.max(
       readableFloor,
       Math.round(height * 0.042),
@@ -667,6 +727,77 @@ export const ClockAgendaView = ({
                 {forecast.highText}
               </div>
             </div>
+            {visibleCallouts.map((callout) => {
+              const calloutText = `${callout.text} · ${callout.hourText}`
+              const fittedCallout = fitText({
+                baseFontSize: calloutFontSize,
+                minimumFontSize: readableFloor,
+                availableWidth: calloutTextWidth,
+                text: calloutText,
+              })
+              return (
+                <div
+                  key={callout.key}
+                  style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    marginTop: calloutGap,
+                    maxWidth: leftColumnWidth,
+                  }}
+                >
+                  <svg
+                    width={calloutMarkSize}
+                    height={calloutMarkSize}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke={tones.ink}
+                    strokeWidth={2.4}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    {WEATHER_MARK_SHAPES[
+                      callout.markCondition
+                    ].map((shape) => (
+                      <path
+                        key={shape.pathData}
+                        d={shape.pathData}
+                        transform={shape.transform}
+                        strokeWidth={shape.strokeWidth}
+                      />
+                    ))}
+                  </svg>
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: fittedCallout.fontSize,
+                      letterSpacing:
+                        fittedCallout.letterSpacing,
+                      fontWeight: 700,
+                      lineHeight: calloutLineHeight,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      maxWidth: calloutTextWidth,
+                      color: tones.ink,
+                      marginLeft: 8,
+                    }}
+                  >
+                    {callout.text}
+                    <span
+                      style={{
+                        color: tones.secondaryText,
+                        marginLeft: Math.round(
+                          fittedCallout.fontSize * 0.3,
+                        ),
+                      }}
+                    >
+                      {`· ${callout.hourText}`}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
           </div>
 
           <div
@@ -756,6 +887,12 @@ export const ClockAgendaView = ({
                           rainBarWidth / 2,
                       ),
                     )
+                    // Snow reads as an open bar beside filled rain, so a
+                    // changeover shows in the bars themselves.
+                    const isSnowBar =
+                      hour.precipitationKind === "snow"
+                    const isBarOutlined =
+                      isOutlinedBars || isSnowBar
                     return (
                       <rect
                         key={`rain-${hour.hourText}-${point.coordinateX.toFixed(1)}`}
@@ -764,14 +901,14 @@ export const ClockAgendaView = ({
                         width={rainBarWidth}
                         height={barHeight}
                         rx={2}
-                        fill={barFill}
+                        fill={
+                          isSnowBar ? tones.paper : barFill
+                        }
                         stroke={
-                          isOutlinedBars
-                            ? tones.ink
-                            : "none"
+                          isBarOutlined ? tones.ink : "none"
                         }
                         strokeWidth={
-                          isOutlinedBars ? 1.5 : 0
+                          isBarOutlined ? 1.5 : 0
                         }
                       />
                     )
@@ -843,8 +980,38 @@ export const ClockAgendaView = ({
                         top: tempBaselineY + 4,
                         width: labelBoxWidth,
                         justifyContent: "center",
+                        alignItems: "center",
                       }}
                     >
+                      {hour.precipitationKind ? (
+                        <svg
+                          width={rainLabelFontSize}
+                          height={rainLabelFontSize}
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke={tones.secondaryText}
+                          strokeWidth={2.6}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          style={{ marginRight: 2 }}
+                          aria-hidden="true"
+                        >
+                          {WEATHER_MARK_SHAPES[
+                            PRECIPITATION_KIND_MARK[
+                              hour.precipitationKind
+                            ]
+                          ].map((shape) => (
+                            <path
+                              key={shape.pathData}
+                              d={shape.pathData}
+                              transform={shape.transform}
+                              strokeWidth={
+                                shape.strokeWidth
+                              }
+                            />
+                          ))}
+                        </svg>
+                      ) : null}
                       {`${rainProbability}%`}
                     </div>
                   ) : null}
