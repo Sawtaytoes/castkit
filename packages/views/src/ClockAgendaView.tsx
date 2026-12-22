@@ -9,6 +9,7 @@ import {
   deriveHeaderDateParts,
   FORECAST_MIN_HEIGHT,
   FORECAST_MIN_WIDTH,
+  fitForecastCallout,
   MAX_FORECAST_CHART_HOURS,
   PRECIPITATION_KIND_MARK,
   RAIN_CHANCE_SHOWN_FROM,
@@ -96,6 +97,9 @@ const EVENT_LINE_HEIGHT = 1.1
 
 /** The agenda box's border, in px. A hairline at 1 px breaks up in a dither. */
 const AGENDA_BOX_BORDER_WIDTH = 2
+
+/** The width a bold digit or percent sign takes, in em of its font. */
+const BOLD_DIGIT_ADVANCE_RATIO = 0.62
 
 /** The large event-time column, in em of the row's font. */
 const EVENT_TIME_COLUMN_EM = 3.4
@@ -306,45 +310,59 @@ export const ClockAgendaView = ({
     const calloutMarkSize = Math.round(
       calloutFontSize * 1.15,
     )
+    const conditionLineHeight = hasCondition
+      ? Math.round(height * 0.02) +
+        Math.ceil(heroConditionSize * 1.1)
+      : 0
     const heroBlockHeight =
       Math.max(heroIconSize, heroTemperatureSize) +
-      (hasCondition
-        ? Math.round(height * 0.02) +
-          Math.ceil(heroConditionSize * 1.1)
-        : 0) +
       Math.round(height * 0.022) +
       Math.max(rangeDotRadius * 2, heroRangeFontSize)
-    const calloutCandidates = [
-      precipitationSummary
-        ? {
-            key: "precipitation",
-            markCondition:
-              precipitationSummary.markCondition,
-            text: precipitationSummary.text,
-            hourText: precipitationSummary.hourText,
-          }
-        : undefined,
-      windSummary
-        ? {
+    const calloutRowHeight =
+      calloutGap +
+      Math.max(
+        calloutMarkSize,
+        Math.ceil(calloutFontSize * calloutLineHeight),
+      )
+    const precipitationCallouts = precipitationSummary
+      ? [{ key: "precipitation", ...precipitationSummary }]
+      : []
+    const windCallouts = windSummary
+      ? [
+          {
             key: "wind",
             markCondition: "windy" as const,
-            text: windSummary.text,
-            hourText: windSummary.hourText,
-          }
-        : undefined,
-    ].filter((callout) => callout !== undefined)
-    const visibleCallouts = calloutCandidates.slice(
-      0,
-      countRowsThatFit({
-        availableHeight: middleHeight - heroBlockHeight,
-        rowHeight:
-          calloutGap +
-          Math.max(
-            calloutMarkSize,
-            Math.ceil(calloutFontSize * calloutLineHeight),
-          ),
-      }),
-    )
+            ...windSummary,
+          },
+        ]
+      : []
+    const calloutCount =
+      precipitationCallouts.length + windCallouts.length
+    const rowsBesideCondition = countRowsThatFit({
+      availableHeight:
+        middleHeight -
+        heroBlockHeight -
+        conditionLineHeight,
+      rowHeight: calloutRowHeight,
+    })
+    // The mark beside the temperature already draws the condition, so its
+    // words give up their line before a high wind goes unsaid.
+    const isConditionLineShown =
+      hasCondition &&
+      (windCallouts.length === 0 || rowsBesideCondition > 0)
+    const calloutRowCount = isConditionLineShown
+      ? rowsBesideCondition
+      : countRowsThatFit({
+          availableHeight: middleHeight - heroBlockHeight,
+          rowHeight: calloutRowHeight,
+        })
+    // The chart draws precipitation too, but nothing else on the panel shows
+    // wind, so wind takes the line when only one fits.
+    const visibleCallouts = (
+      calloutCount <= calloutRowCount
+        ? [...precipitationCallouts, ...windCallouts]
+        : [...windCallouts, ...precipitationCallouts]
+    ).slice(0, calloutRowCount)
     const calloutTextWidth =
       leftColumnWidth - calloutMarkSize - 8
     const smallLabelFontSize = Math.max(
@@ -426,6 +444,36 @@ export const ClockAgendaView = ({
       ),
     )
     const labelBoxWidth = 64
+    // A chance label carries its kind's mark only when the widest one fits
+    // between two stops; a squeezed mark is an unreadable sliver.
+    const labelStopSpacing =
+      labeledIndices.length > 1
+        ? stepX *
+          ((labeledIndices[1] ?? 0) -
+            (labeledIndices[0] ?? 0))
+        : svgWidth
+    const rainMarkGap = 2
+    const widestRainLabelLength = labeledIndices.reduce(
+      (widest, index) =>
+        Math.max(
+          widest,
+          `${chartHours[index]?.precipitationProbability ?? 0}%`
+            .length,
+        ),
+      0,
+    )
+    const markedRainLabelWidth = Math.ceil(
+      rainLabelFontSize +
+        rainMarkGap +
+        widestRainLabelLength *
+          rainLabelFontSize *
+          BOLD_DIGIT_ADVANCE_RATIO,
+    )
+    const isRainMarkShown =
+      markedRainLabelWidth <= labelStopSpacing - 4
+    const rainLabelBoxWidth = isRainMarkShown
+      ? Math.max(labelBoxWidth, markedRainLabelWidth)
+      : labelBoxWidth
 
     const buildForecastEventRowStyle = (
       isNextEvent: boolean,
@@ -643,7 +691,7 @@ export const ClockAgendaView = ({
                 </div>
               ) : null}
             </div>
-            {hasCondition ? (
+            {isConditionLineShown ? (
               <div
                 style={{
                   display: "block",
@@ -728,26 +776,14 @@ export const ClockAgendaView = ({
               </div>
             </div>
             {visibleCallouts.map((callout) => {
-              const fittedWithHour = fitText({
+              const fittedCallout = fitForecastCallout({
+                text: callout.text,
+                shortText: callout.shortText,
+                hourText: callout.hourText,
+                availableWidth: calloutTextWidth,
                 baseFontSize: calloutFontSize,
                 minimumFontSize: readableFloor,
-                availableWidth: calloutTextWidth,
-                text: `${callout.text} · ${callout.hourText}`,
               })
-              // The bars already show when it peaks, so the hour is the
-              // first thing to go: the words never squeeze to make room.
-              const isHourShown =
-                fittedWithHour.fontSize ===
-                  calloutFontSize &&
-                fittedWithHour.letterSpacing === 0
-              const fittedCallout = isHourShown
-                ? fittedWithHour
-                : fitText({
-                    baseFontSize: calloutFontSize,
-                    minimumFontSize: readableFloor,
-                    availableWidth: calloutTextWidth,
-                    text: callout.text,
-                  })
               return (
                 <div
                   key={callout.key}
@@ -768,6 +804,7 @@ export const ClockAgendaView = ({
                     strokeWidth={2.4}
                     strokeLinecap="round"
                     strokeLinejoin="round"
+                    style={{ flexShrink: 0 }}
                     aria-hidden="true"
                   >
                     {WEATHER_MARK_SHAPES[
@@ -796,8 +833,9 @@ export const ClockAgendaView = ({
                       marginLeft: 8,
                     }}
                   >
-                    {callout.text}
-                    {isHourShown ? (
+                    {fittedCallout.text}
+                    {fittedCallout.hourText !==
+                    undefined ? (
                       <span
                         style={{
                           color: tones.secondaryText,
@@ -806,7 +844,7 @@ export const ClockAgendaView = ({
                           ),
                         }}
                       >
-                        {`· ${callout.hourText}`}
+                        {`· ${fittedCallout.hourText}`}
                       </span>
                     ) : null}
                   </div>
@@ -991,14 +1029,15 @@ export const ClockAgendaView = ({
                         position: "absolute",
                         left:
                           point.coordinateX -
-                          labelBoxWidth / 2,
+                          rainLabelBoxWidth / 2,
                         top: tempBaselineY + 4,
-                        width: labelBoxWidth,
+                        width: rainLabelBoxWidth,
                         justifyContent: "center",
                         alignItems: "center",
                       }}
                     >
-                      {hour.precipitationKind ? (
+                      {isRainMarkShown &&
+                      hour.precipitationKind ? (
                         <svg
                           width={rainLabelFontSize}
                           height={rainLabelFontSize}
@@ -1008,7 +1047,10 @@ export const ClockAgendaView = ({
                           strokeWidth={2.6}
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          style={{ marginRight: 2 }}
+                          style={{
+                            flexShrink: 0,
+                            marginRight: rainMarkGap,
+                          }}
                           aria-hidden="true"
                         >
                           {WEATHER_MARK_SHAPES[

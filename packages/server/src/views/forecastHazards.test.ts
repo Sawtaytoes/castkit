@@ -23,6 +23,21 @@ describe("classifyPrecipitationKind", () => {
         hour: { ...HOUR, condition: "lightning-rainy" },
       }),
     ).toBe("storm")
+    expect(
+      classifyPrecipitationKind({
+        hour: {
+          ...HOUR,
+          condition: "lightning",
+          precipitationProbability: 50,
+        },
+        temperatureUnit: "°F",
+      }),
+    ).toBe("storm")
+    expect(
+      classifyPrecipitationKind({
+        hour: { ...HOUR, condition: "hail" },
+      }),
+    ).toBe("hail")
   })
 
   test("guesses from the temperature when a wet hour's condition is silent", () => {
@@ -66,6 +81,17 @@ describe("classifyPrecipitationKind", () => {
         temperatureUnit: "°F",
       }),
     ).toBeUndefined()
+    expect(
+      classifyPrecipitationKind({
+        hour: {
+          ...HOUR,
+          temperature: 10,
+          condition: "exceptional",
+          precipitationProbability: 0,
+        },
+        temperatureUnit: "°F",
+      }),
+    ).toBeUndefined()
   })
 })
 
@@ -96,6 +122,36 @@ describe("describeHighWind", () => {
       highWindSpeed: 70,
       highWindText: "Wind 70 km/h",
     })
+  })
+
+  test.each([
+    { windSpeedUnit: "mph", windSpeed: 40 },
+    { windSpeedUnit: "km/h", windSpeed: 64.37376 },
+    { windSpeedUnit: "m/s", windSpeed: 17.8816 },
+    { windSpeedUnit: "kn", windSpeed: 34.75904967602592 },
+    {
+      windSpeedUnit: "ft/s",
+      windSpeed: 58.666666666666664,
+    },
+  ] as const)("counts exactly 40 mph as high in $windSpeedUnit, and a hair less as calm", ({
+    windSpeed,
+    windSpeedUnit,
+  }) => {
+    expect(
+      describeHighWind({
+        hour: { ...HOUR, windSpeed },
+        windSpeedUnit,
+      }),
+    ).toEqual({
+      highWindSpeed: windSpeed,
+      highWindText: `Wind ${Math.round(windSpeed)} ${windSpeedUnit}`,
+    })
+    expect(
+      describeHighWind({
+        hour: { ...HOUR, windSpeed: windSpeed - 0.01 },
+        windSpeedUnit,
+      }),
+    ).toBeUndefined()
   })
 
   test("stays quiet below the threshold or without a unit", () => {

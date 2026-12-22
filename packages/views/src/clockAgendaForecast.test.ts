@@ -1,36 +1,65 @@
 import { describe, expect, test } from "vitest"
 import {
   type ClockAgendaForecastHour,
+  fitForecastCallout,
+  type PrecipitationKind,
   summarizeForecastPrecipitation,
   summarizeForecastWind,
 } from "./clockAgendaForecast.ts"
 
-const buildHour = (
-  hourText: string,
-  extra: Partial<ClockAgendaForecastHour> = {},
-): ClockAgendaForecastHour => ({
+const buildHour = ({
+  hourText,
+  ...extra
+}: Partial<ClockAgendaForecastHour> & {
+  hourText: string
+}) => ({
   hourText,
   temperature: 30,
   temperatureText: "30°",
   ...extra,
 })
 
+/** One wet hour per kind and chance, in order. */
+const buildWetHours = (
+  wetHours: readonly (readonly [
+    PrecipitationKind,
+    number,
+  ])[],
+) =>
+  wetHours.map(
+    (
+      [precipitationKind, precipitationProbability],
+      index,
+    ) =>
+      buildHour({
+        hourText: `${index + 1}a`,
+        precipitationKind,
+        precipitationProbability,
+      }),
+  )
+
 describe("summarizeForecastPrecipitation", () => {
   test("names one kind, its peak chance, and the peak hour", () => {
     expect(
       summarizeForecastPrecipitation([
-        buildHour("1a", { precipitationProbability: 10 }),
-        buildHour("2a", {
+        buildHour({
+          hourText: "1a",
+          precipitationProbability: 10,
+        }),
+        buildHour({
+          hourText: "2a",
           precipitationProbability: 40,
           precipitationKind: "rain",
         }),
-        buildHour("3a", {
+        buildHour({
+          hourText: "3a",
           precipitationProbability: 90,
           precipitationKind: "rain",
         }),
       ]),
     ).toEqual({
       text: "Rain 90%",
+      shortText: "Rain 90%",
       hourText: "3a",
       markCondition: "rainy",
     })
@@ -39,15 +68,18 @@ describe("summarizeForecastPrecipitation", () => {
   test("names a changeover by its first and last kinds", () => {
     expect(
       summarizeForecastPrecipitation([
-        buildHour("1a", {
+        buildHour({
+          hourText: "1a",
           precipitationProbability: 50,
           precipitationKind: "rain",
         }),
-        buildHour("2a", {
+        buildHour({
+          hourText: "2a",
           precipitationProbability: 60,
           precipitationKind: "sleet",
         }),
-        buildHour("3a", {
+        buildHour({
+          hourText: "3a",
           precipitationProbability: 80,
           precipitationKind: "snow",
         }),
@@ -55,15 +87,67 @@ describe("summarizeForecastPrecipitation", () => {
     ).toBe("Rain to snow 80%")
   })
 
-  test("says Precip when no hour knows its kind, and nothing below 20%", () => {
+  test("a changeover ends in the kind the last wet hour has", () => {
+    expect(
+      summarizeForecastPrecipitation(
+        buildWetHours([
+          ["rain", 50],
+          ["snow", 70],
+          ["sleet", 60],
+          ["snow", 80],
+        ]),
+      ),
+    ).toEqual({
+      text: "Rain to snow 80%",
+      shortText: "Snow 80%",
+      hourText: "4a",
+      markCondition: "snowy",
+    })
+  })
+
+  test("a mix that ends where it began names both kinds, not a change", () => {
+    expect(
+      summarizeForecastPrecipitation(
+        buildWetHours([
+          ["rain", 50],
+          ["snow", 60],
+          ["rain", 80],
+        ]),
+      )?.text,
+    ).toBe("Rain and snow 80%")
+    // The peak's kind is the one worth naming beside the first.
+    expect(
+      summarizeForecastPrecipitation(
+        buildWetHours([
+          ["rain", 50],
+          ["sleet", 60],
+          ["snow", 90],
+          ["rain", 40],
+        ]),
+      )?.text,
+    ).toBe("Rain and snow 90%")
+  })
+
+  test("says Precip under a plain cloud when no hour knows its kind, and nothing below 20%", () => {
     expect(
       summarizeForecastPrecipitation([
-        buildHour("1a", { precipitationProbability: 30 }),
-      ])?.text,
-    ).toBe("Precip 30%")
+        buildHour({
+          hourText: "1a",
+          precipitationProbability: 30,
+        }),
+      ]),
+    ).toEqual({
+      text: "Precip 30%",
+      shortText: "Precip 30%",
+      hourText: "1a",
+      markCondition: "cloudy",
+    })
     expect(
       summarizeForecastPrecipitation([
-        buildHour("1a", { precipitationProbability: 19 }),
+        buildHour({
+          hourText: "1a",
+          precipitationProbability: 19,
+        }),
       ]),
     ).toBeUndefined()
   })
@@ -73,22 +157,100 @@ describe("summarizeForecastWind", () => {
   test("picks the strongest high-wind hour", () => {
     expect(
       summarizeForecastWind([
-        buildHour("1p", {
+        buildHour({
+          hourText: "1p",
           highWindSpeed: 41,
           highWindText: "Gusts 41 mph",
         }),
-        buildHour("2p", {
+        buildHour({
+          hourText: "2p",
           highWindSpeed: 52,
           highWindText: "Gusts 52 mph",
         }),
-        buildHour("3p"),
+        buildHour({ hourText: "3p" }),
       ]),
-    ).toEqual({ text: "Gusts 52 mph", hourText: "2p" })
+    ).toEqual({
+      text: "Gusts 52 mph",
+      shortText: "52 mph",
+      hourText: "2p",
+    })
+  })
+
+  test("skips an hour that has a speed but no label", () => {
+    expect(
+      summarizeForecastWind([
+        buildHour({ hourText: "1p", highWindSpeed: 55 }),
+        buildHour({
+          hourText: "2p",
+          highWindSpeed: 45,
+          highWindText: "Gusts 45 mph",
+        }),
+      ]),
+    ).toEqual({
+      text: "Gusts 45 mph",
+      shortText: "45 mph",
+      hourText: "2p",
+    })
   })
 
   test("returns nothing when no hour reaches the threshold", () => {
     expect(
-      summarizeForecastWind([buildHour("1p")]),
+      summarizeForecastWind([
+        buildHour({ hourText: "1p" }),
+      ]),
     ).toBeUndefined()
+  })
+})
+
+describe("fitForecastCallout", () => {
+  const callout = {
+    text: "Rain to snow 100%",
+    shortText: "Snow 100%",
+    hourText: "7p",
+    baseFontSize: 20,
+    minimumFontSize: 15,
+  }
+
+  test("keeps the hour only while everything fits at full size", () => {
+    expect(
+      fitForecastCallout({
+        ...callout,
+        availableWidth: 300,
+      }),
+    ).toEqual({
+      text: "Rain to snow 100%",
+      hourText: "7p",
+      fontSize: 20,
+      letterSpacing: 0,
+    })
+    // The four-gray 800x480 desk panel's own column.
+    expect(
+      fitForecastCallout({
+        ...callout,
+        availableWidth: 197,
+      }),
+    ).toEqual({
+      text: "Rain to snow 100%",
+      hourText: undefined,
+      fontSize: 20,
+      letterSpacing: 0,
+    })
+  })
+
+  test("names only the peak's kind when the words overflow at the readable floor", () => {
+    // The Spectra 6 800x480 column, whose floor is its base size.
+    expect(
+      fitForecastCallout({
+        ...callout,
+        baseFontSize: 24,
+        minimumFontSize: 24,
+        availableWidth: 192,
+      }),
+    ).toEqual({
+      text: "Snow 100%",
+      hourText: undefined,
+      fontSize: 24,
+      letterSpacing: 0,
+    })
   })
 })

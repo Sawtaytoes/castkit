@@ -17,19 +17,28 @@ hazards when they apply, and nothing when they do not.
   "cloudy") falls back to the temperature: freezing or below is snow, above is
   rain. Without a temperature unit, the kind stays unknown and the panel says
   "Precip".
-  - The chance labels over the bars carry the kind's weather mark.
-  - Snow bars are open (outlined) beside filled rain bars, so a changeover
-    shows in the bars.
-  - Under the range bar, one line names the kind, or the first and last kinds
-    of a changeover ("Rain to snow"), the highest chance, and the hour it
-    peaks: "Rain 100% · 5a".
+  - The chance labels over the bars carry the kind's weather mark, unless the
+    widest label would not fit between two stops (Spectra 6 at 640x400). Then
+    no label has one, because a squeezed mark cannot be read.
+  - On gray panels, snow bars are open (outlined) beside filled rain bars, so
+    a changeover shows in the bars. Black-and-white and Spectra 6 panels
+    outline every bar, so there the marks tell the kinds apart.
+  - Under the range bar, one line names the kind, the highest chance, and the
+    hour it peaks: "Rain 100% · 5a". Hours that end in another kind than they
+    began read "Rain to snow"; hours that pass through another kind and come
+    back read "Rain and snow".
 - **High wind.** An hour whose sustained wind or gust reaches 40 mph (in any
   unit Home Assistant reports, converted) is high wind. A second line names the
   strongest one, in the entity's own unit: "Gusts 45 mph · 3p". Without a wind
   unit the panel shows no wind, because it cannot tell a gale from a breeze.
-- The column draws only the lines that finish inside it. Precipitation comes
-  first, so with an agenda below the forecast, the wind line is the one
-  dropped.
+- The column draws only the lines that finish inside it. When only one fits,
+  such as with an agenda below the forecast, wind takes it, because the chart
+  already shows precipitation and nothing else shows wind. When none fits
+  (Spectra 6 with an agenda), the condition's words give their line to high
+  wind; the mark beside the temperature still draws the condition.
+- A line never loses a character. The hour goes first, because the bars show
+  it. A line that still overflows at the readable floor shortens to the peak
+  hour's kind ("Snow 100%") or the bare speed ("54 mph").
 
 Home Assistant's weather payload carries `temperature_unit` and
 `wind_speed_unit` beside the raw hourly rows, and CastKit reads each hour's

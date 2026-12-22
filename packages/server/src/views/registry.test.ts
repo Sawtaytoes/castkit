@@ -320,6 +320,55 @@ describe("renderViewElement — Clock (Agenda) forecast slice", () => {
     ).toEqual(["08", "12"])
   })
 
+  test("hands each forecast hour its precipitation kind and high wind", () => {
+    const props = renderViewElement({
+      viewName: "Clock (Agenda)",
+      device: IMPRESSION_DEVICE,
+      now,
+      clock: CHICAGO_CLOCK,
+      weather: {
+        ...weather,
+        forecast: {
+          ...weather.forecast,
+          temperatureUnit: "°F",
+          windSpeedUnit: "mph",
+          hourly: [
+            {
+              startMs: now.getTime() + 3_600_000,
+              temperature: 31,
+              condition: "windy",
+              precipitationProbability: 60,
+              windSpeed: 22,
+              windGustSpeed: 45,
+            },
+            {
+              startMs: now.getTime() + 7_200_000,
+              temperature: 39,
+              condition: "rainy",
+              precipitationProbability: 40,
+              windSpeed: 10,
+              windGustSpeed: 20,
+            },
+          ],
+        },
+      },
+    }).props as {
+      forecast?: { hours: readonly object[] }
+    }
+
+    expect(props.forecast?.hours[0]).toMatchObject({
+      precipitationKind: "snow",
+      highWindSpeed: 45,
+      highWindText: "Gusts 45 mph",
+    })
+    expect(props.forecast?.hours[1]).toMatchObject({
+      precipitationKind: "rain",
+    })
+    expect(props.forecast?.hours[1]).not.toHaveProperty(
+      "highWindText",
+    )
+  })
+
   test("omits forecast props on compact panels", () => {
     const props = renderViewElement({
       viewName: "Clock (Agenda)",

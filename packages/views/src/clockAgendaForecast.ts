@@ -1,4 +1,8 @@
 import type { WeatherConditionCode } from "@castkit/shared/viewData/types"
+import {
+  AVERAGE_GLYPH_ADVANCE_RATIO,
+  fitText,
+} from "./viewStyles.ts"
 
 /** One plotted hour in the large Clock (Agenda) forecast graph. */
 export type ClockAgendaForecastHour = {
@@ -272,10 +276,39 @@ export const buildSmoothAreaPath = ({
   return `${buildSmoothLinePath(points)} L ${lastPoint.coordinateX.toFixed(1)} ${baselineY.toFixed(1)} L ${firstPoint.coordinateX.toFixed(1)} ${baselineY.toFixed(1)} Z`
 }
 
+/** The word for precipitation when no hour says what kind it is. */
+const UNKNOWN_KIND_LABEL = "Precip"
+
 /**
- * One line that names what falls in the plotted hours: the kind, or the first
- * and last kinds of a changeover ("Rain to snow"), the highest chance, and
- * the hour it peaks.
+ * "Rain", "Rain to snow" when the hours end in another kind than they began,
+ * or "Rain and snow" when they pass through another kind and come back.
+ */
+const describePrecipitationKinds = ({
+  firstKind,
+  lastKind,
+  visitingKind,
+}: {
+  firstKind?: PrecipitationKind
+  lastKind?: PrecipitationKind
+  visitingKind?: PrecipitationKind
+}) => {
+  if (firstKind === undefined || lastKind === undefined) {
+    return UNKNOWN_KIND_LABEL
+  }
+  const firstWord = PRECIPITATION_KIND_LABEL[firstKind]
+  if (firstKind !== lastKind) {
+    return `${firstWord} to ${PRECIPITATION_KIND_LABEL[lastKind].toLowerCase()}`
+  }
+  return visitingKind === undefined
+    ? firstWord
+    : `${firstWord} and ${PRECIPITATION_KIND_LABEL[visitingKind].toLowerCase()}`
+}
+
+/**
+ * One line that names what falls in the plotted hours: the kind, the first
+ * and last kinds of a changeover ("Rain to snow"), or both kinds of a mix
+ * that ends where it began ("Rain and snow"), the highest chance, and the
+ * hour it peaks.
  * Undefined when no plotted hour reaches `RAIN_CHANCE_SHOWN_FROM`.
  */
 export const summarizeForecastPrecipitation = (
@@ -300,36 +333,31 @@ export const summarizeForecastPrecipitation = (
   if (peakHour === undefined) {
     return undefined
   }
-  const kinds = wetHours.reduce<
-    readonly PrecipitationKind[]
-  >(
-    (seen, hour) =>
-      hour.precipitationKind === undefined ||
-      seen.includes(hour.precipitationKind)
-        ? seen
-        : seen.concat(hour.precipitationKind),
-    [],
+  const orderedKinds = wetHours.flatMap((hour) =>
+    hour.precipitationKind === undefined
+      ? []
+      : [hour.precipitationKind],
   )
-  const kindWords = kinds.map(
-    (kind) => PRECIPITATION_KIND_LABEL[kind],
-  )
-  // A changeover names where it starts and ends ("Rain to snow"); the bars
-  // and the marks over them show the hours in between.
-  const firstWord = kindWords.at(0)
-  const lastWord = kindWords.at(-1)
-  const label =
-    firstWord === undefined || lastWord === undefined
-      ? "Precip"
-      : kindWords.length === 1
-        ? firstWord
-        : `${firstWord} to ${lastWord.toLowerCase()}`
+  const firstKind = orderedKinds.at(0)
+  const lastKind = orderedKinds.at(-1)
+  const peakKind = peakHour.precipitationKind ?? firstKind
+  // The kind beside the first one when the hours end where they began: the
+  // peak's own kind if it differs, or else the first different one.
+  const visitingKind =
+    peakKind === firstKind
+      ? orderedKinds.find((kind) => kind !== firstKind)
+      : peakKind
+  const chanceText = `${peakHour.precipitationProbability ?? 0}%`
   return {
-    text: `${label} ${peakHour.precipitationProbability ?? 0}%`,
+    text: `${describePrecipitationKinds({ firstKind, lastKind, visitingKind })} ${chanceText}`,
+    // Names only the peak hour's kind, for a column too narrow for `text`.
+    shortText: `${peakKind === undefined ? UNKNOWN_KIND_LABEL : PRECIPITATION_KIND_LABEL[peakKind]} ${chanceText}`,
     hourText: peakHour.hourText,
+    // A plain cloud when nothing says what falls: rain streaks would claim it.
     markCondition:
-      PRECIPITATION_KIND_MARK[
-        peakHour.precipitationKind ?? kinds[0] ?? "rain"
-      ],
+      peakKind === undefined
+        ? ("cloudy" as const)
+        : PRECIPITATION_KIND_MARK[peakKind],
   }
 }
 
@@ -345,6 +373,7 @@ export const summarizeForecastWind = (
   >(
     (strongest, hour) =>
       hour.highWindSpeed !== undefined &&
+      hour.highWindText !== undefined &&
       (strongest === undefined ||
         hour.highWindSpeed > (strongest.highWindSpeed ?? 0))
         ? hour
@@ -355,6 +384,75 @@ export const summarizeForecastWind = (
     ? undefined
     : {
         text: peakHour.highWindText,
+        // The number and unit alone; the wind mark beside them says the rest.
+        shortText: peakHour.highWindText.slice(
+          peakHour.highWindText.indexOf(" ") + 1,
+        ),
         hourText: peakHour.hourText,
       }
+}
+
+/**
+ * The share of a callout's width its text may plan to use. Callouts are bold,
+ * and bold glyphs run wider than the average `fitText` assumes, so planning
+ * for the full width cuts off the last character.
+ */
+const CALLOUT_WIDTH_BUDGET = 0.9
+
+/**
+ * Choose the most a callout can say on one line without losing a character.
+ * The bars already show when the chance peaks, so the hour goes first; then
+ * the words condense and shrink to the readable floor; and when even that
+ * overflows, `shortText` replaces them, so the number is never cut off.
+ */
+export const fitForecastCallout = ({
+  text,
+  shortText,
+  hourText,
+  availableWidth,
+  baseFontSize,
+  minimumFontSize,
+}: {
+  text: string
+  shortText: string
+  hourText: string
+  availableWidth: number
+  baseFontSize: number
+  minimumFontSize: number
+}) => {
+  const widthBudget = availableWidth * CALLOUT_WIDTH_BUDGET
+  const fitLine = (line: string) => {
+    const fitted = fitText({
+      baseFontSize,
+      minimumFontSize,
+      availableWidth: widthBudget,
+      text: line,
+    })
+    const estimatedWidth =
+      line.length *
+      (fitted.fontSize * AVERAGE_GLYPH_ADVANCE_RATIO +
+        fitted.letterSpacing)
+    return {
+      ...fitted,
+      isFullSize:
+        fitted.fontSize === baseFontSize &&
+        fitted.letterSpacing === 0,
+      // `fitText` rounds its spacing, which can add up to a pixel a line.
+      isInside: estimatedWidth <= widthBudget + 1,
+    }
+  }
+  const words = fitLine(text)
+  const shownText = words.isInside ? text : shortText
+  const shownWords = words.isInside
+    ? words
+    : fitLine(shortText)
+  const isHourShown = fitLine(
+    `${shownText} · ${hourText}`,
+  ).isFullSize
+  return {
+    text: shownText,
+    hourText: isHourShown ? hourText : undefined,
+    fontSize: shownWords.fontSize,
+    letterSpacing: shownWords.letterSpacing,
+  }
 }

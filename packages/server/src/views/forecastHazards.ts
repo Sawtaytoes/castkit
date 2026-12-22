@@ -20,13 +20,29 @@ import type { PrecipitationKind } from "@castkit/views/ClockAgendaView"
  */
 export const HIGH_WIND_MPH = 40
 
-/** Miles per hour in one of each unit Home Assistant reports. */
-const MPH_PER_UNIT: Record<WeatherWindSpeedUnit, number> = {
-  mph: 1,
-  "km/h": 0.621371,
-  "m/s": 2.236936,
-  kn: 1.150779,
-  "ft/s": 0.681818,
+const METERS_PER_MILE = 1609.344
+const METERS_PER_NAUTICAL_MILE = 1852
+const FEET_PER_MILE = 5280
+const SECONDS_PER_HOUR = 3600
+
+/**
+ * `HIGH_WIND_MPH` in each unit Home Assistant reports. The threshold is
+ * converted, never the reading, so a wind of exactly 40 mph counts in every
+ * unit instead of rounding to just under it.
+ */
+const HIGH_WIND_BY_UNIT: Record<
+  WeatherWindSpeedUnit,
+  number
+> = {
+  mph: HIGH_WIND_MPH,
+  "km/h": (HIGH_WIND_MPH * METERS_PER_MILE) / 1000,
+  "m/s":
+    (HIGH_WIND_MPH * METERS_PER_MILE) / SECONDS_PER_HOUR,
+  kn:
+    (HIGH_WIND_MPH * METERS_PER_MILE) /
+    METERS_PER_NAUTICAL_MILE,
+  "ft/s":
+    (HIGH_WIND_MPH * FEET_PER_MILE) / SECONDS_PER_HOUR,
 }
 
 /** Conditions that already say what falls. */
@@ -38,6 +54,8 @@ const PRECIPITATION_KIND_BY_CONDITION: Partial<
   snowy: "snow",
   "snowy-rainy": "sleet",
   hail: "hail",
+  // Dry lightning has no chance of precipitation, so no panel draws it.
+  lightning: "storm",
   "lightning-rainy": "storm",
 }
 
@@ -63,7 +81,7 @@ export const classifyPrecipitationKind = ({
 }: {
   hour: WeatherHourlyForecast
   temperatureUnit?: WeatherTemperatureUnit
-}): PrecipitationKind | undefined => {
+}) => {
   const conditionKind = hour.condition
     ? PRECIPITATION_KIND_BY_CONDITION[hour.condition]
     : undefined
@@ -100,10 +118,7 @@ export const describeHighWind = ({
   const sustained = hour.windSpeed ?? 0
   const gust = hour.windGustSpeed ?? 0
   const strongest = Math.max(sustained, gust)
-  if (
-    strongest * MPH_PER_UNIT[windSpeedUnit] <
-    HIGH_WIND_MPH
-  ) {
+  if (strongest < HIGH_WIND_BY_UNIT[windSpeedUnit]) {
     return undefined
   }
   const isGust = gust > sustained
