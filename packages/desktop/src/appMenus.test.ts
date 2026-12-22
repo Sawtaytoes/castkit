@@ -150,7 +150,7 @@ describe(buildTrayMenu.name, () => {
         isLocalSpeakersMuted: true,
         isLocalSpeakerMuteAvailable: true,
         statusText:
-          "Sending everything this computer plays to music.local:6980 (this computer's speakers muted).",
+          "Sending everything this computer plays to music.local:6980 (speakers muted).",
       },
       actions,
     })
@@ -165,7 +165,7 @@ describe(buildTrayMenu.name, () => {
     })
     expect(menu[switchIndex + 2]).toEqual({
       label:
-        "Sending everything this computer plays to music.local:6980 (this computer's speakers muted).",
+        "Sending everything this computer plays to music.local:6980 (speakers muted).",
       enabled: false,
     })
     ;(muteItem?.click as (...args: unknown[]) => void)({

@@ -118,6 +118,8 @@ export const PcAudioPanel = ({
   const speakerValue = isEffectiveSpeakersMuted
     ? "mute"
     : "keep"
+  const latestSpeakerValue = useRef(speakerValue)
+  latestSpeakerValue.current = speakerValue
   const lastSpeakerValue = useRef(speakerValue)
   const lastMuteAvailable = useRef(
     isLocalSpeakerMuteAvailable,
@@ -185,7 +187,7 @@ export const PcAudioPanel = ({
                   (isDone) => {
                     if (!isDone) {
                       lastSpeakerValue.current =
-                        speakerValue
+                        latestSpeakerValue.current
                       setSpeakerSyncVersion(
                         (version) => version + 1,
                       )

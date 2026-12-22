@@ -240,7 +240,7 @@ describe(describePcAudioStatus.name, () => {
         isLocalSpeakersMuted: true,
       }),
     ).toBe(
-      "Sending everything this computer plays to music.local:6980 (this computer's speakers muted).",
+      "Sending everything this computer plays to music.local:6980 (speakers muted).",
     )
   })
 })

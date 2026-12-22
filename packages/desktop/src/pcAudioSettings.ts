@@ -186,7 +186,7 @@ export const describePcAudioStatus = (
       return "Starting the audio capture…"
     case "sending":
       return status.isLocalSpeakersMuted
-        ? `Sending ${status.sourceLabel} to ${status.destination} (this computer's speakers muted).`
+        ? `Sending ${status.sourceLabel} to ${status.destination} (speakers muted).`
         : `Sending ${status.sourceLabel} to ${status.destination}.`
     case "failed":
       return `Not sending: ${status.message} CastKit tries again every 5 seconds.`
