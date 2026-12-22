@@ -1,9 +1,12 @@
 import "@testing-library/jest-dom/vitest"
+import { applyCiAsyncUtilTimeout } from "@charcuterie/vitest-config/testingLibrarySetup.js"
 import { viewports } from "@charcuterie/vitest-config/viewports.js"
-import { cleanup } from "@testing-library/preact"
+import { cleanup, configure } from "@testing-library/preact"
 import { afterEach, inject } from "vitest"
 import { page } from "vitest/browser"
 import { clearDisplayCache } from "./src/platform/displayCache.ts"
+
+applyCiAsyncUtilTimeout(configure)
 
 afterEach(async () => {
   cleanup()

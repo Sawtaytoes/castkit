@@ -1,12 +1,11 @@
-import { createCiTimeouts } from "@charcuterie/vitest-config"
-import { defineConfig } from "vitest/config"
+import { createVitestConfig } from "@charcuterie/vitest-config"
 
-export default defineConfig({
+export default createVitestConfig({
   test: {
-    exclude: ["**/node_modules/**", "**/dist/**"],
+    // Each project owns its budget; root CI timeouts do not propagate here.
+    browser: { enabled: false },
+    globals: false,
     name: "render",
     include: ["src/**/*.test.ts"],
-    // Each project owns its budget; root CI timeouts do not propagate here.
-    ...createCiTimeouts(),
   },
 })
