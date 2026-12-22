@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest"
 import {
   type ClockAgendaForecastHour,
+  estimateChanceLabelWidth,
   fitForecastCallout,
   type PrecipitationKind,
   selectForecastLabelIndices,
@@ -291,5 +292,35 @@ describe("selectForecastLabelIndices", () => {
     expect(new Set(gaps).size).toBe(1)
     expect(indices.at(0)).toBeGreaterThanOrEqual(0)
     expect(indices.at(-1)).toBeLessThan(hourCount)
+  })
+})
+
+describe("estimateChanceLabelWidth", () => {
+  // The width Satori draws each bold label, in em, measured on 2026-12-22.
+  test.each(
+    [
+      { probability: 20, measuredEm: 2.24 },
+      { probability: 60, measuredEm: 2.24 },
+      { probability: 80, measuredEm: 2.23 },
+      { probability: 100, measuredEm: 2.71 },
+    ].flatMap((label) =>
+      [15, 17, 19, 24].map((fontSize) => ({
+        ...label,
+        fontSize,
+      })),
+    ),
+  )("covers $probability% at $fontSize px without much to spare", ({
+    probability,
+    measuredEm,
+    fontSize,
+  }) => {
+    const estimate = estimateChanceLabelWidth({
+      probability,
+      fontSize,
+    })
+    expect(estimate).toBeGreaterThanOrEqual(
+      measuredEm * fontSize,
+    )
+    expect(estimate).toBeLessThan(measuredEm * fontSize + 3)
   })
 })

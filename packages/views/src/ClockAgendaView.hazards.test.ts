@@ -187,6 +187,8 @@ describe("ClockAgendaView hazards", () => {
 
   const PANEL_SIZES = [
     { width: 640, height: 400 },
+    // Marks only just fail to fit here, so a narrow estimate shows.
+    { width: 684, height: 400 },
     { width: 800, height: 480 },
     { width: 960, height: 540 },
   ]
