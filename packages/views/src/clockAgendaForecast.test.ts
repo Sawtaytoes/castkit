@@ -233,8 +233,23 @@ describe("fitForecastCallout", () => {
       text: "Rain to snow 100%",
       hourText: undefined,
       fontSize: 20,
-      letterSpacing: 0,
+      letterSpacing: -0.6,
     })
+  })
+
+  test("condenses a wide short line enough to keep its percent sign", () => {
+    // The Spectra 6 640x400 column. Satori draws this text 149 px wide at
+    // -0.5 px spacing and 140 px at -1.4 px, in a box of 146 px.
+    const fitted = fitForecastCallout({
+      text: "Storms 100%",
+      shortText: "Storms 100%",
+      hourText: "7p",
+      baseFontSize: 24,
+      minimumFontSize: 24,
+      availableWidth: 146,
+    })
+    expect(fitted.text).toBe("Storms 100%")
+    expect(fitted.letterSpacing).toBeLessThanOrEqual(-0.9)
   })
 
   test("names only the peak's kind when the words overflow at the readable floor", () => {

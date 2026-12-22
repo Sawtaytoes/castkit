@@ -397,7 +397,7 @@ export const summarizeForecastWind = (
  * and bold glyphs run wider than the average `fitText` assumes, so planning
  * for the full width cuts off the last character.
  */
-const CALLOUT_WIDTH_BUDGET = 0.9
+const CALLOUT_WIDTH_BUDGET = 0.85
 
 /**
  * Choose the most a callout can say on one line without losing a character.

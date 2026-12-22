@@ -54,7 +54,8 @@ const FRONT: ClockAgendaForecast = {
     hourText: `${index + 1}`,
     temperature: 36 - index,
     temperatureText: `${36 - index}°`,
-    precipitationProbability: index === 13 ? 100 : 60,
+    // The peak hour is the last one, which has no label of its own.
+    precipitationProbability: index === 14 ? 100 : 60,
     precipitationKind:
       index < 7 ? ("rain" as const) : ("snow" as const),
     ...(index === 4
@@ -168,6 +169,37 @@ describe("ClockAgendaView hazards", () => {
           colorMode: "spectra6",
           width: 640,
           height: 400,
+        }),
+      ),
+    ).toBe(0)
+  })
+
+  test("the closest two stops decide, because a short forecast spaces them unevenly", () => {
+    // Seven hours label hours 0, 2, 3, 5, and 6: some stops are neighbors.
+    const buildSevenHours = (
+      precipitationProbability: number,
+    ) => ({
+      ...FRONT,
+      hours: FRONT.hours.slice(0, 7).map((hour) => ({
+        ...hour,
+        precipitationProbability,
+      })),
+    })
+    expect(
+      countChanceMarks(
+        drawPanel({
+          colorMode: "spectra6",
+          forecast: buildSevenHours(60),
+        }),
+      ),
+    ).toBe(0)
+    expect(
+      countChanceMarks(
+        drawPanel({
+          colorMode: "grayscale4",
+          width: 640,
+          height: 400,
+          forecast: buildSevenHours(100),
         }),
       ),
     ).toBe(0)

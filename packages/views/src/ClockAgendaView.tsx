@@ -98,8 +98,8 @@ const EVENT_LINE_HEIGHT = 1.1
 /** The agenda box's border, in px. A hairline at 1 px breaks up in a dither. */
 const AGENDA_BOX_BORDER_WIDTH = 2
 
-/** The width a bold digit or percent sign takes, in em of its font. */
-const BOLD_DIGIT_ADVANCE_RATIO = 0.62
+/** The width each character of a bold "100%" takes, in em of its font. */
+const BOLD_DIGIT_ADVANCE_RATIO = 0.67
 
 /** The large event-time column, in em of the row's font. */
 const EVENT_TIME_COLUMN_EM = 3.4
@@ -446,12 +446,20 @@ export const ClockAgendaView = ({
     const labelBoxWidth = 64
     // A chance label carries its kind's mark only when the widest one fits
     // between two stops; a squeezed mark is an unreadable sliver.
-    const labelStopSpacing =
-      labeledIndices.length > 1
-        ? stepX *
-          ((labeledIndices[1] ?? 0) -
-            (labeledIndices[0] ?? 0))
-        : svgWidth
+    // Stops are not evenly spaced on a short forecast, so the closest pair
+    // decides.
+    const labelStopSpacing = labeledIndices
+      .slice(1)
+      .reduce<number>(
+        (closest, stopIndex, pairIndex) =>
+          Math.min(
+            closest,
+            stepX *
+              (stopIndex -
+                (labeledIndices[pairIndex] ?? 0)),
+          ),
+        svgWidth,
+      )
     const rainMarkGap = 2
     const widestRainLabelLength = labeledIndices.reduce(
       (widest, index) =>
