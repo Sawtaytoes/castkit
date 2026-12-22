@@ -41,6 +41,11 @@ const pcAudioFields = {
    * profile is reset, while the label stays what the person chose.
    */
   inputDeviceLabel: z.string().min(1).max(200).nullable(),
+  /**
+   * Whether to mute this computer's own speakers while sending system audio
+   * (Windows only). Off by default so speakers keep playing as before.
+   */
+  isLocalSpeakersMuted: z.boolean(),
 }
 
 const pcAudioSettingsSchema = z.object({
@@ -50,6 +55,8 @@ const pcAudioSettingsSchema = z.object({
   streamName: pcAudioFields.streamName.default("CastKit"),
   inputDeviceLabel:
     pcAudioFields.inputDeviceLabel.default(null),
+  isLocalSpeakersMuted:
+    pcAudioFields.isLocalSpeakersMuted.default(false),
 })
 
 const pcAudioChangeSchema = z
@@ -121,6 +128,41 @@ export const canCaptureSystemAudio = (
   platform: NodeJS.Platform,
 ) => platform === "win32"
 
+/**
+ * Whether CastKit can mute this computer's speakers while sending. Electron's
+ * `loopbackWithMute` applies only to Windows system-audio loopback
+ * ("Everything this computer plays"), not to input devices such as a virtual
+ * cable or microphone.
+ */
+export const canMuteLocalSpeakers = ({
+  platform,
+  inputDeviceLabel,
+}: {
+  platform: NodeJS.Platform
+  inputDeviceLabel: string | null
+}) =>
+  canCaptureSystemAudio(platform) &&
+  inputDeviceLabel === null
+
+/** The Electron display-media loopback mode for system-audio capture. */
+export const resolveSystemAudioLoopbackMode = ({
+  platform,
+  settings,
+}: {
+  platform: NodeJS.Platform
+  settings: Pick<
+    PcAudioSettings,
+    "inputDeviceLabel" | "isLocalSpeakersMuted"
+  >
+}) =>
+  settings.isLocalSpeakersMuted &&
+  canMuteLocalSpeakers({
+    platform,
+    inputDeviceLabel: settings.inputDeviceLabel,
+  })
+    ? ("loopbackWithMute" as const)
+    : ("loopback" as const)
+
 /** What sending this computer's audio is doing now, for the settings page and the tray. */
 export type PcAudioStatus =
   | { kind: "off" }
@@ -129,6 +171,7 @@ export type PcAudioStatus =
       kind: "sending"
       sourceLabel: string
       destination: string
+      isLocalSpeakersMuted: boolean
     }
   | { kind: "failed"; message: string }
 
@@ -142,7 +185,9 @@ export const describePcAudioStatus = (
     case "starting":
       return "Starting the audio capture…"
     case "sending":
-      return `Sending ${status.sourceLabel} to ${status.destination}.`
+      return status.isLocalSpeakersMuted
+        ? `Sending ${status.sourceLabel} to ${status.destination} (this computer's speakers muted).`
+        : `Sending ${status.sourceLabel} to ${status.destination}.`
     case "failed":
       return `Not sending: ${status.message} CastKit tries again every 5 seconds.`
   }

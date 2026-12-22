@@ -183,10 +183,16 @@ and nothing is captured or sent while it is off.
 
 The audio goes as a [VBAN](https://vb-audio.com/Voicemeeter/vban.htm) stream
 (16-bit PCM, 48 kHz, stereo) to Music Assistant's **VBAN Receiver** plugin.
-This computer's own speakers keep playing as before; the room plays the same
-audio about 1 to 2 seconds later, because Music Assistant buffers it. That
-delay makes it a fit for music and video sound in another room, not for
-games or for lip-sync in the same room.
+By default, this computer's own speakers keep playing as before; on Windows,
+when capturing everything this computer plays, you can also choose **Mute**
+in the settings window or **Mute this computer's speakers while sending** in
+the tray menu. Chromium mutes the default Windows output for the duration of the capture and restores its previous mute state when
+sending stops, fails, or CastKit quits. Some Windows audio drivers apply
+output mute upstream of the loopback tap and silence the sent stream as
+well; if the room goes quiet, switch back to **Speakers on**. The room
+plays the same audio about 1 to 2 seconds later, because Music Assistant
+buffers it. That delay makes it a fit for music and video sound in another
+room, not for games or for lip-sync in the same room.
 
 1. In the settings window, under **Send this computer's audio**, open **Where
    to send, and what to capture**. Enter the address of the computer that runs

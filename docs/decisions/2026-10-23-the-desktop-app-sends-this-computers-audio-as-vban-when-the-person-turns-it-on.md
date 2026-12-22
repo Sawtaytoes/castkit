@@ -4,7 +4,7 @@ Status: Accepted
 Date: 2026-10-23
 Type: Product
 Supersedes: None
-Superseded by: None
+Superseded by: Partially updated by [the desktop app lets the person keep or mute local speakers while sending audio](2026-12-22-the-desktop-app-lets-the-person-keep-or-mute-local-speakers-while-sending-audio.md)
 
 ## Decision
 
