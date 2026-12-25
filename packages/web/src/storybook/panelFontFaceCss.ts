@@ -1,5 +1,7 @@
 import boldFontUrl from "@castkit/render/assets/fonts/AtkinsonHyperlegible-Bold.ttf?url"
 import regularFontUrl from "@castkit/render/assets/fonts/AtkinsonHyperlegible-Regular.ttf?url"
+import emojiBoldFontUrl from "@castkit/render/assets/fonts/NotoEmoji-Bold.ttf?url"
+import emojiRegularFontUrl from "@castkit/render/assets/fonts/NotoEmoji-Regular.ttf?url"
 import japaneseBoldFontUrl from "@castkit/render/assets/fonts/NotoSansJP-Bold.ttf?url"
 import japaneseRegularFontUrl from "@castkit/render/assets/fonts/NotoSansJP-Regular.ttf?url"
 
@@ -14,7 +16,7 @@ import japaneseRegularFontUrl from "@castkit/render/assets/fonts/NotoSansJP-Regu
  * everywhere. `fitText` also calibrates its average-advance constant against
  * Atkinson, so a fallback font mismeasures every overflow decision.
  *
- * Regular (400) and Bold (700) panel and Japanese fallback faces mirror the
+ * Regular (400) and Bold (700) panel, Japanese and emoji fallback faces mirror the
  * Chromium engine. Japanese must work without system fonts or network access
  * in the finished image, including the foreignObject rasterizer.
  */
@@ -57,6 +59,16 @@ export const PANEL_FONT_FACE_URL_CSS = [
     source: japaneseBoldFontUrl,
     weight: 700,
     family: "Noto Sans JP",
+  }),
+  buildFontFaceRule({
+    source: emojiRegularFontUrl,
+    weight: 400,
+    family: "Noto Emoji",
+  }),
+  buildFontFaceRule({
+    source: emojiBoldFontUrl,
+    weight: 700,
+    family: "Noto Emoji",
   }),
 ].join("\n")
 
@@ -101,12 +113,16 @@ export const loadPanelFontFaceDataUriCss = async () => {
     readAsDataUri(boldFontUrl),
     readAsDataUri(japaneseRegularFontUrl),
     readAsDataUri(japaneseBoldFontUrl),
+    readAsDataUri(emojiRegularFontUrl),
+    readAsDataUri(emojiBoldFontUrl),
   ]).then(
     async ([
       regularDataUri,
       boldDataUri,
       japaneseRegularDataUri,
       japaneseBoldDataUri,
+      emojiRegularDataUri,
+      emojiBoldDataUri,
     ]) => {
       // Embedded SVG fonts decode asynchronously even after the live DOM's
       // URL-backed fonts are ready. Preload these exact data URLs before the
@@ -131,6 +147,16 @@ export const loadPanelFontFaceDataUriCss = async () => {
           {
             source: japaneseBoldDataUri,
             family: "Noto Sans JP",
+            weight: "700",
+          },
+          {
+            source: emojiRegularDataUri,
+            family: "Noto Emoji",
+            weight: "400",
+          },
+          {
+            source: emojiBoldDataUri,
+            family: "Noto Emoji",
             weight: "700",
           },
         ].map(async ({ source, family, weight }) => {
@@ -160,6 +186,16 @@ export const loadPanelFontFaceDataUriCss = async () => {
           source: japaneseBoldDataUri,
           weight: 700,
           family: "Noto Sans JP",
+        }),
+        buildFontFaceRule({
+          source: emojiRegularDataUri,
+          weight: 400,
+          family: "Noto Emoji",
+        }),
+        buildFontFaceRule({
+          source: emojiBoldDataUri,
+          weight: 700,
+          family: "Noto Emoji",
         }),
       ].join("\n")
     },

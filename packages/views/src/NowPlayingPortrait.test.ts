@@ -206,9 +206,12 @@ describe("NowPlayingDashboard on a portrait panel", () => {
     expect(rules).toHaveLength(
       getToneRoles({ colorMode }).rule === null ? 2 : 1,
     )
+    // The track keeps the band's own padding over and under it.
     expect(
-      Number(band?.style.height) + trackHeight,
-    ).toBeLessThan(height)
+      Number(band?.style.height) +
+        trackHeight +
+        Number(band?.style.paddingTop) * 2,
+    ).toBeLessThanOrEqual(height)
   })
 
   test("a date in another format ends inside the panel", () => {

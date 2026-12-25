@@ -31,6 +31,8 @@ describe("estimateBoldTextWidthEm", () => {
     { text: "2024", drawnWidth: 2.46 },
     { text: "ill", drawnWidth: 0.94 },
     { text: "100%", drawnWidth: 2.73 },
+    { text: "🎂🎉", drawnWidth: 2.54 },
+    { text: "❤️", drawnWidth: 1.27 },
   ])("$text is never narrower than it draws", ({
     text,
     drawnWidth,
@@ -69,6 +71,7 @@ describe("estimateLineCount", () => {
   test("a Japanese closing mark stays with the glyph before it, and spaces count", () => {
     expect(countLines("日本語の音。楽家は夜")).toBe(3)
     expect(countLines("日 本 語 の 音")).toBe(2)
+    expect(countLines("日本（WOW）語の音")).toBe(3)
   })
 
   test("a box with no width still gives a whole number", () => {

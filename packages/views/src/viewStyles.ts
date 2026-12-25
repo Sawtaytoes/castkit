@@ -25,7 +25,7 @@ import type { ViewColorMode } from "./viewProps.ts"
  * tokens here, not a typeface decision.
  */
 export const PANEL_FONT_FAMILY =
-  '"Atkinson Hyperlegible", "DejaVu Sans", "Noto Sans JP", sans-serif'
+  '"Atkinson Hyperlegible", "Noto Emoji", "DejaVu Sans", "Noto Sans JP", sans-serif'
 
 /**
  * castkit's color mode, in charcuterie's name for the same thing. `spectra6` is the
@@ -336,7 +336,7 @@ const BOLD_GLYPH_ADVANCES = [
     pattern: /[',.:;|!`l ij[\]\u00A0\u00B7]/u,
     advance: 0.33,
   },
-  { pattern: /[()\-frt{}]/u, advance: 0.38 },
+  { pattern: /[()\-\u00ADfrt{}]/u, advance: 0.38 },
   { pattern: /["*_/\\1I\u00B0]/u, advance: 0.46 },
   { pattern: /[acsvxyz~7FJLehknou<>]/u, advance: 0.57 },
   {
@@ -351,12 +351,16 @@ const BOLD_GLYPH_ADVANCES = [
     advance: 0.57,
   },
   { pattern: /[ÆæŒœ]/u, advance: 1.06 },
+  // Joiners, variation selectors, and accents take no width of their own.
+  { pattern: /[\p{Mn}\p{Cf}]/u, advance: 0 },
+  // Noto Emoji's single width.
+  { pattern: /\p{Extended_Pictographic}/u, advance: 1.28 },
   { pattern: /\p{Ll}/u, advance: 0.65 },
   { pattern: /\p{Lu}/u, advance: 0.8 },
 ] as const
 
 /** A glyph in no group, such as "%", a symbol, or a Japanese character. */
-const WIDEST_GLYPH_ADVANCE_EM = 1
+const FULL_GLYPH_ADVANCE_EM = 1
 
 /** The width of one line of bold text, in em, never narrower than it draws. */
 export const estimateBoldTextWidthEm = (text: string) =>
@@ -365,7 +369,7 @@ export const estimateBoldTextWidthEm = (text: string) =>
       total +
       (BOLD_GLYPH_ADVANCES.find(({ pattern }) =>
         pattern.test(glyph),
-      )?.advance ?? WIDEST_GLYPH_ADVANCE_EM),
+      )?.advance ?? FULL_GLYPH_ADVANCE_EM),
     0,
   )
 
@@ -380,10 +384,10 @@ const WIDE_CLOSING_MARKS =
 
 /**
  * Pieces a line may break between, each with the space before it: words, and
- * each wide glyph with the marks that cannot leave it.
+ * each wide glyph. Either keeps the Japanese marks that cannot leave it.
  */
 const BREAKABLE_PIECE_PATTERN = new RegExp(
-  `\\s*(?:[${WIDE_OPENING_MARKS}]*[${WIDE_GLYPHS}][${WIDE_CLOSING_MARKS}]*|[^\\s${WIDE_GLYPHS}]+)`,
+  `\\s*[${WIDE_OPENING_MARKS}]*(?:[${WIDE_GLYPHS}]|[^\\s${WIDE_GLYPHS}]+)[${WIDE_CLOSING_MARKS}]*`,
   "gu",
 )
 
@@ -430,7 +434,12 @@ export const estimateLineCount = ({
       // across as many as it needs. Each of those can end a glyph early.
       const brokenLineCapacityEm = Math.max(
         0.5,
-        lineCapacityEm - WIDEST_GLYPH_ADVANCE_EM,
+        lineCapacityEm -
+          Math.max(
+            ...Array.from(word).map(
+              estimateBoldTextWidthEm,
+            ),
+          ),
       )
       const linesForPiece =
         pieceWidth <= lineCapacityEm
