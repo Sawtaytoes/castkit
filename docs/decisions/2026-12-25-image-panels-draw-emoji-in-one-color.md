@@ -9,9 +9,13 @@
 ## Decision
 
 The image views draw emoji with a bundled one-color font, Noto Emoji, in the color of the
-text around them. It comes last in `PANEL_FONT_FAMILY`, after the panel face, DejaVu Sans,
-and Noto Sans JP, so no character that already had a glyph changes. Satori, the Chromium
-engine, and the Storybook previews all load the same two files.
+text around them. In `PANEL_FONT_FAMILY` it comes after the panel face and before DejaVu
+Sans. DejaVu has a few emoji but not the sequences that start with them, so in the other
+order ❤️‍🔥 drew a heart and a box. Letters, digits, plain arrows, and Japanese do not
+change; the few emoji DejaVu used to draw, such as ❤ and ☀, now match the rest. Satori, the
+Chromium engine, and the Storybook previews all load the same two files.
+
+A keycap, such as 1️⃣, still draws its digit and a box.
 
 Now Playing still strips emoji from song titles, because there they are decoration that
 uses up width. An agenda keeps them, because a person typed them into the event.
@@ -38,4 +42,4 @@ the gray and monochrome panels. Every one-color glyph stayed readable on all thr
 - [The comparison](../previews/2026-12-25-emoji-on-image-panels.png): no emoji font, color
   art, and the one-color font, on the Spectra 6, four-gray, and monochrome palettes.
 - `packages/render/src/fonts.test.ts` covers joined, flag, skin tone, and
-  variation-selector emoji, and the width of the space after an emoji.
+  variation-selector emoji, invisible characters, and the space after an emoji.
