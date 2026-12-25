@@ -338,6 +338,11 @@ Rotation turns the **finished** frame to cancel out the mount. It never re-runs
 the layout. A quarter turn does not give a landscape view of a portrait panel;
 it gives the portrait view, on its side.
 
+**A portrait layout box changes two image views.** At least 400 px wide and at
+least 1.25 times as tall as it is wide, Clock (Agenda) and Now Playing (Dashboard)
+stack their parts at full width instead of setting them side by side
+([decision](decisions/2026-12-24-a-portrait-panel-stacks-the-agenda-and-now-playing.md)).
+
 A second M5Paper hung portrait is the same panel model with a different
 installation. Nothing about the glass changed.
 

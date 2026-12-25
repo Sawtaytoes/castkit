@@ -5,11 +5,13 @@ import {
   splitClockTimeSegments,
 } from "./clockAgendaForecast.ts"
 import { NowPlayingGrayColumn } from "./NowPlayingGrayColumn.tsx"
+import { NowPlayingPortrait } from "./NowPlayingPortrait.tsx"
 import { getToneRoles } from "./toneRoles.ts"
 import type { NowPlayingViewProps } from "./viewProps.ts"
 import {
   buildPanelRootStyle,
   fitText,
+  getIsPortraitPanel,
   getPanelColors,
   READABLE_FONT_FLOOR_PX,
   resolveTypeHeight,
@@ -26,7 +28,8 @@ import {
  *
  * A landscape panel that paints a gray (the four-gray desk panel) gets
  * `NowPlayingGrayColumn` instead: art, time, and date in a gray column, and
- * the track beside it. Every other panel gets the layout below.
+ * the track beside it. A portrait panel gets `NowPlayingPortrait`, with the
+ * track under the art. Every other panel gets the layout below.
  *
  * The layout: album art beside the title/artist/album block (nudged optically
  * high so it isn't bottom-heavy), and the date + time on one footer strip,
@@ -70,6 +73,24 @@ export const NowPlayingDashboard = ({
     trimmedArtist !== ARTIST_PLACEHOLDER
   const tones = getToneRoles({ colorMode })
   const isCompactPanel = height <= COMPACT_PANEL_MAX_HEIGHT
+
+  if (getIsPortraitPanel({ width, height })) {
+    return (
+      <NowPlayingPortrait
+        width={width}
+        height={height}
+        colorMode={colorMode}
+        visibleArtist={
+          hasVisibleArtist ? trimmedArtist : ""
+        }
+        title={title}
+        album={album}
+        time={time}
+        date={date}
+        artworkDataUri={artworkDataUri}
+      />
+    )
+  }
 
   // The gray column needs a real gray to fill it and room beside it for the
   // track, so it is for landscape panels above the compact size only.

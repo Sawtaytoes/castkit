@@ -4,7 +4,7 @@
 - **Date:** 2026-12-22
 - **Type:** Product behavior / View layout
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** [A portrait panel stacks Clock (Agenda) and Now Playing](2026-12-24-a-portrait-panel-stacks-the-agenda-and-now-playing.md), for portrait panels only
 
 ## Decision
 
