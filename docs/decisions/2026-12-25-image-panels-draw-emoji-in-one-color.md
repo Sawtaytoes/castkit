@@ -11,11 +11,12 @@
 The image views draw emoji with a bundled one-color font, Noto Emoji, in the color of the
 text around them. In `PANEL_FONT_FAMILY` it comes after the panel face and before DejaVu
 Sans. DejaVu has a few emoji but not the sequences that start with them, so in the other
-order ❤️‍🔥 drew a heart and a box. Letters, digits, plain arrows, and Japanese do not
-change; the few emoji DejaVu used to draw, such as ❤ and ☀, now match the rest. Satori, the
-Chromium engine, and the Storybook previews all load the same two files.
+order ❤️‍🔥 drew a heart and a box. Letters, digits, `← ↑ → ↓`, kana, and kanji do not
+change. Symbols that are also emoji, such as ❤, ☀, ↔, ✔, and ㊗, now use the emoji font's
+shape. Satori, the Chromium engine, and the Storybook previews all load the same two files.
 
-A keycap, such as 1️⃣, still draws its digit and a box.
+A keycap, such as 1️⃣, still draws its digit and a box. An emoji newer than the
+bundled font, such as those from Unicode 16, draws a box.
 
 Now Playing still strips emoji from song titles, because there they are decoration that
 uses up width. An agenda keeps them, because a person typed them into the event.

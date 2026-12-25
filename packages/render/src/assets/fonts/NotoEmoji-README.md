@@ -35,4 +35,5 @@ Two details are deliberate:
 - **`PANEL_FONT_FAMILY` puts this font before DejaVu Sans.** DejaVu has a few emoji, such
   as ❤ and 😮, but not the sequences that start with them, so ❤️‍🔥 drew a heart and a box.
 
-Known limit: a keycap (1️⃣) draws the digit and a box, because Atkinson supplies the digit.
+Known limits: a keycap (1️⃣) draws the digit and a box, because Atkinson supplies the digit.
+An emoji newer than this font, such as those from Unicode 16, draws a box.
