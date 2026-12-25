@@ -188,52 +188,6 @@ describe("NowPlayingDashboard on a panel without a gray", () => {
   })
 })
 
-describe("NowPlayingDashboard on a portrait gray panel", () => {
-  test("keeps the art-beside-track layout, because the column needs width", () => {
-    const element = NowPlayingDashboard({
-      ...SAMPLE,
-      width: 540,
-      height: 960,
-      colorMode: "grayscale",
-    })
-
-    expect(element.type).toBe("div")
-  })
-
-  test("sizes the footer from the width, so the time stays on the panel", () => {
-    const width = 540
-    const element = NowPlayingDashboard({
-      ...SAMPLE,
-      time: "12:57PM",
-      width,
-      height: 960,
-      colorMode: "grayscale",
-    })
-    const styles = collectStyles(element)
-    const footerStyles = styles.slice(
-      styles.findLastIndex(
-        (style) => style.justifyContent === "space-between",
-      ),
-    )
-    const fontSizes = footerStyles.flatMap((style) =>
-      typeof style.fontSize === "number"
-        ? [style.fontSize]
-        : [],
-    )
-
-    expect(fontSizes).toHaveLength(3)
-    // "TUE", "Dec 22", and "12:57PM" at the 0.6 em a bold glyph can take.
-    const [pillFontSize, dateFontSize, timeFontSize] =
-      fontSizes as [number, number, number]
-    expect(
-      0.6 *
-        (3 * pillFontSize +
-          6 * dateFontSize +
-          7 * timeFontSize),
-    ).toBeLessThan(width - 2 * 58 - 40)
-  })
-})
-
 describe("NowPlayingGrayColumn at other landscape sizes", () => {
   const readColumnStyles = ({
     width,

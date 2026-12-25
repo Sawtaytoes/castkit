@@ -1,5 +1,6 @@
 # CastKit decision records
 - [2026-12-25: Image panels draw emoji in one color](2026-12-25-image-panels-draw-emoji-in-one-color.md)
+- [2026-12-24: A portrait panel stacks Clock (Agenda) and Now Playing](2026-12-24-a-portrait-panel-stacks-the-agenda-and-now-playing.md)
 - [2026-12-24: Watchy small text uses bitmap fonts, and binary dots are one solid shape](2026-12-24-watchy-small-text-uses-bitmap-fonts.md)
 - [2026-12-22: The desktop app lets the person keep or mute local speakers while sending audio](2026-12-22-the-desktop-app-lets-the-person-keep-or-mute-local-speakers-while-sending-audio.md)
 - [2026-12-22: The full music player enlarges its cover, and the queue keeps the full height](2026-12-22-the-full-music-player-enlarges-its-cover-and-the-queue-keeps-the-full-height.md)

@@ -265,3 +265,255 @@ export const countRowsThatFit = ({
     Math.floor(availableHeight / rowHeight),
   )
 }
+
+/** Below this width a stacked portrait layout has no room for its type. */
+const PORTRAIT_MIN_WIDTH = 400
+
+/** A panel must be this much taller than it is wide to stack its parts. */
+const PORTRAIT_MIN_ASPECT = 1.25
+
+/**
+ * Whether a view should stack its parts at full width instead of setting them
+ * side by side. A nearly square panel keeps the side-by-side layout, because
+ * it has no spare height to stack into.
+ */
+export const getIsPortraitPanel = ({
+  width,
+  height,
+}: {
+  width: number
+  height: number
+}) =>
+  width >= PORTRAIT_MIN_WIDTH &&
+  height >= width * PORTRAIT_MIN_ASPECT
+
+/**
+ * The length a portrait layout sizes its type and gaps from: the width, until
+ * the panel is too short for a stack that size.
+ */
+export const resolvePortraitUnit = ({
+  width,
+  height,
+}: {
+  width: number
+  height: number
+}) => Math.min(width, Math.round(height * 0.6))
+
+/** Bold text that wraps to `lineCount` lines, then ends with an ellipsis. */
+export const buildWrappingLineStyle = ({
+  fontSize,
+  letterSpacing,
+  lineHeight,
+  lineCount,
+}: {
+  fontSize: number
+  letterSpacing: number
+  lineHeight: number
+  lineCount: number
+}): CSSProperties => ({
+  // Satori and the browser both end a clamped line with an ellipsis only in
+  // the -webkit-box form, so a cut name never reads as a shorter real one.
+  display: "-webkit-box",
+  WebkitBoxOrient: "vertical",
+  WebkitLineClamp: lineCount,
+  maxWidth: "100%",
+  overflow: "hidden",
+  // A word longer than a line breaks instead of running off the panel.
+  overflowWrap: "break-word",
+  fontSize,
+  letterSpacing,
+  fontWeight: 700,
+  lineHeight,
+})
+
+/**
+ * Atkinson Hyperlegible Bold's glyph advances, in em, grouped by width and
+ * rounded up from the font file. The first pattern that matches a glyph wins.
+ * One average cannot serve both "ill" and "MOM": it cut off names in capitals.
+ */
+const BOLD_GLYPH_ADVANCES = [
+  {
+    pattern: /[',.:;|!`l ij[\]\u00A0\u00B7]/u,
+    advance: 0.33,
+  },
+  { pattern: /[()\-\u00ADfrt{}]/u, advance: 0.38 },
+  { pattern: /["*_/\\1I\u00B0]/u, advance: 0.46 },
+  { pattern: /[acsvxyz~7FJLehknou<>]/u, advance: 0.57 },
+  {
+    pattern: /[bdgpq02345689?$+=^BEPRSTZ]/u,
+    advance: 0.65,
+  },
+  { pattern: /[&ACDGHKNUVXYw]/u, advance: 0.72 },
+  { pattern: /[@#OQ]/u, advance: 0.78 },
+  { pattern: /[MWm]/u, advance: 0.89 },
+  {
+    pattern: /[\u2010-\u2013\u2018-\u201F]/u,
+    advance: 0.57,
+  },
+  { pattern: /[ÆæŒœ]/u, advance: 1.06 },
+  // Joiners, variation selectors, and accents take no width of their own.
+  { pattern: /[\p{Mn}\p{Cf}]/u, advance: 0 },
+  // Noto Emoji's single width.
+  { pattern: /\p{Extended_Pictographic}/u, advance: 1.28 },
+  { pattern: /\p{Ll}/u, advance: 0.65 },
+  { pattern: /\p{Lu}/u, advance: 0.8 },
+] as const
+
+/** A glyph in no group, such as "%", a symbol, or a Japanese character. */
+const FULL_GLYPH_ADVANCE_EM = 1
+
+/** The width of one line of bold text, in em, never narrower than it draws. */
+export const estimateBoldTextWidthEm = (text: string) =>
+  Array.from(text).reduce(
+    (total, glyph) =>
+      total +
+      (BOLD_GLYPH_ADVANCES.find(({ pattern }) =>
+        pattern.test(glyph),
+      )?.advance ?? FULL_GLYPH_ADVANCE_EM),
+    0,
+  )
+
+/** CJK, kana, and full-width forms: a line may break before each one. */
+const WIDE_GLYPHS =
+  "\\u2E80-\\u9FFF\\uAC00-\\uD7AF\\uF900-\\uFAFF\\uFF00-\\uFF60"
+
+/** Marks that stay with the glyph after them, and with the glyph before. */
+const WIDE_OPENING_MARKS = "「『（【〈《〔［"
+const WIDE_CLOSING_MARKS =
+  "、。，．・：；！？」』）】〉》〕］ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ"
+
+/**
+ * Pieces a line may break between, each with the space before it: words, and
+ * each wide glyph. Either keeps the Japanese marks that cannot leave it.
+ */
+const BREAKABLE_PIECE_PATTERN = new RegExp(
+  `\\s*[${WIDE_OPENING_MARKS}]*(?:[${WIDE_GLYPHS}]|[^\\s${WIDE_GLYPHS}]+)[${WIDE_CLOSING_MARKS}]*`,
+  "gu",
+)
+
+const splitBreakablePieces = (
+  text: string,
+): readonly string[] =>
+  text.match(BREAKABLE_PIECE_PATTERN) ?? []
+
+/**
+ * How many lines bold text wraps to, up to `maximumLineCount`, so a layout can
+ * reserve that height before it draws. The estimate runs wide: a line too many
+ * leaves a little space, and a line too few would cut off words.
+ */
+export const estimateLineCount = ({
+  text,
+  fontSize,
+  availableWidth,
+  maximumLineCount,
+}: {
+  text: string
+  fontSize: number
+  availableWidth: number
+  maximumLineCount: number
+}) => {
+  const lineCapacityEm =
+    Math.max(1, availableWidth) / Math.max(1, fontSize)
+  const { lineCount } = splitBreakablePieces(text).reduce(
+    (state, piece) => {
+      const word = piece.trimStart()
+      const pieceWidth = estimateBoldTextWidthEm(word)
+      const gapWidth =
+        state.usedWidth === 0 || word === piece
+          ? 0
+          : estimateBoldTextWidthEm(" ")
+      const widthOnLine =
+        state.usedWidth + gapWidth + pieceWidth
+      if (widthOnLine <= lineCapacityEm) {
+        return {
+          lineCount: state.lineCount,
+          usedWidth: widthOnLine,
+        }
+      }
+      // The piece starts a new line, and a word wider than a line breaks
+      // across as many as it needs. Each of those can end a glyph early.
+      const brokenLineCapacityEm = Math.max(
+        0.5,
+        lineCapacityEm -
+          Math.max(
+            ...Array.from(word).map(
+              estimateBoldTextWidthEm,
+            ),
+          ),
+      )
+      const linesForPiece =
+        pieceWidth <= lineCapacityEm
+          ? 1
+          : Math.ceil(pieceWidth / brokenLineCapacityEm)
+      return {
+        lineCount:
+          state.lineCount +
+          linesForPiece -
+          (state.usedWidth === 0 ? 1 : 0),
+        usedWidth:
+          linesForPiece === 1 ? pieceWidth : lineCapacityEm,
+      }
+    },
+    { lineCount: 1, usedWidth: 0 },
+  )
+  return Math.min(maximumLineCount, lineCount)
+}
+
+/**
+ * The largest whole font size, from `baseFontSize` down to the readable floor,
+ * at which bold text fits in `maximumLineCount` lines, and the lines it takes.
+ * It shrinks before it breaks a word in two. Text too long even at the floor
+ * keeps the floor and ends with an ellipsis.
+ */
+export const fitWrappedText = ({
+  baseFontSize,
+  minimumFontSize,
+  availableWidth,
+  text,
+  maximumLineCount,
+}: {
+  baseFontSize: number
+  minimumFontSize: number
+  availableWidth: number
+  text: string
+  maximumLineCount: number
+}) => {
+  const smallestFontSize = Math.min(
+    baseFontSize,
+    minimumFontSize,
+  )
+  const countLines = (fontSize: number) =>
+    estimateLineCount({
+      text,
+      fontSize,
+      availableWidth,
+      maximumLineCount: maximumLineCount + 1,
+    })
+  const longestWordEm = Math.max(
+    0,
+    ...splitBreakablePieces(text).map((piece) =>
+      estimateBoldTextWidthEm(piece.trimStart()),
+    ),
+  )
+  const fittingFontSizes = Array.from(
+    { length: baseFontSize - smallestFontSize + 1 },
+    (_, step) => baseFontSize - step,
+  ).filter(
+    (candidate) =>
+      countLines(candidate) <= maximumLineCount,
+  )
+  const fontSize =
+    fittingFontSizes.find(
+      (candidate) =>
+        longestWordEm * candidate <= availableWidth,
+    ) ??
+    fittingFontSizes.at(0) ??
+    smallestFontSize
+  return {
+    fontSize,
+    lineCount: Math.min(
+      maximumLineCount,
+      countLines(fontSize),
+    ),
+  }
+}

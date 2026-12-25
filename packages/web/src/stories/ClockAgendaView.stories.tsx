@@ -313,3 +313,57 @@ export const M5PaperForecast: Story = {
     </PanelFrame>
   ),
 }
+
+export const Gray4Portrait: Story = {
+  name: "Four-gray portrait (480x800) — forecast + agenda",
+  render: () => (
+    <PanelFrame
+      label="Four-gray portrait forecast"
+      width={480}
+      height={800}
+      colorMode="grayscale4"
+      zoom={1}
+    >
+      <ClockAgendaView
+        width={480}
+        height={800}
+        colorMode="grayscale4"
+        time="7:30a"
+        date="Monday, December 14"
+        weekdayShort="MON"
+        shortDate="Dec 14"
+        temperatureText="30°"
+        conditionText="Partly cloudy"
+        forecast={FORECAST_FIXTURE}
+        events={FORECAST_EVENTS}
+      />
+    </PanelFrame>
+  ),
+}
+
+export const Gray4PortraitHazards: Story = {
+  name: "Four-gray portrait (480x800) — high wind, no events",
+  render: () => (
+    <PanelFrame
+      label="Four-gray portrait forecast"
+      width={480}
+      height={800}
+      colorMode="grayscale4"
+      zoom={1}
+    >
+      <ClockAgendaView
+        width={480}
+        height={800}
+        colorMode="grayscale4"
+        time="5:10a"
+        date="Tuesday, December 22"
+        weekdayShort="TUE"
+        shortDate="Dec 22"
+        temperatureText="36°"
+        conditionText="Cloudy"
+        forecast={HAZARD_FORECAST_FIXTURE}
+        events={[]}
+      />
+    </PanelFrame>
+  ),
+}

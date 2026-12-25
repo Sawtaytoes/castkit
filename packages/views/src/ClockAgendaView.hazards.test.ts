@@ -1,5 +1,6 @@
 import { isValidElement, type ReactNode } from "react"
 import { describe, expect, test } from "vitest"
+import { expandComponent } from "./__tests__/setup/expandComponent.ts"
 import {
   type ClockAgendaForecast,
   ClockAgendaView,
@@ -8,11 +9,12 @@ import type { ViewColorMode } from "./viewProps.ts"
 
 /** Every element in the returned tree, in document order. */
 const collectElements = (
-  node: ReactNode,
+  unexpandedNode: ReactNode,
 ): readonly {
   type: unknown
   props: Record<string, unknown>
 }[] => {
+  const node = expandComponent(unexpandedNode)
   if (Array.isArray(node)) {
     return node.flatMap(collectElements)
   }
@@ -27,8 +29,9 @@ const collectElements = (
 }
 
 const collectText = (
-  node: ReactNode,
+  unexpandedNode: ReactNode,
 ): readonly string[] => {
+  const node = expandComponent(unexpandedNode)
   if (typeof node === "string") {
     return [node]
   }

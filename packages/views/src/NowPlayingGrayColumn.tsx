@@ -8,6 +8,7 @@ import { getToneRoles } from "./toneRoles.ts"
 import type { NowPlayingViewProps } from "./viewProps.ts"
 import {
   buildPanelRootStyle,
+  buildWrappingLineStyle,
   fitText,
   READABLE_FONT_FLOOR_PX,
   resolveTypeHeight,
@@ -48,32 +49,6 @@ export type NowPlayingGrayColumnProps = Omit<
 const TITLE_LINE_HEIGHT = 1.06
 const ARTIST_LINE_HEIGHT = 1.14
 const ALBUM_LINE_HEIGHT = 1.18
-
-const buildWrappingLineStyle = ({
-  fontSize,
-  letterSpacing,
-  lineHeight,
-  lineCount,
-}: {
-  fontSize: number
-  letterSpacing: number
-  lineHeight: number
-  lineCount: number
-}): CSSProperties => ({
-  // Satori and the browser both end a clamped line with an ellipsis only in
-  // the -webkit-box form, so a cut name never reads as a shorter real one.
-  display: "-webkit-box",
-  WebkitBoxOrient: "vertical",
-  WebkitLineClamp: lineCount,
-  maxWidth: "100%",
-  overflow: "hidden",
-  // A word longer than a line breaks instead of running off the panel.
-  overflowWrap: "break-word",
-  fontSize,
-  letterSpacing,
-  fontWeight: 700,
-  lineHeight,
-})
 
 /** The gray-column layout `NowPlayingDashboard` draws on landscape gray panels. */
 export const NowPlayingGrayColumn = ({

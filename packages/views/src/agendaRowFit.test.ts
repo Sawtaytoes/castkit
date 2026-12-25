@@ -1,5 +1,6 @@
 import { isValidElement, type ReactNode } from "react"
 import { describe, expect, test } from "vitest"
+import { expandComponent } from "./__tests__/setup/expandComponent.ts"
 import { AgendaView } from "./AgendaView.tsx"
 import {
   type ClockAgendaEvent,
@@ -23,8 +24,9 @@ import { countRowsThatFit } from "./viewStyles.ts"
 
 /** Every string in the returned tree, in document order. */
 const collectText = (
-  node: ReactNode,
+  unexpandedNode: ReactNode,
 ): readonly string[] => {
+  const node = expandComponent(unexpandedNode)
   if (typeof node === "string") {
     return [node]
   }
@@ -722,8 +724,9 @@ describe("ClockAgendaView forecast layout on large panels", () => {
 
   test("caps and clamps rain bar widths inside the chart when only two upcoming hours exist", () => {
     const collectSvgRects = (
-      node: ReactNode,
+      unexpandedNode: ReactNode,
     ): readonly { barX: number; barWidth: number }[] => {
+      const node = expandComponent(unexpandedNode)
       if (Array.isArray(node)) {
         return node.flatMap(collectSvgRects)
       }
