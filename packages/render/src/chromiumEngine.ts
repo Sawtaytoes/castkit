@@ -6,6 +6,7 @@ import type {
 } from "./engine.ts"
 import {
   FONT_FAMILY,
+  loadEmojiFontBytes,
   loadFontBytes,
   loadJapaneseFontBytes,
 } from "./fonts.ts"
@@ -51,10 +52,11 @@ const buildHtmlDocument = ({
 </html>`
 
 const buildFontFaceCss = async () => {
-  const [{ regularData, boldData }, japanese] =
+  const [{ regularData, boldData }, japanese, emoji] =
     await Promise.all([
       loadFontBytes(),
       loadJapaneseFontBytes(),
+      loadEmojiFontBytes(),
     ])
   const toFontFace = ({
     data,
@@ -82,6 +84,16 @@ const buildFontFaceCss = async () => {
       data: japanese.boldData,
       weight: 700,
       family: "Noto Sans JP",
+    }),
+    toFontFace({
+      data: emoji.regularData,
+      weight: 400,
+      family: "Noto Emoji",
+    }),
+    toFontFace({
+      data: emoji.boldData,
+      weight: 700,
+      family: "Noto Emoji",
     }),
   ].join("\n")
 }

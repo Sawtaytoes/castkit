@@ -72,3 +72,109 @@ test("adding Japanese fallback preserves existing Latin glyph outlines and layou
   // Exact vector equality verifies the existing panel face still wins.
   expect(withFallback).toBe(withoutFallback)
 })
+
+const emojiSamples = [
+  { name: "a plain emoji", text: "🎄" },
+  { name: "a light-colored emoji", text: "🦷" },
+  { name: "a variation selector", text: "❤️ 🏖️" },
+  { name: "a joined family", text: "👨‍👩‍👦" },
+  { name: "a flag", text: "🇺🇸" },
+  { name: "a skin tone", text: "👋🏽" },
+]
+
+test.each(
+  emojiSamples.flatMap((sample) =>
+    [400, 700].map((weight) => ({ ...sample, weight })),
+  ),
+)("$name renders offline at weight $weight without missing-font requests", async ({
+  text,
+  weight,
+}) => {
+  const fonts = await fontsPromise
+  const missingAsset = vi.fn(async () => [])
+  await satori(
+    createElement(
+      "div",
+      {
+        style: {
+          fontFamily: PANEL_FONT_FAMILY,
+          fontWeight: weight,
+          fontSize: 26,
+        },
+      },
+      `${text} Christmas dinner`,
+    ),
+    {
+      width: 400,
+      height: 40,
+      fonts,
+      loadAdditionalAsset: missingAsset,
+    },
+  )
+  expect(missingAsset).not.toHaveBeenCalled()
+})
+
+test("an event title with an emoji asks for a missing font when Noto Emoji is absent", async () => {
+  const fonts = await fontsPromise
+  const missingAsset = vi.fn(async () => [])
+  await satori(
+    createElement(
+      "div",
+      { style: { fontFamily: PANEL_FONT_FAMILY } },
+      "🎄 Christmas dinner",
+    ),
+    {
+      width: 400,
+      height: 40,
+      fonts: fonts.filter(
+        (font) => font.name !== "Noto Emoji",
+      ),
+      loadAdditionalAsset: missingAsset,
+    },
+  )
+  expect(missingAsset).toHaveBeenCalledWith("emoji", "🎄")
+})
+
+test("the emoji faces carry no space, so the gap after an emoji stays the panel face's", async () => {
+  const fonts = await fontsPromise
+  /** Left edge of the black square that follows `text` on one line. */
+  const measureTextWidth = async (text: string) => {
+    const svg = await satori(
+      createElement(
+        "div",
+        {
+          style: {
+            display: "flex",
+            fontFamily: PANEL_FONT_FAMILY,
+            fontWeight: 700,
+            fontSize: 100,
+            whiteSpace: "pre",
+          },
+        },
+        createElement("div", null, text),
+        createElement("div", {
+          style: {
+            width: 7,
+            height: 7,
+            backgroundColor: "#010203",
+          },
+        }),
+      ),
+      { width: 2000, height: 200, fonts },
+    )
+    return Number(
+      svg.match(
+        /<rect x="([\d.]+)"[^>]*fill="#010203"/,
+      )?.[1],
+    )
+  }
+  const [emoji, letter, emojiSpaceLetter] =
+    await Promise.all(
+      ["🎄", "C", "🎄 C"].map(measureTextWidth),
+    )
+  // Atkinson Bold's space is 0.32 em; Noto Emoji's own is far wider.
+  const gap =
+    (emojiSpaceLetter ?? 0) - (emoji ?? 0) - (letter ?? 0)
+  expect(gap).toBeGreaterThan(20)
+  expect(gap).toBeLessThan(40)
+})

@@ -9,7 +9,7 @@ import type { Font } from "satori"
  * readability, which is exactly the ePaper-at-a-distance problem
  * (docs/research/epaper-fonts.md). DejaVu Sans ships alongside as the
  * fallback for symbols Atkinson lacks; Noto Sans JP supplies Japanese kana
- * and kanji. Satori has no system-font access — it needs
+ * and kanji; Noto Emoji supplies one-color emoji. Satori has no system-font access — it needs
  * the raw TTF bytes; Chromium gets the same faces via an embedded
  * `@font-face` (so the container needs no installed fonts).
  */
@@ -37,6 +37,11 @@ export const FONT_FILE_PATHS = {
     assetsDirectory,
     "NotoSansJP-Bold.ttf",
   ),
+  emojiRegular: join(
+    assetsDirectory,
+    "NotoEmoji-Regular.ttf",
+  ),
+  emojiBold: join(assetsDirectory, "NotoEmoji-Bold.ttf"),
   bold: join(
     assetsDirectory,
     "AtkinsonHyperlegible-Bold.ttf",
@@ -61,18 +66,28 @@ export const loadJapaneseFontBytes = async () => {
   return { regularData, boldData }
 }
 
-/** Load panel faces, symbol fallback and Japanese fallback for Satori. */
+/** Read the bundled one-color emoji faces for offline image rendering. */
+export const loadEmojiFontBytes = async () => {
+  const [regularData, boldData] = await Promise.all([
+    readFile(FONT_FILE_PATHS.emojiRegular),
+    readFile(FONT_FILE_PATHS.emojiBold),
+  ])
+  return { regularData, boldData }
+}
+
+/** Load panel faces and the symbol, Japanese and emoji fallbacks for Satori. */
 export const loadSatoriFonts = async (): Promise<
   Font[]
 > => {
   const { regularData, boldData } = await loadFontBytes()
-  const [dejaVuRegular, dejaVuBold, japanese] =
+  const [dejaVuRegular, dejaVuBold, japanese, emoji] =
     await Promise.all([
       readFile(join(assetsDirectory, "DejaVuSans.ttf")),
       readFile(
         join(assetsDirectory, "DejaVuSans-Bold.ttf"),
       ),
       loadJapaneseFontBytes(),
+      loadEmojiFontBytes(),
     ])
 
   return [
@@ -109,6 +124,18 @@ export const loadSatoriFonts = async (): Promise<
     {
       name: "Noto Sans JP",
       data: japanese.boldData,
+      weight: 700,
+      style: "normal",
+    },
+    {
+      name: "Noto Emoji",
+      data: emoji.regularData,
+      weight: 400,
+      style: "normal",
+    },
+    {
+      name: "Noto Emoji",
+      data: emoji.boldData,
       weight: 700,
       style: "normal",
     },
