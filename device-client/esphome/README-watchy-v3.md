@@ -27,6 +27,9 @@ packages:
   watchy: !include watchy-v3.yaml
 ```
 
+Copy the `components` and `fonts` folders beside the wrapper too. ESPHome resolves
+both relative to the wrapper's folder.
+
 Supply `wifi_ssid`, `wifi_password`, `ap_fallback_password`,
 `api_encryption_key`, `ota_password`, `mqtt_broker`, `mqtt_username`,
 `mqtt_password`, and `mqtt_certificate_authority` in a gitignored
@@ -165,6 +168,11 @@ time per battery wake, from application start to sleep entry; they publish on
 the next connected wake.
 
 Customize the watch face in the package's display lambda and font definitions.
+Small text uses the Helvetica Bold bitmap fonts in `fonts/`, at 18, 20, and 25 pixels.
+Each file is drawn for one size, so set no `size` for it. The files are unmodified copies of
+`helvB18.bdf` (75 dpi), `helvB14.bdf` (100 dpi), and `helvB18.bdf` (100 dpi) from the X.Org
+Adobe font packages. Each file carries its copyright and permission notice, which
+`fonts/LICENSE` repeats; keep both.
 Customize the data page in CastKit's view/channel editor.
 
 ## Verify and restore

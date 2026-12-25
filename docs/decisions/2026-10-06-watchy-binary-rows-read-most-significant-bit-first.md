@@ -4,7 +4,7 @@
 **Date:** 2026-10-06
 **Type:** Presentation / owner choice
 **Supersedes:** [Compact binary grid](2026-10-06-watchy-binary-grid-is-compact.md), binary layout only
-**Superseded by:** None
+**Superseded by:** [Bitmap fonts and solid dots](2026-12-24-watchy-small-text-uses-bitmap-fonts.md), circle size, spacing, and position only
 
 ## Decision
 

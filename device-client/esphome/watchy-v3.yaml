@@ -497,20 +497,18 @@ spi:
   mosi_pin: GPIO48
 
 font:
-  - file:
-      type: gfonts
-      family: Roboto
-      weight: 900
-    id: agenda_time_font
-    size: 26
-    glyphs: ' 0123456789:ANTadelopwxty'
-  - file:
-      type: gfonts
-      family: Roboto
-      weight: 400
-    id: agenda_title_font
-    size: 20
-    glyphs: ' !"''%()+,-./0123456789:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+  # Bitmap fonts drawn pixel by pixel: small outline type loses strokes on a one-bit panel.
+  # Each file holds one size, so there is no size option to set.
+  # Names arrive as printable ASCII, so the two fonts that draw them hold all of it.
+  - file: fonts/helvetica-bold-20px.bdf
+    id: label_font
+    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~'
+  - file: fonts/helvetica-bold-18px.bdf
+    id: title_font
+    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~'
+  - file: fonts/helvetica-bold-25px.bdf
+    id: time_font
+    glyphs: ' ,0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
   - file:
       type: gfonts
       family: Roboto
@@ -522,31 +520,16 @@ font:
       type: gfonts
       family: Roboto
       weight: 700
-    id: label_font
-    size: 18
-    glyphs: ' !"''%()+,-./0123456789:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
-  - file:
-      type: gfonts
-      family: Roboto
-      weight: 700
-    id: date_font
-    size: 28
-    glyphs: ' ,-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
-  - file:
-      type: gfonts
-      family: Roboto
-      weight: 700
     id: period_font
     size: 22
     glyphs: 'ap'
-
   - file:
       type: gfonts
       family: Roboto
       weight: 700
-    id: clock_date_font
-    size: 20
-    glyphs: ' ,0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    id: score_small_font
+    size: 28
+    glyphs: '-0123456789'
   - file:
       type: gfonts
       family: Roboto
@@ -561,20 +544,6 @@ font:
     id: score_value_font
     size: 46
     glyphs: '-0123456789'
-  - file:
-      type: gfonts
-      family: Roboto
-      weight: 700
-    id: compact_font
-    size: 16
-    glyphs: ' !"''%()+,-./0123456789:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
-  - file:
-      type: gfonts
-      family: Roboto
-      weight: 400
-    id: next_title_font
-    size: 18
-    glyphs: ' !"''%()+,-./0123456789:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 
 # Data and page choices survive deep sleep in RTC FAST SRAM, never NVS.
 globals:
@@ -1105,19 +1074,20 @@ display:
       }
       if (id(is_binary_clock)) {
         if (now.is_valid()) {
-          it.print(7, 60, id(compact_font), TextAlign::CENTER_LEFT, "h");
-          it.print(7, 95, id(compact_font), TextAlign::CENTER_LEFT, "m");
+          it.print(7, 54, id(label_font), TextAlign::CENTER_LEFT, "h");
+          it.print(7, 88, id(label_font), TextAlign::CENTER_LEFT, "m");
           const int hour = (now.hour + 11) % 12 + 1;
           for (int bit = 5; bit >= 0; bit--) {
             const int value = 1 << bit;
-            const int x = 40 + (5 - bit) * 25;
+            const int x = 40 + (5 - bit) * 26;
             if (bit == 5 || bit == 3 || bit == 1) {
-              it.printf(x, 27, id(compact_font), TextAlign::TOP_CENTER, "%d", value);
+              it.printf(x, 20, id(label_font), TextAlign::TOP_CENTER, "%d", value);
             }
-            it.circle(x, 60, 9);
-            if (hour & value) it.filled_circle(x, 60, 8);
-            it.circle(x, 95, 9);
-            if (now.minute & value) it.filled_circle(x, 95, 8);
+            // A ring around a smaller disc leaves white specks, so draw one disc and hollow it.
+            it.filled_circle(x, 54, 10);
+            if (!(hour & value)) it.filled_circle(x, 54, 8, COLOR_OFF);
+            it.filled_circle(x, 88, 10);
+            if (!(now.minute & value)) it.filled_circle(x, 88, 8, COLOR_OFF);
           }
         } else it.print(100, 100, id(label_font), TextAlign::CENTER, "Syncing time...");
       } else if (id(is_scores_page)) {
@@ -1143,20 +1113,20 @@ display:
             const int ending_x = 8 + initial_width;
             const int available = 193 - value_width - 7 - ending_x;
             while (!ending.empty()) {
-              it.get_text_bounds(0, 0, ending.c_str(), id(compact_font), TextAlign::TOP_LEFT,
+              it.get_text_bounds(0, 0, ending.c_str(), id(label_font), TextAlign::TOP_LEFT,
                 &bounds_x, &bounds_y, &ending_width, &height);
               if (ending_width <= available) break;
               ending.pop_back();
             }
             const int y = 38 + row * 62;
             it.print(7, y, id(score_initial_font), TextAlign::CENTER_LEFT, initial.c_str());
-            it.print(ending_x, y + 9, id(compact_font), TextAlign::CENTER_LEFT, ending.c_str());
+            it.print(ending_x, y + 9, id(label_font), TextAlign::CENTER_LEFT, ending.c_str());
             // Very large totals must still fit the numeric column.
-            auto *const value_font = value_width <= 110 ? id(score_value_font) : id(date_font);
+            auto *const value_font = value_width <= 110 ? id(score_value_font) : id(score_small_font);
             it.print(193, y, value_font, TextAlign::CENTER_RIGHT, points.c_str());
           }
           if (!now.is_valid() || now.strftime("%Y-%m-%d") != scores.day)
-            it.printf(100, 182, id(compact_font), TextAlign::TOP_CENTER, "Saved %s", scores.day);
+            it.printf(100, 180, id(label_font), TextAlign::TOP_CENTER, "Saved %s", scores.day);
         }
         return;
       } else if (id(is_agenda_page)) {
@@ -1174,12 +1144,12 @@ display:
             if (index >= agenda.count) break;
             const auto &event = agenda.events[index];
             const int y = 6 + row * 88;
-            if (event.all_day) it.print(6, y, id(agenda_time_font), "All day");
+            if (event.all_day) it.print(6, y, id(time_font), "All day");
             else {
               time_t timestamp = event.start;
               struct tm local{};
               localtime_r(&timestamp, &local);
-              it.printf(6, y, id(agenda_time_font), "%d:%02d%s", (local.tm_hour + 11) % 12 + 1,
+              it.printf(6, y, id(time_font), "%d:%02d%s", (local.tm_hour + 11) % 12 + 1,
                 local.tm_min, local.tm_hour < 12 ? "a" : "p");
             }
             std::string remaining = event.summary;
@@ -1188,7 +1158,7 @@ display:
               int x, bounds_y, width, height;
               while (length > 0) {
                 const std::string candidate = remaining.substr(0, length);
-                it.get_text_bounds(0, 0, candidate.c_str(), id(agenda_title_font), TextAlign::TOP_LEFT, &x, &bounds_y, &width, &height);
+                it.get_text_bounds(0, 0, candidate.c_str(), id(title_font), TextAlign::TOP_LEFT, &x, &bounds_y, &width, &height);
                 if (width <= 188) break;
                 length--;
               }
@@ -1198,7 +1168,7 @@ display:
               }
               std::string text = remaining.substr(0, length);
               if (line == 1 && length < remaining.size() && length > 3) text = text.substr(0, length - 3) + "...";
-              it.print(6, y + 34 + line * 24, id(agenda_title_font), text.c_str());
+              it.print(6, y + 34 + line * 24, id(title_font), text.c_str());
               remaining.erase(0, length);
               while (!remaining.empty() && remaining.front() == ' ') remaining.erase(0, 1);
             }
@@ -1211,7 +1181,15 @@ display:
         const auto &timer = id(timer_cache);
         const int elapsed = watchy::elapsed_minutes(timer, now.timestamp);
         const bool countdown = timer.is_countdown && timer.goal_minutes > 0;
-        it.print(100, 32, id(label_font), TextAlign::TOP_CENTER, std::string(timer.name).substr(0, 17).c_str());
+        std::string timer_name = timer.name;
+        while (!timer_name.empty()) {
+          int bounds_x, bounds_y, name_width, name_height;
+          it.get_text_bounds(0, 0, timer_name.c_str(), id(label_font), TextAlign::TOP_LEFT,
+            &bounds_x, &bounds_y, &name_width, &name_height);
+          if (name_width <= 186) break;
+          timer_name.pop_back();
+        }
+        it.print(100, 32, id(label_font), TextAlign::TOP_CENTER, timer_name.c_str());
         it.printf(100, 57, id(clock_font), TextAlign::TOP_CENTER, "%d", watchy::timer_minutes(timer, now.timestamp));
         it.print(100, 120, id(label_font), TextAlign::TOP_CENTER, countdown ? "min left" : "min today");
         it.printf(100, 152, id(label_font), TextAlign::TOP_CENTER, "This run: %d min", elapsed);
@@ -1224,27 +1202,27 @@ display:
         int bounds_x, bounds_y, clock_width, clock_height;
         it.get_text_bounds(0, 0, clock.c_str(), id(clock_font), TextAlign::TOP_LEFT,
                            &bounds_x, &bounds_y, &clock_width, &clock_height);
-        it.print(7, 31, id(clock_font), TextAlign::TOP_LEFT, clock.c_str());
-        it.print(7 + clock_width + 4, 59, id(period_font), TextAlign::TOP_LEFT, now.hour < 12 ? "a" : "p");
-        it.strftime(7, 91, id(clock_date_font), TextAlign::TOP_LEFT, "%a, %b %d", now);
+        it.print(7, 23, id(clock_font), TextAlign::TOP_LEFT, clock.c_str());
+        it.print(7 + clock_width + 4, 51, id(period_font), TextAlign::TOP_LEFT, now.hour < 12 ? "a" : "p");
+        it.strftime(7, 84, id(time_font), TextAlign::TOP_LEFT, "%a, %b %d", now);
       } else {
         it.print(100, 75, id(label_font), TextAlign::CENTER, "Syncing time...");
       }
       if (now.is_valid() && !id(is_scores_page) && !id(is_timer_page) && !id(is_points_page)) {
         const auto &agenda = id(agenda_cache);
         const auto day = now.strftime("%Y-%m-%d");
-        const int divider_y = 120;
-        it.line(7, divider_y, 193, divider_y);
+        const int divider_y = 112;
+        it.filled_rectangle(7, divider_y, 187, 2);
         const int index = watchy::next_agenda_event(agenda, now.timestamp, day);
         if (index >= 0) {
           const auto &event = agenda.events[index];
-          it.print(7, divider_y + 14, id(compact_font), event.all_day ? "Today"
+          it.print(7, divider_y + 10, id(label_font), event.all_day ? "Today"
             : event.start <= now.timestamp ? "Now" : "Next");
           if (!event.all_day) {
             time_t timestamp = event.start;
             struct tm local{};
             localtime_r(&timestamp, &local);
-            it.printf(193, divider_y + 10, id(agenda_time_font), TextAlign::TOP_RIGHT, "%d:%02d%s",
+            it.printf(193, divider_y + 5, id(time_font), TextAlign::TOP_RIGHT, "%d:%02d%s",
               (local.tm_hour + 11) % 12 + 1, local.tm_min, local.tm_hour < 12 ? "a" : "p");
           }
           std::string remaining = event.summary;
@@ -1253,7 +1231,7 @@ display:
             int bounds_x, bounds_y, width, height;
             while (length > 0) {
               const auto candidate = remaining.substr(0, length);
-              it.get_text_bounds(0, 0, candidate.c_str(), id(next_title_font), TextAlign::TOP_LEFT,
+              it.get_text_bounds(0, 0, candidate.c_str(), id(title_font), TextAlign::TOP_LEFT,
                 &bounds_x, &bounds_y, &width, &height);
               if (width <= 186) break;
               length--;
@@ -1264,11 +1242,11 @@ display:
             }
             std::string text = remaining.substr(0, length);
             if (line == 1 && length < remaining.size() && length > 3) text = text.substr(0, length - 3) + "...";
-            it.print(7, divider_y + 37 + line * 21, id(next_title_font), text.c_str());
+            it.print(7, divider_y + 35 + line * 23, id(title_font), text.c_str());
             remaining.erase(0, length);
             while (!remaining.empty() && remaining.front() == ' ') remaining.erase(0, 1);
           }
-        } else it.print(7, divider_y + 18, id(next_title_font),
+        } else it.print(7, divider_y + 18, id(title_font),
           day != agenda.day ? "Agenda not synced" : "No more today");
       }
       if (id(battery_voltage).has_state()) {
