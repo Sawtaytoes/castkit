@@ -7,7 +7,10 @@ import {
   ClockAgendaView,
   type ClockAgendaViewProps,
 } from "./ClockAgendaView.tsx"
-import { ForecastChart } from "./ForecastChart.tsx"
+import {
+  ForecastChart,
+  getMinimumForecastChartHeight,
+} from "./ForecastChart.tsx"
 
 const collectText = (
   unexpandedNode: ReactNode,
@@ -29,7 +32,7 @@ const collectText = (
 /** The props of the chart the view draws, before the chart expands. */
 const findChart = (
   node: ReactNode,
-): { width: number; height: number } | undefined => {
+): Parameters<typeof ForecastChart>[0] | undefined => {
   if (Array.isArray(node)) {
     return node
       .map(findChart)
@@ -39,7 +42,7 @@ const findChart = (
     return undefined
   }
   if (node.type === ForecastChart) {
-    return node.props as { width: number; height: number }
+    return node.props as Parameters<typeof ForecastChart>[0]
   }
   return typeof node.type === "function"
     ? findChart(expandComponent(node))
@@ -175,5 +178,53 @@ describe("ClockAgendaView on a portrait panel", () => {
     })
     expect(findChart(node)).toBeUndefined()
     expect(getDrawnSummaries(node)).toHaveLength(8)
+  })
+
+  test.each(
+    [
+      { width: 400, height: 500 },
+      { width: 480, height: 800 },
+      { width: 540, height: 960 },
+      { width: 1200, height: 1600 },
+    ].flatMap((size) =>
+      (
+        [
+          "grayscale",
+          "grayscale4",
+          "monochrome",
+          "spectra6",
+        ] as const
+      ).flatMap((colorMode) =>
+        [0, 1, 8].map((eventCount) => ({
+          ...size,
+          colorMode,
+          eventCount,
+        })),
+      ),
+    ),
+  )("the graph has room for its labels on $width x $height in $colorMode with $eventCount events", ({
+    eventCount,
+    ...panel
+  }) => {
+    const node = drawPanel({
+      ...panel,
+      events: EVENTS.slice(0, eventCount),
+    })
+    const chart = findChart(node)
+    expect(chart).toBeDefined()
+    expect(chart?.height).toBeGreaterThanOrEqual(
+      chart
+        ? getMinimumForecastChartHeight({
+            ...chart,
+            isPrecipitationShown:
+              chart.isPrecipitationShown ?? true,
+          })
+        : 0,
+    )
+    expect(
+      getDrawnSummaries(node).length,
+    ).toBeGreaterThanOrEqual(Math.min(1, eventCount))
+    // A graph without its bars leaves the chance to the hazard line.
+    expect(collectText(node)).toContain("Rain 60%")
   })
 })

@@ -16,7 +16,10 @@ import {
   ForecastCalloutLine,
   getCalloutMarkSize,
 } from "./ForecastCalloutLine.tsx"
-import { ForecastChart } from "./ForecastChart.tsx"
+import {
+  ForecastChart,
+  getMinimumForecastChartHeight,
+} from "./ForecastChart.tsx"
 import { ForecastRangeBar } from "./ForecastRangeBar.tsx"
 import { getToneRoles } from "./toneRoles.ts"
 import {
@@ -25,6 +28,7 @@ import {
   countRowsThatFit,
   estimateLineCount,
   fitText,
+  fitWrappedText,
   READABLE_FONT_FLOOR_PX,
   resolvePortraitUnit,
 } from "./viewStyles.ts"
@@ -126,13 +130,13 @@ export const ClockAgendaPortrait = ({
   const pillWidth =
     weekdayPill === "" ? 0 : Math.ceil(pillFontSize * 3.6)
   const dateGap = weekdayPill === "" ? 0 : scale(0.025)
-  const fittedDate = fitText({
+  const dateWidth = contentWidth - pillWidth - dateGap
+  const fittedDate = fitWrappedText({
     baseFontSize: scaleType(0.085),
     minimumFontSize: readableFloor,
-    availableWidth: Math.round(
-      (contentWidth - pillWidth - dateGap) * 0.9,
-    ),
+    availableWidth: dateWidth,
     text: dateLabel,
+    maximumLineCount: 1,
   })
   const dateRowGap = scale(0.02)
   const dateRowHeight = Math.max(
@@ -155,21 +159,18 @@ export const ClockAgendaPortrait = ({
     : contentWidth
   const markSize = scale(0.135)
   const temperatureFontSize = scaleType(0.165)
-  const fittedCondition = fitText({
+  const fittedCondition = fitWrappedText({
     baseFontSize: scaleType(0.056),
     minimumFontSize: readableFloor,
     availableWidth: weatherSideWidth,
     text: conditionText,
-  })
-  const conditionLineCount = estimateLineCount({
-    text: conditionText,
-    fontSize: fittedCondition.fontSize,
-    availableWidth: weatherSideWidth,
     maximumLineCount: 2,
   })
   const conditionHeight = hasCondition
     ? Math.ceil(
-        fittedCondition.fontSize * 1.1 * conditionLineCount,
+        fittedCondition.fontSize *
+          1.1 *
+          fittedCondition.lineCount,
       )
     : 0
   const rangeFontSize = scaleType(0.046)
@@ -192,7 +193,6 @@ export const ClockAgendaPortrait = ({
     MAX_FORECAST_CHART_HOURS,
   )
   const isChartShown = chartHours.length >= 2
-  const chartMinimumHeight = isChartShown ? scale(0.36) : 0
   const chartMaximumHeight = isChartShown ? scale(0.78) : 0
 
   const headerHeight =
@@ -208,44 +208,6 @@ export const ClockAgendaPortrait = ({
     headerHeight -
     (hasWeather ? blockGap + weatherHeight : 0) -
     (isChartShown ? blockGap : 0)
-
-  // Hazards. Each is one line at full width; wind leads when only one fits,
-  // because the chart already draws what falls.
-  const precipitationSummary =
-    summarizeForecastPrecipitation(chartHours)
-  const windSummary = summarizeForecastWind(chartHours)
-  const calloutFontSize = scaleType(0.05)
-  const calloutGap = scale(0.018)
-  const calloutRowHeight =
-    calloutGap +
-    Math.max(
-      getCalloutMarkSize(calloutFontSize),
-      Math.ceil(calloutFontSize * CALLOUT_LINE_HEIGHT),
-    )
-  const visibleCallouts = [
-    ...(windSummary
-      ? [
-          {
-            key: "wind",
-            markCondition: "windy" as const,
-            ...windSummary,
-          },
-        ]
-      : []),
-    ...(precipitationSummary
-      ? [{ key: "precipitation", ...precipitationSummary }]
-      : []),
-  ].slice(
-    0,
-    countRowsThatFit({
-      availableHeight:
-        heightBelowWeather - chartMinimumHeight,
-      rowHeight: calloutRowHeight,
-    }),
-  )
-  const heightForChartAndEvents =
-    heightBelowWeather -
-    visibleCallouts.length * calloutRowHeight
 
   const eventFontSize = scaleType(0.054)
   const eventRowGap = scale(0.01)
@@ -273,6 +235,93 @@ export const ClockAgendaPortrait = ({
     })
   const agendaChromeHeight =
     blockGap + ruleThickness + eventRowGap
+  const getEventRowHeight = (event: ClockAgendaEvent) =>
+    eventRowGap +
+    eventPaddingVertical * 2 +
+    Math.ceil(
+      eventFontSize *
+        EVENT_LINE_HEIGHT *
+        getSummaryLineCount(event),
+    )
+
+  // Hazards, each one line at full width.
+  const precipitationSummary =
+    summarizeForecastPrecipitation(chartHours)
+  const windSummary = summarizeForecastWind(chartHours)
+  const calloutFontSize = scaleType(0.05)
+  const calloutGap = scale(0.018)
+  const calloutRowHeight =
+    calloutGap +
+    Math.max(
+      getCalloutMarkSize(calloutFontSize),
+      Math.ceil(calloutFontSize * CALLOUT_LINE_HEIGHT),
+    )
+  const windCallouts = windSummary
+    ? [
+        {
+          key: "wind",
+          markCondition: "windy" as const,
+          ...windSummary,
+        },
+      ]
+    : []
+  const precipitationCallouts = precipitationSummary
+    ? [{ key: "precipitation", ...precipitationSummary }]
+    : []
+
+  // The chart keeps its precipitation bars only on a panel with room for them
+  // beside every hazard line and the first event. A shorter panel says the
+  // chance in the hazard line and leaves the height to the curve.
+  const chartFontSizes = {
+    temperatureFontSize: scaleType(0.05),
+    chanceFontSize: scaleType(0.04),
+    hourFontSize: scaleType(0.044),
+  }
+  const getChartMinimumHeight = (
+    isPrecipitationShown: boolean,
+  ) =>
+    isChartShown
+      ? Math.max(
+          scale(0.36),
+          getMinimumForecastChartHeight({
+            ...chartFontSizes,
+            isPrecipitationShown,
+          }),
+        )
+      : 0
+  const firstEventHeight = events
+    .slice(0, 1)
+    .reduce(
+      (total, event) => total + getEventRowHeight(event),
+      events.length > 0 ? agendaChromeHeight : 0,
+    )
+  const isPrecipitationDrawn =
+    precipitationSummary !== undefined &&
+    heightBelowWeather -
+      (windCallouts.length + precipitationCallouts.length) *
+        calloutRowHeight -
+      firstEventHeight >=
+      getChartMinimumHeight(true)
+  const chartMinimumHeight = getChartMinimumHeight(
+    isPrecipitationDrawn,
+  )
+  // When only one line fits, it says what the chart does not draw.
+  const visibleCallouts = (
+    isPrecipitationDrawn
+      ? [...windCallouts, ...precipitationCallouts]
+      : [...precipitationCallouts, ...windCallouts]
+  ).slice(
+    0,
+    countRowsThatFit({
+      availableHeight:
+        heightBelowWeather - chartMinimumHeight,
+      rowHeight: calloutRowHeight,
+    }),
+  )
+  const heightForChartAndEvents =
+    heightBelowWeather -
+    visibleCallouts.length * calloutRowHeight
+
   const { fitting: visibleEvents, usedHeight: rowsHeight } =
     selectEventsThatFit({
       events,
@@ -280,14 +329,7 @@ export const ClockAgendaPortrait = ({
         heightForChartAndEvents -
         chartMinimumHeight -
         agendaChromeHeight,
-      getRowHeight: (event) =>
-        eventRowGap +
-        eventPaddingVertical * 2 +
-        Math.ceil(
-          eventFontSize *
-            EVENT_LINE_HEIGHT *
-            getSummaryLineCount(event),
-        ),
+      getRowHeight: getEventRowHeight,
     })
   const hasVisibleEvents = visibleEvents.length > 0
   const chartHeight = Math.max(
@@ -388,12 +430,13 @@ export const ClockAgendaPortrait = ({
         )}
         <div
           style={{
-            display: "flex",
-            fontSize: fittedDate.fontSize,
-            letterSpacing: fittedDate.letterSpacing,
-            fontWeight: 700,
-            lineHeight: 1,
-            whiteSpace: "nowrap",
+            ...buildWrappingLineStyle({
+              fontSize: fittedDate.fontSize,
+              letterSpacing: 0,
+              lineHeight: 1,
+              lineCount: 1,
+            }),
+            maxWidth: dateWidth,
             color: tones.secondaryText,
             marginLeft: dateGap,
           }}
@@ -463,10 +506,9 @@ export const ClockAgendaPortrait = ({
                 style={{
                   ...buildWrappingLineStyle({
                     fontSize: fittedCondition.fontSize,
-                    letterSpacing:
-                      fittedCondition.letterSpacing,
+                    letterSpacing: 0,
                     lineHeight: 1.1,
-                    lineCount: conditionLineCount,
+                    lineCount: fittedCondition.lineCount,
                   }),
                   color: tones.secondaryText,
                 }}
@@ -518,9 +560,8 @@ export const ClockAgendaPortrait = ({
             height={chartHeight}
             colorMode={colorMode}
             hours={chartHours}
-            temperatureFontSize={scaleType(0.05)}
-            chanceFontSize={scaleType(0.04)}
-            hourFontSize={scaleType(0.044)}
+            {...chartFontSizes}
+            isPrecipitationShown={isPrecipitationDrawn}
             isLabelKeptOffCurve
           />
         </div>

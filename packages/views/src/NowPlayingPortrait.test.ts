@@ -170,23 +170,65 @@ describe("NowPlayingDashboard on a portrait panel", () => {
       ({ style }) =>
         style.width === width && style.height !== height,
     )
-    const art = boxes.find(({ type }) => type === "img")
     const lines = boxes.filter(
       ({ style }) => style.WebkitLineClamp !== undefined,
     )
-    const trackHeight = lines.reduce(
-      (total, { style }) =>
-        total +
-        Number(style.fontSize) *
-          Number(style.lineHeight) *
-          Number(style.WebkitLineClamp) +
-        Number(style.marginTop ?? 0),
-      0,
+    const artBox = boxes.find(
+      (_, index) => boxes[index + 1]?.type === "img",
     )
-    expect(art).toBeDefined()
-    expect(lines).toHaveLength(3)
+    // The short rule over the album, and the line under a band with no gray.
+    const rules = boxes.filter(
+      ({ style, text }) =>
+        text === "" &&
+        style.backgroundColor !== undefined &&
+        style.height !== undefined &&
+        Number(style.height) <= 10,
+    )
+    const trackHeight = lines
+      .filter(({ text }) => text !== "Dec 23")
+      .concat(rules)
+      .reduce(
+        (total, { style }) =>
+          total +
+          Number(
+            style.height ??
+              Number(style.fontSize) *
+                Number(style.lineHeight) *
+                Number(style.WebkitLineClamp),
+          ) +
+          Number(style.marginTop ?? 0),
+        0,
+      )
+    expect(Number(artBox?.style.width)).toBeGreaterThan(
+      height * 0.15,
+    )
+    expect(lines).toHaveLength(4)
+    expect(rules).toHaveLength(
+      getToneRoles({ colorMode }).rule === null ? 2 : 1,
+    )
     expect(
       Number(band?.style.height) + trackHeight,
     ).toBeLessThan(height)
+  })
+
+  test("a date in another format ends inside the panel", () => {
+    const date = "Wednesday, September 30, 2026"
+    const drawnDate = collectBoxes(
+      NowPlayingDashboard({
+        ...SAMPLE,
+        date,
+        width: 480,
+        height: 800,
+        colorMode: "spectra6",
+      }),
+    ).find(
+      ({ text, style }) =>
+        text === date &&
+        style.WebkitLineClamp !== undefined,
+    )
+    expect(drawnDate?.style.WebkitLineClamp).toBe(1)
+    expect(Number(drawnDate?.style.maxWidth)).toBeLessThan(
+      436 - 180,
+    )
   })
 })

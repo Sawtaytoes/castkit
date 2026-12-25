@@ -11,10 +11,47 @@ import {
 } from "./clockAgendaForecast.ts"
 import { getToneRoles } from "./toneRoles.ts"
 import type { ViewColorMode } from "./viewProps.ts"
+import { estimateBoldTextWidthEm } from "./viewStyles.ts"
 import { WeatherMark } from "./WeatherMark.tsx"
 
 /** Clear space between the curve and the label over it, in px. */
 const TEMPERATURE_LABEL_GAP = 8
+
+/** The part of a chart's height the precipitation bars take. */
+const RAIN_TRACK_SHARE = 0.27
+
+/** The least height, in px, in which a curve still shows warmer from colder. */
+const MINIMUM_CURVE_SPAN = 24
+
+/**
+ * The shortest chart whose curve stays clear of the labels over and under it,
+ * for a layout that chooses the chart's height.
+ */
+export const getMinimumForecastChartHeight = ({
+  temperatureFontSize,
+  chanceFontSize,
+  hourFontSize,
+  isPrecipitationShown,
+}: {
+  temperatureFontSize: number
+  chanceFontSize: number
+  hourFontSize: number
+  isPrecipitationShown: boolean
+}) => {
+  const heightWithoutBars =
+    temperatureFontSize +
+    10 +
+    MINIMUM_CURVE_SPAN +
+    12 +
+    hourFontSize +
+    8
+  return isPrecipitationShown
+    ? Math.ceil(
+        (heightWithoutBars + chanceFontSize + 8) /
+          (1 - RAIN_TRACK_SHARE),
+      )
+    : heightWithoutBars
+}
 
 /**
  * The hourly forecast: a temperature curve, with bars for the chance of
@@ -29,6 +66,7 @@ export const ForecastChart = ({
   temperatureFontSize,
   chanceFontSize,
   hourFontSize,
+  isPrecipitationShown = true,
   isLabelKeptOffCurve = false,
 }: {
   width: number
@@ -39,6 +77,8 @@ export const ForecastChart = ({
   temperatureFontSize: number
   chanceFontSize: number
   hourFontSize: number
+  /** False on a panel too short for the bars under the curve. */
+  isPrecipitationShown?: boolean
   /** Set by a layout tall enough for the curve to run steep. */
   isLabelKeptOffCurve?: boolean
 }) => {
@@ -62,11 +102,12 @@ export const ForecastChart = ({
     0,
   )
   const hasRain =
+    isPrecipitationShown &&
     peakRainProbability >= RAIN_CHANCE_SHOWN_FROM
 
   const bottomAxisHeight = hourFontSize + 8
   const rainTrackHeight = hasRain
-    ? Math.round(height * 0.27)
+    ? Math.round(height * RAIN_TRACK_SHARE)
     : 0
   const trackGapHeight = hasRain ? chanceFontSize + 8 : 0
   const rainBaselineY = height - bottomAxisHeight
@@ -160,47 +201,75 @@ export const ForecastChart = ({
     ? Math.max(labelBoxWidth, markedRainLabelWidth)
     : labelBoxWidth
 
+  const getTemperatureLabelWidth = (
+    hour: ClockAgendaForecastHour | undefined,
+  ) =>
+    Math.ceil(
+      estimateBoldTextWidthEm(hour?.temperatureText ?? "") *
+        temperatureFontSize,
+    )
+  const widestTemperatureLabel = Math.max(
+    0,
+    ...labeledIndices.map((index) =>
+      getTemperatureLabelWidth(hours[index]),
+    ),
+  )
+  // Two labels that slide toward each other each get half the space between.
+  const maximumLabelSlide = Math.max(
+    0,
+    (labelStopSpacing - widestTemperatureLabel - 4) / 2,
+  )
   // On a steep curve a centered label would sit on the line, so it slides
-  // toward the side where the curve falls away. In a dip the curve rises on
-  // both sides, and the label lifts clear of it instead.
-  const getTemperatureLabelOffset = (index: number) => {
+  // toward the side where the curve falls away. It stops at the chart's edge
+  // and before the next label. In a dip the curve rises on both sides, so the
+  // label stays over its dot. A label that cannot slide clear gets a paper box
+  // over the line; the others need none, and it would nick a gentle curve.
+  const placeTemperatureLabel = (index: number) => {
     const point = chartPoints[index]
+    if (!point) {
+      return { center: 0, isOverCurve: false }
+    }
     const labelHalfWidth =
-      ((hours[index]?.temperatureText.length ?? 0) *
-        temperatureFontSize *
-        0.6) /
-      2
-    const getOverlap = (
+      getTemperatureLabelWidth(hours[index]) / 2
+    const getSlideAwayFrom = (
       neighbor: ChartPoint | undefined,
     ) => {
-      const rise =
-        point && neighbor
-          ? (point.coordinateY - neighbor.coordinateY) /
-            Math.max(1, stepX)
-          : 0
-      return {
-        rise,
-        slide:
-          rise > 0
-            ? Math.max(
-                0,
-                labelHalfWidth -
-                  TEMPERATURE_LABEL_GAP / rise,
-              )
-            : 0,
-      }
+      const rise = neighbor
+        ? (point.coordinateY - neighbor.coordinateY) /
+          Math.max(1, stepX)
+        : 0
+      return rise > 0
+        ? Math.max(
+            0,
+            labelHalfWidth - TEMPERATURE_LABEL_GAP / rise,
+          )
+        : 0
     }
-    const before = getOverlap(chartPoints[index - 1])
-    const after = getOverlap(chartPoints[index + 1])
-    return before.slide > 0 && after.slide > 0
-      ? {
-          slide: 0,
-          lift:
-            Math.max(before.rise, after.rise) *
-              labelHalfWidth -
-            TEMPERATURE_LABEL_GAP,
-        }
-      : { slide: before.slide - after.slide, lift: 0 }
+    const slideRight = getSlideAwayFrom(
+      chartPoints[index - 1],
+    )
+    const slideLeft = getSlideAwayFrom(
+      chartPoints[index + 1],
+    )
+    const isInDip = slideRight > 0 && slideLeft > 0
+    const wantedSlide = isInDip ? 0 : slideRight - slideLeft
+    const slide = Math.max(
+      -maximumLabelSlide,
+      Math.min(maximumLabelSlide, wantedSlide),
+    )
+    const center = Math.max(
+      labelHalfWidth,
+      Math.min(
+        width - labelHalfWidth,
+        point.coordinateX + slide,
+      ),
+    )
+    return {
+      center,
+      isOverCurve:
+        isInDip ||
+        center !== point.coordinateX + wantedSlide,
+    }
   }
 
   return (
@@ -228,6 +297,7 @@ export const ForecastChart = ({
             d={buildSmoothAreaPath({
               points: chartPoints,
               baselineY: tempBaselineY,
+              isOvershootLimited: isLabelKeptOffCurve,
             })}
             fill={areaFill}
           />
@@ -241,7 +311,10 @@ export const ForecastChart = ({
           strokeWidth={2}
         />
         <path
-          d={buildSmoothLinePath(chartPoints)}
+          d={buildSmoothLinePath({
+            points: chartPoints,
+            isOvershootLimited: isLabelKeptOffCurve,
+          })}
           fill="none"
           stroke={tones.ink}
           strokeWidth={4}
@@ -328,9 +401,15 @@ export const ForecastChart = ({
         if (!hour || !point) {
           return null
         }
-        const temperatureOffset = isLabelKeptOffCurve
-          ? getTemperatureLabelOffset(index)
-          : { slide: 0, lift: 0 }
+        const temperatureLabelWidth = isLabelKeptOffCurve
+          ? getTemperatureLabelWidth(hour)
+          : labelBoxWidth
+        const { center, isOverCurve } = isLabelKeptOffCurve
+          ? placeTemperatureLabel(index)
+          : {
+              center: point.coordinateX,
+              isOverCurve: false,
+            }
         const rainProbability =
           hour.precipitationProbability ?? 0
         const hasRainLabel =
@@ -350,19 +429,18 @@ export const ForecastChart = ({
                 whiteSpace: "nowrap",
                 color: tones.ink,
                 position: "absolute",
-                left:
-                  point.coordinateX -
-                  labelBoxWidth / 2 +
-                  temperatureOffset.slide,
+                left: center - temperatureLabelWidth / 2,
                 top: Math.max(
                   0,
                   point.coordinateY -
                     temperatureFontSize -
-                    TEMPERATURE_LABEL_GAP -
-                    temperatureOffset.lift,
+                    TEMPERATURE_LABEL_GAP,
                 ),
-                width: labelBoxWidth,
+                width: temperatureLabelWidth,
                 justifyContent: "center",
+                ...(isOverCurve
+                  ? { backgroundColor: tones.paper }
+                  : {}),
               }}
             >
               {hour.temperatureText}

@@ -9,6 +9,7 @@ import { getToneRoles } from "./toneRoles.ts"
 import {
   buildPanelRootStyle,
   buildWrappingLineStyle,
+  estimateBoldTextWidthEm,
   fitText,
   fitWrappedText,
   READABLE_FONT_FLOOR_PX,
@@ -72,19 +73,30 @@ export const NowPlayingPortrait = ({
   const pillPaddingVertical = Math.round(
     pillFontSize * 0.33,
   )
-  const fittedDate = fitText({
+  const pillWidth =
+    weekdayPill === "" ? 0 : Math.ceil(pillFontSize * 3.6)
+  const dateGap = weekdayPill === "" ? 0 : scale(0.022)
+  // The date takes what the time and the weekday leave of the line.
+  const dateWidth =
+    contentWidth -
+    Math.ceil(
+      estimateBoldTextWidthEm(time) * fittedTime.fontSize,
+    ) -
+    scale(0.03) -
+    pillWidth -
+    dateGap
+  const fittedDate = fitWrappedText({
     baseFontSize: scaleType(0.07),
     minimumFontSize: readableFloor,
-    availableWidth: Math.round(
-      contentWidth * (weekdayPill === "" ? 0.46 : 0.3),
-    ),
+    availableWidth: dateWidth,
     text: dateLabel,
+    maximumLineCount: 1,
   })
   const clockLineHeight = Math.max(
     fittedTime.fontSize,
     pillFontSize + pillPaddingVertical * 2,
   )
-  const clockGap = hasArtwork ? scale(0.04) : 0
+  const clockGap = scale(0.04)
 
   const titleLineMaximum = !hasArtist && !hasAlbum ? 4 : 3
   const fittedTitle = fitWrappedText({
@@ -151,20 +163,23 @@ export const NowPlayingPortrait = ({
             fittedAlbum.lineCount,
         )
       : 0)
-  const bandChromeHeight =
-    paddingVertical * 2 + clockGap + clockLineHeight
-  const artworkSide = Math.max(
-    0,
-    Math.min(
-      contentWidth,
-      Math.round(height * 0.41),
-      height - reservedTrackHeight - bandChromeHeight,
-    ),
-  )
-  const bandHeight =
-    bandChromeHeight + (hasArtwork ? artworkSide : 0)
   const dividerThickness =
     tones.rule === null ? Math.max(2, scale(0.007)) : 0
+  const clockBandHeight =
+    paddingVertical * 2 + clockLineHeight
+  const artworkSide = Math.min(
+    contentWidth,
+    Math.round(height * 0.41),
+    height -
+      reservedTrackHeight -
+      dividerThickness -
+      clockBandHeight -
+      clockGap,
+  )
+  const isArtworkShown = hasArtwork && artworkSide > 0
+  const bandHeight =
+    clockBandHeight +
+    (isArtworkShown ? artworkSide + clockGap : 0)
 
   const titleStyle: CSSProperties = {
     ...buildWrappingLineStyle({
@@ -204,7 +219,7 @@ export const NowPlayingPortrait = ({
           backgroundColor: tones.rule ?? tones.paper,
         }}
       >
-        {hasArtwork ? (
+        {isArtworkShown ? (
           <div
             style={{
               display: "flex",
@@ -299,15 +314,15 @@ export const NowPlayingPortrait = ({
             )}
             <div
               style={{
-                display: "flex",
-                fontSize: fittedDate.fontSize,
-                letterSpacing: fittedDate.letterSpacing,
-                fontWeight: 700,
-                lineHeight: 1,
-                whiteSpace: "nowrap",
+                ...buildWrappingLineStyle({
+                  fontSize: fittedDate.fontSize,
+                  letterSpacing: 0,
+                  lineHeight: 1,
+                  lineCount: 1,
+                }),
+                maxWidth: dateWidth,
                 color: tones.ink,
-                marginLeft:
-                  weekdayPill === "" ? 0 : scale(0.022),
+                marginLeft: dateGap,
               }}
             >
               {dateLabel}

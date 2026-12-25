@@ -20,16 +20,25 @@ views stack their parts at full width.
   - A summary too long for one line wraps to a second. Only rows that finish on
     the panel are drawn, and a two-line row counts as its real height.
   - Both hazard lines fit beside a full agenda. Wind still leads if only one fits.
+  - The graph keeps enough height for its curve to stay clear of its labels. A panel
+    too short for the precipitation bars as well, such as 400x500 in Spectra 6,
+    leaves them out. The precipitation hazard line then leads, so the chance is still
+    shown.
   - On a steep curve, a temperature label slides to the side where the curve falls
-    away, so the line never runs through it. Landscape graphs do not need this and
-    are unchanged.
+    away. It stops at the graph's edge and before the next label, and only a label
+    that cannot slide clear covers the line behind it. The curve does not swing past a
+    sharp turn. Landscape graphs do not need this and are unchanged.
 - **Now Playing (Dashboard):** a band across the top holds the album art over one
   line with the time, the weekday pill, and the date. The title, artist, and album
   take the paper below.
   - The band is the `rule` gray. A panel with no gray for it keeps paper and draws
     a line under the band.
   - The title takes up to three lines, or four when it is the only text, and
-    shrinks until it fits. The art gives up height to a long track.
+    shrinks until it fits, before it breaks a word in two. The art gives up height
+    to a long track.
+
+Both views count wrapped lines from the bold font's real glyph widths
+(`estimateBoldTextWidthEm`), because one average width cut off names in capitals.
 
 The landscape and portrait layouts share one graph, range bar, and hazard line
 (`ForecastChart`, `ForecastRangeBar`, and `ForecastCalloutLine`).
@@ -65,5 +74,7 @@ the album.
   [after](../images/2026-12-24-portrait-views-after.png).
 - 120 landscape frames (six sizes, four color modes, Satori) were byte-identical
   before and after the shared parts moved into their own components.
-- Tests: `ClockAgendaPortrait.test.ts`, `NowPlayingPortrait.test.ts`, and
-  `viewStyles.test.ts` in `packages/views/src`.
+- The line count was never lower than Satori's own in 3,000 random strings of
+  English and Japanese words.
+- Tests: `ClockAgendaPortrait.test.ts`, `ForecastChart.test.ts`,
+  `NowPlayingPortrait.test.ts`, and `viewStyles.test.ts` in `packages/views/src`.

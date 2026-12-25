@@ -326,16 +326,71 @@ export const buildWrappingLineStyle = ({
   lineHeight,
 })
 
-/** A bold Latin glyph's average advance, in em, on the wide side. */
-const BOLD_GLYPH_ADVANCE_EM = 0.58
+/**
+ * Atkinson Hyperlegible Bold's glyph advances, in em, grouped by width and
+ * rounded up from the font file. The first pattern that matches a glyph wins.
+ * One average cannot serve both "ill" and "MOM": it cut off names in capitals.
+ */
+const BOLD_GLYPH_ADVANCES = [
+  {
+    pattern: /[',.:;|!`l ij[\]\u00A0\u00B7]/u,
+    advance: 0.33,
+  },
+  { pattern: /[()\-frt{}]/u, advance: 0.38 },
+  { pattern: /["*_/\\1I\u00B0]/u, advance: 0.46 },
+  { pattern: /[acsvxyz~7FJLehknou<>]/u, advance: 0.57 },
+  {
+    pattern: /[bdgpq02345689?$+=^BEPRSTZ]/u,
+    advance: 0.65,
+  },
+  { pattern: /[&ACDGHKNUVXYw]/u, advance: 0.72 },
+  { pattern: /[@#OQ]/u, advance: 0.78 },
+  { pattern: /[MWm]/u, advance: 0.89 },
+  {
+    pattern: /[\u2010-\u2013\u2018-\u201F]/u,
+    advance: 0.57,
+  },
+  { pattern: /[ÆæŒœ]/u, advance: 1.06 },
+  { pattern: /\p{Ll}/u, advance: 0.65 },
+  { pattern: /\p{Lu}/u, advance: 0.8 },
+] as const
 
-/** CJK, kana, and full-width forms, which are one em wide and break anywhere. */
-const WIDE_GLYPH_PATTERN =
-  /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFF60]/u
+/** A glyph in no group, such as "%", a symbol, or a Japanese character. */
+const WIDEST_GLYPH_ADVANCE_EM = 1
 
-/** Pieces a line may break between: words, and each wide glyph on its own. */
-const BREAKABLE_PIECE_PATTERN =
-  /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFF60]|[^\s\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFF60]+/gu
+/** The width of one line of bold text, in em, never narrower than it draws. */
+export const estimateBoldTextWidthEm = (text: string) =>
+  Array.from(text).reduce(
+    (total, glyph) =>
+      total +
+      (BOLD_GLYPH_ADVANCES.find(({ pattern }) =>
+        pattern.test(glyph),
+      )?.advance ?? WIDEST_GLYPH_ADVANCE_EM),
+    0,
+  )
+
+/** CJK, kana, and full-width forms: a line may break before each one. */
+const WIDE_GLYPHS =
+  "\\u2E80-\\u9FFF\\uAC00-\\uD7AF\\uF900-\\uFAFF\\uFF00-\\uFF60"
+
+/** Marks that stay with the glyph after them, and with the glyph before. */
+const WIDE_OPENING_MARKS = "「『（【〈《〔［"
+const WIDE_CLOSING_MARKS =
+  "、。，．・：；！？」』）】〉》〕］ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ"
+
+/**
+ * Pieces a line may break between, each with the space before it: words, and
+ * each wide glyph with the marks that cannot leave it.
+ */
+const BREAKABLE_PIECE_PATTERN = new RegExp(
+  `\\s*(?:[${WIDE_OPENING_MARKS}]*[${WIDE_GLYPHS}][${WIDE_CLOSING_MARKS}]*|[^\\s${WIDE_GLYPHS}]+)`,
+  "gu",
+)
+
+const splitBreakablePieces = (
+  text: string,
+): readonly string[] =>
+  text.match(BREAKABLE_PIECE_PATTERN) ?? []
 
 /**
  * How many lines bold text wraps to, up to `maximumLineCount`, so a layout can
@@ -354,19 +409,15 @@ export const estimateLineCount = ({
   maximumLineCount: number
 }) => {
   const lineCapacityEm =
-    availableWidth / Math.max(1, fontSize)
-  const { lineCount } = (
-    text.match(BREAKABLE_PIECE_PATTERN) ?? []
-  ).reduce(
+    Math.max(1, availableWidth) / Math.max(1, fontSize)
+  const { lineCount } = splitBreakablePieces(text).reduce(
     (state, piece) => {
-      const isWide = WIDE_GLYPH_PATTERN.test(piece)
-      const pieceWidth = isWide
-        ? 1
-        : piece.length * BOLD_GLYPH_ADVANCE_EM
+      const word = piece.trimStart()
+      const pieceWidth = estimateBoldTextWidthEm(word)
       const gapWidth =
-        isWide || state.usedWidth === 0
+        state.usedWidth === 0 || word === piece
           ? 0
-          : BOLD_GLYPH_ADVANCE_EM / 2
+          : estimateBoldTextWidthEm(" ")
       const widthOnLine =
         state.usedWidth + gapWidth + pieceWidth
       if (widthOnLine <= lineCapacityEm) {
@@ -376,18 +427,22 @@ export const estimateLineCount = ({
         }
       }
       // The piece starts a new line, and a word wider than a line breaks
-      // across as many as it needs.
-      const linesForPiece = Math.max(
-        1,
-        Math.ceil(pieceWidth / lineCapacityEm),
+      // across as many as it needs. Each of those can end a glyph early.
+      const brokenLineCapacityEm = Math.max(
+        0.5,
+        lineCapacityEm - WIDEST_GLYPH_ADVANCE_EM,
       )
+      const linesForPiece =
+        pieceWidth <= lineCapacityEm
+          ? 1
+          : Math.ceil(pieceWidth / brokenLineCapacityEm)
       return {
         lineCount:
           state.lineCount +
           linesForPiece -
           (state.usedWidth === 0 ? 1 : 0),
         usedWidth:
-          pieceWidth - (linesForPiece - 1) * lineCapacityEm,
+          linesForPiece === 1 ? pieceWidth : lineCapacityEm,
       }
     },
     { lineCount: 1, usedWidth: 0 },
@@ -398,7 +453,8 @@ export const estimateLineCount = ({
 /**
  * The largest whole font size, from `baseFontSize` down to the readable floor,
  * at which bold text fits in `maximumLineCount` lines, and the lines it takes.
- * Text too long even at the floor keeps the floor and ends with an ellipsis.
+ * It shrinks before it breaks a word in two. Text too long even at the floor
+ * keeps the floor and ends with an ellipsis.
  */
 export const fitWrappedText = ({
   baseFontSize,
@@ -424,14 +480,26 @@ export const fitWrappedText = ({
       availableWidth,
       maximumLineCount: maximumLineCount + 1,
     })
+  const longestWordEm = Math.max(
+    0,
+    ...splitBreakablePieces(text).map((piece) =>
+      estimateBoldTextWidthEm(piece.trimStart()),
+    ),
+  )
+  const fittingFontSizes = Array.from(
+    { length: baseFontSize - smallestFontSize + 1 },
+    (_, step) => baseFontSize - step,
+  ).filter(
+    (candidate) =>
+      countLines(candidate) <= maximumLineCount,
+  )
   const fontSize =
-    Array.from(
-      { length: baseFontSize - smallestFontSize + 1 },
-      (_, step) => baseFontSize - step,
-    ).find(
+    fittingFontSizes.find(
       (candidate) =>
-        countLines(candidate) <= maximumLineCount,
-    ) ?? smallestFontSize
+        longestWordEm * candidate <= availableWidth,
+    ) ??
+    fittingFontSizes.at(0) ??
+    smallestFontSize
   return {
     fontSize,
     lineCount: Math.min(

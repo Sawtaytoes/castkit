@@ -256,10 +256,18 @@ export const estimateChanceLabelWidth = ({
       ),
   )
 
-/** Build a smooth Catmull-Rom cubic Bezier SVG path through plotted chart points. */
-export const buildSmoothLinePath = (
-  points: readonly ChartPoint[],
-) => {
+/**
+ * Build a smooth Catmull-Rom cubic Bezier SVG path through plotted chart
+ * points. A sharp turn swings past its own point; `isOvershootLimited` holds
+ * each segment between its two hours, for a chart tall enough to show it.
+ */
+export const buildSmoothLinePath = ({
+  points,
+  isOvershootLimited = false,
+}: {
+  points: readonly ChartPoint[]
+  isOvershootLimited?: boolean
+}) => {
   if (points.length === 0) {
     return ""
   }
@@ -282,15 +290,33 @@ export const buildSmoothLinePath = (
       const controlOneX =
         current.coordinateX +
         (next.coordinateX - previous.coordinateX) / 6
-      const controlOneY =
+      const limitToSegment = (coordinateY: number) =>
+        isOvershootLimited
+          ? Math.min(
+              Math.max(
+                current.coordinateY,
+                next.coordinateY,
+              ),
+              Math.max(
+                Math.min(
+                  current.coordinateY,
+                  next.coordinateY,
+                ),
+                coordinateY,
+              ),
+            )
+          : coordinateY
+      const controlOneY = limitToSegment(
         current.coordinateY +
-        (next.coordinateY - previous.coordinateY) / 6
+          (next.coordinateY - previous.coordinateY) / 6,
+      )
       const controlTwoX =
         next.coordinateX -
         (afterNext.coordinateX - current.coordinateX) / 6
-      const controlTwoY =
+      const controlTwoY = limitToSegment(
         next.coordinateY -
-        (afterNext.coordinateY - current.coordinateY) / 6
+          (afterNext.coordinateY - current.coordinateY) / 6,
+      )
       return `C ${controlOneX.toFixed(1)} ${controlOneY.toFixed(1)}, ${controlTwoX.toFixed(1)} ${controlTwoY.toFixed(1)}, ${next.coordinateX.toFixed(1)} ${next.coordinateY.toFixed(1)}`
     })
   return `M ${firstPoint.coordinateX.toFixed(1)} ${firstPoint.coordinateY.toFixed(1)} ${segments.join(" ")}`
@@ -300,16 +326,18 @@ export const buildSmoothLinePath = (
 export const buildSmoothAreaPath = ({
   points,
   baselineY,
+  isOvershootLimited = false,
 }: {
   points: readonly ChartPoint[]
   baselineY: number
+  isOvershootLimited?: boolean
 }) => {
   const firstPoint = points[0]
   const lastPoint = points.at(-1)
   if (!firstPoint || !lastPoint) {
     return ""
   }
-  return `${buildSmoothLinePath(points)} L ${lastPoint.coordinateX.toFixed(1)} ${baselineY.toFixed(1)} L ${firstPoint.coordinateX.toFixed(1)} ${baselineY.toFixed(1)} Z`
+  return `${buildSmoothLinePath({ points, isOvershootLimited })} L ${lastPoint.coordinateX.toFixed(1)} ${baselineY.toFixed(1)} L ${firstPoint.coordinateX.toFixed(1)} ${baselineY.toFixed(1)} Z`
 }
 
 /** The word for precipitation when no hour says what kind it is. */
