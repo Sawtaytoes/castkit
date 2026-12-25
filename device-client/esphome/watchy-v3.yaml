@@ -499,12 +499,13 @@ spi:
 font:
   # Bitmap fonts drawn pixel by pixel: small outline type loses strokes on a one-bit panel.
   # Each file holds one size, so there is no size option to set.
+  # Names arrive as printable ASCII, so the two fonts that draw them hold all of it.
   - file: fonts/helvetica-bold-20px.bdf
     id: label_font
-    glyphs: ' !"''%()+,-./0123456789:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~'
   - file: fonts/helvetica-bold-18px.bdf
     id: title_font
-    glyphs: ' !"''%()+,-./0123456789:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~'
   - file: fonts/helvetica-bold-25px.bdf
     id: time_font
     glyphs: ' ,0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
@@ -526,9 +527,9 @@ font:
       type: gfonts
       family: Roboto
       weight: 700
-    id: date_font
+    id: score_small_font
     size: 28
-    glyphs: ' ,-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    glyphs: '-0123456789'
   - file:
       type: gfonts
       family: Roboto
@@ -1121,7 +1122,7 @@ display:
             it.print(7, y, id(score_initial_font), TextAlign::CENTER_LEFT, initial.c_str());
             it.print(ending_x, y + 9, id(label_font), TextAlign::CENTER_LEFT, ending.c_str());
             // Very large totals must still fit the numeric column.
-            auto *const value_font = value_width <= 110 ? id(score_value_font) : id(date_font);
+            auto *const value_font = value_width <= 110 ? id(score_value_font) : id(score_small_font);
             it.print(193, y, value_font, TextAlign::CENTER_RIGHT, points.c_str());
           }
           if (!now.is_valid() || now.strftime("%Y-%m-%d") != scores.day)
@@ -1180,7 +1181,15 @@ display:
         const auto &timer = id(timer_cache);
         const int elapsed = watchy::elapsed_minutes(timer, now.timestamp);
         const bool countdown = timer.is_countdown && timer.goal_minutes > 0;
-        it.print(100, 32, id(label_font), TextAlign::TOP_CENTER, std::string(timer.name).substr(0, 17).c_str());
+        std::string timer_name = timer.name;
+        while (!timer_name.empty()) {
+          int bounds_x, bounds_y, name_width, name_height;
+          it.get_text_bounds(0, 0, timer_name.c_str(), id(label_font), TextAlign::TOP_LEFT,
+            &bounds_x, &bounds_y, &name_width, &name_height);
+          if (name_width <= 186) break;
+          timer_name.pop_back();
+        }
+        it.print(100, 32, id(label_font), TextAlign::TOP_CENTER, timer_name.c_str());
         it.printf(100, 57, id(clock_font), TextAlign::TOP_CENTER, "%d", watchy::timer_minutes(timer, now.timestamp));
         it.print(100, 120, id(label_font), TextAlign::TOP_CENTER, countdown ? "min left" : "min today");
         it.printf(100, 152, id(label_font), TextAlign::TOP_CENTER, "This run: %d min", elapsed);
