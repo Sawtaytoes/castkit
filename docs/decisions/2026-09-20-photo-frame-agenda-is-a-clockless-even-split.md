@@ -33,20 +33,20 @@ mat.
 
 ## Context
 
-The owner approved the split, paper rail and even ratio on the real Kitchen
-Counter display on 2026-09-14. Those records deliberately claimed no view name
+The owner approved the split, paper rail and even ratio on the Example
+ePaper display on 2026-09-14. Those records deliberately claimed no view name
 and said the view had not been built.
 
 On 2026-09-20, the owner asked to use the half-picture, half-agenda layout for
-the Kitchen display's calendar window instead of the full-width Agenda view.
-The Kitchen panel is an 800 x 480 Spectra 6 display with a measured repaint near
+the Example ePaper display's calendar window instead of the full-width Agenda view.
+That panel is an 800 x 480 Spectra 6 display with a measured repaint near
 28 seconds. Its existing no-clock rule still applies, so the shared split keeps
 the agenda's date and event times but omits the wall clock from the earlier
 layout study.
 
 ## Why
 
-The name makes both payloads explicit without creating a Kitchen-only view.
+The name makes both payloads explicit without creating a view for one display only.
 Classifying it as both a photo view and an agenda view lets the existing photo
 rotation and agenda-data refresh paths own it without a special device branch.
 
@@ -64,5 +64,5 @@ face-aware crop. Shrinking an already-composed full-panel image and applying
 
 — owner, 2026-09-20
 
-The row-fit test uses the Kitchen panel's measured 678 x 416 visible window and
+The row-fit test uses that panel's measured 678 x 416 visible window and
 confirms that all six fixture events finish inside the paper rail.

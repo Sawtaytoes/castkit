@@ -21,7 +21,7 @@ re-introduce it as a "setting" on a split view.
 Two things remain **open** and are not settled by this record:
 
 1. **The rail's background.** Paper (`surface.base`) or ink (`content.primary`)
-   with reversed text. Both are on trial on the real Example ePaper panel.
+   with reversed text. Both are on trial on the Example ePaper panel.
 2. **The split ratio.** See the measurement below — it is a finding, not yet a
    decision.
 
@@ -84,5 +84,5 @@ shipped the 62 / 38 split and shown two events out of six.
 
 Counts measured by the preview builder, which drops the least-imminent events
 rather than overflowing the glass, and confirmed on the panel itself: the
-Kitchen receiver logged `[draw] 542699B pushed in 28.9s`, matching the
+panel's receiver logged `[draw] 542699B pushed in 28.9s`, matching the
 published frame byte for byte.

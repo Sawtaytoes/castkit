@@ -7,7 +7,7 @@ import {
   resolveCropBand,
 } from "./photoCrop.ts"
 
-// The kitchen panel's visible box: 800x480 minus the mat.
+// A matted panel's visible box: 800x480 minus the mat.
 const TARGET = { targetWidth: 678, targetHeight: 416 }
 const RECT = {
   left: 100,

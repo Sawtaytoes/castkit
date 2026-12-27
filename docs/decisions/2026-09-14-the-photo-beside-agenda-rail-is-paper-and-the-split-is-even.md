@@ -33,7 +33,7 @@ On an 800 x 480 panel behind a 36 / 63 / 28 / 59 mat, that resolves to:
 
 ## Context
 
-Two frames were built for the real Example ePaper panel and published to it in
+Two frames were built for the Example ePaper panel and published to it in
 turn — same photo, same calendar, same split, background the only variable — and
 the owner read both on the glass. He chose paper.
 

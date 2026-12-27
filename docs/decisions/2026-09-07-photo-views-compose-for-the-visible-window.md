@@ -37,14 +37,14 @@ untouched.
 
 The Example ePaper display is the only unit in the house with a large mat:
 top 36, right 63, bottom 28, left 59 on an 800 x 480 panel, so 678 x 416 shows.
-Every other display is 0, or 9 to 11 px on the Living Room Mantle.
+Every other display is 0, or 9 to 11 px on the second ePaper display.
 
 The 2026-07-02 decision said photos bleed and ignore the inset, and at that time
 there was one photo view showing one photo. `Photo Frame (Duo)`
 ([2026-07-12](2026-07-12-dual-portrait-photo-layout.md)) then added a composite
 with structure — two columns and a gutter — and laid it out on the panel center.
-Through the kitchen mat the two columns read as 337 px and 333 px, and each face
-sat pushed outward toward the frame. The owner reported the kitchen display as
+Through that mat the two columns read as 337 px and 333 px, and each face
+sat pushed outward toward the frame. The owner reported that display as
 "not correct".
 
 ## Why

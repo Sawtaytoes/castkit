@@ -61,6 +61,6 @@ events itself, or an HA automation formats the agenda and pushes it over MQTT.
 
 — user request (2026-07-02). Behavior split confirmed in the same thread: the
 pHAT surfaces the next event **1 hour** before and reverts to `Clock (Weather)`
-when it starts; the kitchen Impression shows today's schedule only while the
-All-Kitchen occupancy area is occupied inside the pre-event window, then returns
+when it starts; the Impression shows today's schedule only while the
+occupancy area around it is occupied inside the pre-event window, then returns
 to Photo Frame.

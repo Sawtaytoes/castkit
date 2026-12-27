@@ -14,7 +14,7 @@
   },
   {
     "id": "inky-impression",
-    "label": "Hallway ePaper Display",
+    "label": "Second Example ePaper Display",
     "mac": "aa:bb:cc:00:00:02",
     "width": 800,
     "height": 480,
@@ -29,7 +29,7 @@
   {
     "renderer": "browser",
     "id": "media-controls",
-    "label": "Kitchen Music Controls",
+    "label": "Example Music Controls",
     "mac": "aa:bb:cc:00:00:03",
     "width": 720,
     "height": 720,

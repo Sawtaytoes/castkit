@@ -50,7 +50,7 @@ light, which is the thing that is actually true.
 
 ## Context
 
-A photo-beside-agenda layout was drawn, built for the real Example ePaper panel
+A photo-beside-agenda layout was drawn, built for the Example ePaper panel
 (800 x 480 Spectra 6) and published to it twice: once with a paper rail and the
 accent blue on the event times, once with an ink rail and reversed text. Same
 photo, same calendar, same split — the background was the only variable. The
@@ -87,7 +87,7 @@ not style.
 
 — owner, 2026-09-14, after reading both on the panel
 
-Both frames were confirmed drawn on the glass, not merely published: the Kitchen
+Both frames were confirmed drawn on the glass, not merely published: the panel's
 receiver logged `[draw] 542699B pushed in 28.9s` for the paper frame and
 `[draw] 539968B pushed in 27.5s` for the ink one, each matching the published
 frame byte for byte.

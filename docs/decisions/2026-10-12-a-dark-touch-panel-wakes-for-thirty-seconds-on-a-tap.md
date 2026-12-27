@@ -16,7 +16,7 @@ The wake level is the display's chosen backlight level rather than a second sett
 
 ## Context
 
-The Living Room panel follows the Living Room lights, so it is dark when the owner is in the room under the Office lights; a bedside panel would be dark all night. The Presto firmware dropped every touch at zero brightness, so a dark panel could not be read at all.
+The panel follows its own room's lights, so it is dark when the owner is in the room under the light of the next one; a bedside panel would be dark all night. The Presto firmware dropped every touch at zero brightness, so a dark panel could not be read at all.
 
 None of the four Prestos has a light sensor. Pimoroni's own auto-backlight example reads an add-on LTR-559 (the Multi-Sensor Stick) over the Qw/ST connector; sizing the wake and normal brightness from measured lux is a follow-up that needs that hardware.
 

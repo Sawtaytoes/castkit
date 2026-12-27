@@ -285,7 +285,7 @@ void IT8951ESensor::write_buffer_to_display(uint16_t x, uint16_t y, uint16_t w,
         // Feed the task watchdog. A full 960x540 frame is 129,600 SPI
         // transactions in this one loop, which starves the loop task long
         // enough to reboot the board: "Reason: Task wdt", crashing inside
-        // write_byte16() below write_display_slow(). Caught on the Office
+        // write_byte16() below write_display_slow(). Caught on an
         // M5Paper 2026-09-14, where it also rolled an OTA back, because the
         // crash landed before the new image was marked good.
         //

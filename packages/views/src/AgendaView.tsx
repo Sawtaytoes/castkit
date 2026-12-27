@@ -18,7 +18,7 @@ import {
  * flashing. Dropping the time makes the render valid until the agenda data
  * itself changes, so this view repaints only when Home Assistant pushes new
  * events or the view is selected. See docs/decisions/ for the record that
- * supersedes the kitchen "no clock views" rule.
+ * supersedes the "no clock views" rule.
  *
  * Because events are the content rather than a footnote under a big clock,
  * they get the panel: a date header, then the event rows at a size that reads

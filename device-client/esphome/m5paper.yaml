@@ -22,9 +22,10 @@
 substitutions:
   node_name: m5paper
   # A show-something device is a "… Display", never a "… Screen", and it names
-  # its place first. Home Assistant carries the new name through name_by_user
+  # its place first: replace "Example" with the place. Home Assistant carries the
+  # new name through name_by_user
   # already; this value reaches the panel on the next flash.
-  friendly_name: "Office M5Paper ePaper Display"
+  friendly_name: "Example M5Paper ePaper Display"
 
 esphome:
   name: ${node_name}
@@ -118,7 +119,7 @@ api:
         - it8951e.clear: m5paper_display
 
     # The same wipe, but BLACK. `it8951e.clear` can only land on white, and a
-    # light defect is invisible on white — that is exactly how the Office
+    # light defect is invisible on white — that is exactly how one
     # panel's hairline hid from its first wipe test. `fill_dark` writes the
     # constant 0x0000 over the controller's image memory and paints it with
     # GC16, so the glass shows solid black from controller memory alone.

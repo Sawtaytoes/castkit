@@ -24,6 +24,6 @@ Owner, 2026-10-11, in a private chat (its worktree ID is kept in the private pro
 
 > CastKit time display used it be much larger for the time. It's so small. Did we only fix the agenda view? The 480x480 Presto screens are so small with the time as it is
 
-- Live Living Room Display page at 480×480 measured `.ambient-time` at 81.6px before this change.
+- A live display page at 480×480 measured `.ambient-time` at 81.6px before this change.
 - Captures: `packages/slatecast/src/views/AmbientLargeClock.vrt.tsx`; before and after in `docs/images/2026-10-11-ambient-large-clock/`.
 - Fit assertions: `packages/slatecast/src/views/AmbientClockFit.test.tsx`.
