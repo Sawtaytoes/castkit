@@ -34,8 +34,7 @@ belongs to progress and status, while warnings must describe actual trouble.
 User: “\"no artwork\" is not helpful. We don't have much screen real estate”.
 User: “they're showing warnings when nothing's wrong.”
 
-Chat: T3 Code thread associated with workspace branch `t3code-3ed22b5d`
-(chat UUID unavailable).
+Source: a private chat (its worktree ID is kept in the private project notes).
 
 The source regression preserves read-error and USB alerts, plus quarantine
 reasons, while dropping neutral verdicts. The browser regression checks phase

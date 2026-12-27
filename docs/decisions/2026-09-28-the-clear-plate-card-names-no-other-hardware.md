@@ -33,7 +33,7 @@ button does the same job. The owner rejected it the same day.
 
 ## Evidence
 
-Owner, 2026-09-28 (chat `a86efc56-0324-449a-bdf7-b936102abb20`): "The 'Clear
+Owner, 2026-09-28 (a private chat; its ID is kept in the private project notes): "The 'Clear
 Plate' button is nice, but the text about the andon button is not. It is
 completely useless. If I can read the 'clear plate' on the screen, I won't be
 clicking the andon module. I'll probably just click the screen. Also, andon

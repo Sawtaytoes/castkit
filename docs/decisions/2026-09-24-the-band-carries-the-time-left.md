@@ -51,7 +51,7 @@ one. He picked this one.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-737280df`, 2026-09-24. After the empty band was
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-24. After the empty band was
 deployed:
 
 > I'm honestly thinking C might be better now actually.

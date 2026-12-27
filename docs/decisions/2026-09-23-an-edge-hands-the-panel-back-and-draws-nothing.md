@@ -49,7 +49,7 @@ finished, rather than waiting for its two-minute hold to lapse.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-737280df`, 2026-09-23:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-23:
 
 > We also need to remove the left and right side menus. Those should just switch
 > the screen to another view when doing it.

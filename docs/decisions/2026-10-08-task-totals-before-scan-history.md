@@ -22,7 +22,7 @@ One task row exposes the final count immediately. The drilldown preserves the fu
 
 ## Evidence
 
-Owner, T3 Code chat `8b967f7d-a062-4f5a-9a56-bb863ff12bca`, 2026-10-08:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-08:
 
 > I really just need the final piano count
 

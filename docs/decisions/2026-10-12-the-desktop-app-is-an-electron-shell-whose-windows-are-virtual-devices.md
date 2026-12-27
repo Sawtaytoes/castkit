@@ -31,7 +31,7 @@ Image-Viewer, another Electron app by the same maintainer, already spawns window
 
 ## Evidence
 
-Maintainer, T3 Code thread `c7860ee1-8571-4d27-9427-61518279e6d6`, 2026-10-11 and 2026-10-12:
+Maintainer, in a private chat (its ID is kept in the private project notes), 2026-10-11 and 2026-10-12:
 
 > I'd like to make a CastKit Electron app. That way, I don't have to keep doing a fullscreen mode on Chrome … And I can have separate zoom levels per view rather than one for the whole domain.
 

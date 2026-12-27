@@ -20,6 +20,6 @@ Keep the content library, output destinations, and local inspection controls und
 
 ## Evidence
 
-User request, chat `2111a4ce-1a8d-463e-a6a4-51623d26e077`, 2026-10-07:
+User request, in a private chat (its ID is kept in the private project notes), 2026-10-07:
 
 > “I don't like using text where icons make more sense.”

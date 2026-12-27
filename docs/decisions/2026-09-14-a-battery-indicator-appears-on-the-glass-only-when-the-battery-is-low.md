@@ -80,4 +80,4 @@ runs off the edge.
 The mono argument is the fleet: of the two panel models that could carry a cell
 in this house, the one that does — the M5Paper — is `color: monochrome`.
 
-Chat: T3 Code thread `a7e03562-acab-4308-ba0d-fc93531ece7f`.
+Source: a private chat (its ID is kept in the private project notes).

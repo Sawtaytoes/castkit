@@ -118,4 +118,4 @@ Owner's quote, choosing the value and asking for this record:
 
 > Let's do 216 for now. Document these variants. I might wanna look into it again
 
-Chat: `df31c4cc-d3da-4813-8172-405ace7dbf0e`
+Source: a private chat (its ID is kept in the private project notes)

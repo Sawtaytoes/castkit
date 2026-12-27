@@ -26,6 +26,6 @@ The owner asked for Linux and Mac builds on 2026-10-14. Until then the release w
 
 ## Evidence
 
-- Owner, 2026-10-14: *"Also, can we produce a Linux and Mac buiuld?"* (T3 Code thread bfbdc019-bd43-45f4-9e7e-df2c7214a3e5).
+- Owner, 2026-10-14: *"Also, can we produce a Linux and Mac buiuld?"* (a private chat; its ID is kept in the private project notes).
 - Local Linux build: `electron-forge make --platform linux --arch x64` produced `castkit_0.2.0_amd64.deb` (setuid-root `chrome-sandbox`, `/usr/bin/castkit`, a desktop entry and icon) and the `.zip`; the packaged binary started under Xvfb and created its profile.
 - The macOS build is proven by the `macos` job of the release workflow on the pull request that added it.

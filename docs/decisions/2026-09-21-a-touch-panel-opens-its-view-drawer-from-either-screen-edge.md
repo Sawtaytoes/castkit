@@ -40,4 +40,4 @@ The touch test measures the user's actual concern. A matrix value can be mathema
 
 > “I also need to make sure touch points are accurate.”
 
-Owner, T3 Code chat `t3code-31fc6ae0`, 2026-09-21.
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-21.

@@ -131,4 +131,4 @@ The fleet's own media-query reality, from `home-displays/AGENTS.md`: three
 panels run Chromium on a Pi, two run ESPHome firmware with no browser, and two
 are dumb fetchers displaying a PNG.
 
-Chat: T3 Code thread `a7e03562-acab-4308-ba0d-fc93531ece7f`.
+Source: a private chat (its ID is kept in the private project notes).

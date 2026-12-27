@@ -20,6 +20,6 @@ Put frequent content and display tasks first while keeping the content gallery i
 
 ## Evidence
 
-User request, chat `2111a4ce-1a8d-463e-a6a4-51623d26e077`, 2026-10-07:
+User request, in a private chat (its ID is kept in the private project notes), 2026-10-07:
 
 > “Views (all views would be in here too, and you can filter down to only the views you wanna see), Screens/Devices, Channels, Sources, Plugins, Access.”

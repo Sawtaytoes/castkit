@@ -20,6 +20,6 @@ The browser can hold a stream and draw frames as they arrive. A ten-second still
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-a82ba385`, 2026-09-27:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-27:
 
 > can we make it the full video stream rather than an image? the olny time you'd need it slow is when streaming images. But not right now

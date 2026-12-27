@@ -33,6 +33,6 @@ Owner: “This is too high-contrast, but we could try it. If I could swap betwee
 on the actual screen, that'd make it easier to test.” Then: “We can do a lightly
 darker black. A lot of this on the device is too light-colored, and you don't get
 enough contrast on this screen.” CastKit display review, 2026-10-20;
-chat `t3-dfa7c37f`.
+A private chat (its ID is kept in the private project notes).
 
 Extends [temporary tests and installation contrast](2026-10-20-displays-have-temporary-tests-and-installation-contrast.md).

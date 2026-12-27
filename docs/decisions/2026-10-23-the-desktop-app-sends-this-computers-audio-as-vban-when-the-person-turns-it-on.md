@@ -27,4 +27,4 @@ Music Assistant has no way to take a desktop's own audio. Its maintainers point 
 
 > "It should be something I can choose to do."
 
-Owner conversation `c7860ee1-8571-4d27-9427-61518279e6d6`, answering the proposal to add a "Send PC audio" switch to the desktop app instead of installing Voicemeeter.
+Owner in a private chat (its ID is kept in the private project notes), answering the proposal to add a "Send PC audio" switch to the desktop app instead of installing Voicemeeter.

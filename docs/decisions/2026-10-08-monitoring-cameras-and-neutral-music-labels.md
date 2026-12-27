@@ -24,7 +24,7 @@ Camera size is the purpose of monitoring. Compact supporting text and a measured
 
 ## Evidence
 
-Owner, T3 Code thread `13663723-6fe7-4a1b-9fe0-547a994e861d`, 2026-10-08:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-08:
 
 > "But the AI usage stats are next to the prints, not below"
 

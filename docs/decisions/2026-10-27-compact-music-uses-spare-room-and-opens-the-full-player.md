@@ -41,7 +41,7 @@ shrinking essential facts or introducing partial rows.
 
 ## Evidence
 
-Owner request, T3 Code chat `53de286f-368c-46c7-826d-dab227ca4474`, 2026-10-27:
+Owner request, in a private chat (its ID is kept in the private project notes), 2026-10-27:
 
 > When I click it, go to the full view with queue.
 

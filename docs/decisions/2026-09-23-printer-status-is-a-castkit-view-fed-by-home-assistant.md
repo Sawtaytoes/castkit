@@ -52,7 +52,7 @@ Stop buttons.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-737280df`, 2026-09-23:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-23:
 
 > A native CastKit view. I'm also wondering if we should do the same with
 > Rip-Deck's Kiosk view in the future. For now, make this CastKit 3D printer

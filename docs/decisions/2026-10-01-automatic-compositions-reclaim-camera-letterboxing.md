@@ -24,4 +24,4 @@ Reclaim letterboxing when it improves useful camera area while keeping supportin
 
 ## Evidence
 
-The owner requested: “Using the whole bottom area gives us more space to see the percentages left” and “ensuring priority items are first and secondary priority items are still visible.” Chat: 08aa412b-7bd8-47c5-b452-4085fc663efc. Deployment evidence and installation details are in the private household-display workspace.
+The owner requested: “Using the whole bottom area gives us more space to see the percentages left” and “ensuring priority items are first and secondary priority items are still visible.” Source: a private chat (its ID is kept in the private project notes). Deployment evidence and installation details are in the private household-display workspace.

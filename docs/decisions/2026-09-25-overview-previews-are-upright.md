@@ -24,7 +24,7 @@ Installation rotation is a delivery setting, not a requirement for the person wh
 
 ## Evidence
 
-Owner, T3 Code thread `f7996252-1b64-4f10-85c8-9feb526f3783`, 2026-09-25:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-25:
 
 > "No reason to show the view upside down."
 

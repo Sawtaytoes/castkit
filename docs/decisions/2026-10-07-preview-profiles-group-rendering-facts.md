@@ -28,7 +28,7 @@ Users compare how content renders, rather than where identical hardware is insta
 
 ## Evidence
 
-Owner in T3 Code thread `2111a4ce-1a8d-463e-a6a4-51623d26e077`: "Make this a combobox, so I can use typeahead."
+Owner in a private chat (its ID is kept in the private project notes): "Make this a combobox, so I can use typeahead."
 
 "if the settings all match other than the name" and "More than just hte resolution/scaling, we should also show how it would actually render those views on that device."
 

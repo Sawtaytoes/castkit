@@ -39,7 +39,7 @@ without keeping hidden compositions or adding a framework.
 
 ## Evidence
 
-Owner, T3 Code thread rooted at `t3-2fb5b865`:
+Owner, in a private chat (its worktree ID is kept in the private project notes):
 
 > There needs to be some sort of animation or indication of what you're doing
 

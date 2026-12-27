@@ -76,7 +76,7 @@ rather than a repair.
 
 ## Evidence
 
-- Owner, 2026-09-11 (chat `t3code/370769f1`): *"One other thing, the
+- Owner, 2026-09-11 (a private chat; its ID is kept in the private project notes): *"One other thing, the
   calendar/time/agenda/weather views don't look right. Even rotated, they're cut
   off and not rotating."* and *"Unlike other devices, this one doesn't seem to
   rotate properly."*

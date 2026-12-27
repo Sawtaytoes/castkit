@@ -24,7 +24,7 @@ The 2026-10-12 record made each partition hold "zoom, the management PIN cookie,
 
 ## Evidence
 
-Maintainer, T3 Code thread `bfbdc019-bd43-45f4-9e7e-df2c7214a3e5`, 2026-10-13:
+Maintainer, in a private chat (its ID is kept in the private project notes), 2026-10-13:
 
 > I have to type in my PIN on every display. Does it not store that for the whole Electron app rather than the one session?
 

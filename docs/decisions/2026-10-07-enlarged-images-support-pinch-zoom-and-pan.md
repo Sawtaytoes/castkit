@@ -20,6 +20,6 @@ Keep the content library, output destinations, and local inspection controls und
 
 ## Evidence
 
-User request, chat `2111a4ce-1a8d-463e-a6a4-51623d26e077`, 2026-10-07:
+User request, in a private chat (its ID is kept in the private project notes), 2026-10-07:
 
 > “I understand why we don't want that in the regular view, but when I'm light-boxing an image, that's the time to allow it.”

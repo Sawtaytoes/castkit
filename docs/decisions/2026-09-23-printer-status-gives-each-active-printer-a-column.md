@@ -48,7 +48,7 @@ part that mattered.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-737280df`, 2026-09-23:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-23:
 
 > B, but it only seems to look good with 3 printers.
 

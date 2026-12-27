@@ -24,7 +24,7 @@ A larger clock uses available space for the primary distance-reading task. Daily
 
 ## Evidence
 
-Owner, T3 Code worktree `t3code-ca380031`, 2026-10-08 (chat UUID unavailable):
+Owner, 2026-10-08, in a private chat (its worktree ID is kept in the private project notes):
 
 > I'd like the time to be a lot larger on the agenda view at 480x480 and higher.
 

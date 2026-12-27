@@ -33,7 +33,7 @@ summary presentation rules must not discard the detail data.
 
 ## Evidence
 
-Owner, 2026-10-27, chat `c04614a5-586c-460f-bbdf-b3bb9d45c4ce`:
+Owner, 2026-10-27, in a private chat (its ID is kept in the private project notes):
 
 > It's also an extremely small modal. I thought it was gonna render in-place like the points views.
 

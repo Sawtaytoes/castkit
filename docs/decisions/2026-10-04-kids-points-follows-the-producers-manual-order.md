@@ -22,4 +22,4 @@ One parent-controlled order keeps the applications consistent without collecting
 
 User, 2026-10-04: "For now, have ordering be manual." The request applies to both the points app and CastKit.
 
-Chat: b37dd6d6-cb03-45c3-813b-87820ed6262a.
+Source: a private chat (its ID is kept in the private project notes).

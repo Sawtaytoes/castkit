@@ -24,4 +24,4 @@ Navigation must remain reachable above every view, and touch behavior should fol
 
 > “I'd like to do swiping from the top, bottom, and sides.”
 
-Owner, T3 Code chat `fc07df05-c195-437a-b4f0-a2829da14443`, 2026-10-06. Regression coverage exercises all four edges above an iframe in the four browser windows and native Chromium touch routing after leaving each edge's acknowledged rectangle. Artwork transport and contact cancellation remain covered.
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-06. Regression coverage exercises all four edges above an iframe in the four browser windows and native Chromium touch routing after leaving each edge's acknowledged rectangle. Artwork transport and contact cancellation remain covered.

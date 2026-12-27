@@ -43,7 +43,7 @@ it."
 ## Evidence
 
 - Owner, 2026-09-28, with the screenshot of the single-printer view at 2560 px
-  (chat `a86efc56-0324-449a-bdf7-b936102abb20`).
+  (a private chat; its ID is kept in the private project notes).
 - Story `Views/Composed Dashboard › PrintersWide` at 2560 px shows the split;
   the same story at 1280 px stacks. Before and after in
   `docs/images/platform-printers-wide-{before,after}.png`.

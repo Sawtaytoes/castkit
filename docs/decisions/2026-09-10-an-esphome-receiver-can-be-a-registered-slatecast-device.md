@@ -28,4 +28,4 @@ The receiver remains generic, and Home Assistant continues to own view priority.
 
 > “[It] should only turn on when [the room] is on; otherwise, it should be off like other CastKit [displays].”
 
-Maintainer, 2026-09-10 remote-display integration conversation; workspace session `t3code-f475405b`.
+Maintainer, 2026-09-10 remote-display integration conversation; a private chat (its ID is kept in the private project notes).

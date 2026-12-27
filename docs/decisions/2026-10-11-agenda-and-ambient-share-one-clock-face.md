@@ -22,7 +22,7 @@ The agenda is the ambient screen with rows under it. One component means a size 
 
 ## Evidence
 
-Owner, T3 Code worktree `t3code-b04321cc`, 2026-10-11 (chat UUID unavailable), quoting the reply that only the agenda had been enlarged:
+Owner, 2026-10-11, in a private chat (its worktree ID is kept in the private project notes), quoting the reply that only the agenda had been enlarged:
 
 > The agenda and time/date/weather views should be built on the same tech with the exception that the agenda might have to push out the time depending on the screen size (like the optical ripper screen being too short). And when no agenda, it's just the regular clock/date/weather screen anyway.
 

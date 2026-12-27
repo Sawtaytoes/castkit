@@ -24,4 +24,4 @@ A plugin installation should not require deployment access. Durable package stor
 
 ## Evidence
 
-Owner, thread `a377d73f-caf1-4fa9-9e86-5d1399fe6a56`: “Also, all of these say ‘Set PIN’. We don't need that there.” “You can show a lock icon if you want somewhere.” “For ‘Add a Plugin’, is that something we can do dynamically, like download the node_module and unpack it in software or something? It should be something that doesn't require a redeploy.”
+Owner, in a private chat (its ID is kept in the private project notes): “Also, all of these say ‘Set PIN’. We don't need that there.” “You can show a lock icon if you want somewhere.” “For ‘Add a Plugin’, is that something we can do dynamically, like download the node_module and unpack it in software or something? It should be something that doesn't require a redeploy.”

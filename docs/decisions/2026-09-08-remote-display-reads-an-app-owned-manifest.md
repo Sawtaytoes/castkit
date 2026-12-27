@@ -24,4 +24,4 @@ The manifest prevents application templates and business rules from being duplic
 
 > “I like showing the touch area when clicking. Just make it a circle, not a square”
 
-Maintainer, 2026-09-08 WT32 kiosk conversation; workspace session `t3code-fdde648d`.
+Maintainer, 2026-09-08 WT32 kiosk conversation; a private chat (its ID is kept in the private project notes).

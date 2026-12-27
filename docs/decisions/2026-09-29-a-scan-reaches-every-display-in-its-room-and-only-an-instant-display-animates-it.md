@@ -85,4 +85,4 @@ that was asked for.
 > playing encoded video or anything, so it's probably just like the 'slow'
 > displays in that it shows the points scanned and the final value."
 
-— maintainer, chat 47ad405f-72af-4a77-b9bd-9ab5e36f14dc (2026-09-29)
+— maintainer, in a private chat (its ID is kept in the private project notes) (2026-09-29)

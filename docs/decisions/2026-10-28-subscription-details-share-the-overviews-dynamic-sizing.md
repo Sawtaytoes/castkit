@@ -37,7 +37,7 @@ overview rows fit.
 
 ## Evidence
 
-Owner, chat `c04614a5-586c-460f-bbdf-b3bb9d45c4ce`, confirmed the concern applies
+Owner, in a private chat (its ID is kept in the private project notes), confirmed the concern applies
 to the current display and selected “B — Larger text and bars,” with this
 clarification:
 

@@ -127,4 +127,4 @@ is a mainline ESPHome `adc` sensor and needs no vendored component.
 The first flash must compare the reported voltage against a meter before the
 percentage is trusted.
 
-Chat: T3 Code thread `a7e03562-acab-4308-ba0d-fc93531ece7f`.
+Source: a private chat (its ID is kept in the private project notes).

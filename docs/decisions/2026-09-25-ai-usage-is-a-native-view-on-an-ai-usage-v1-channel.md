@@ -50,7 +50,7 @@ which collects Claude, Codex, Grok and Cursor quota, publishes a retained
 
 ## Evidence
 
-Owner, T3 Code chat `0df5d0af-f88b-4fb6-98ac-041d30b8ee49`, 2026-09-25:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-25:
 
 > Having that as a CastKit view would be great! We already have an ai-usage app.
 

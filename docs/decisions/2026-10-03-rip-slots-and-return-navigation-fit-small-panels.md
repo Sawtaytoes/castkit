@@ -39,7 +39,7 @@ to go back.”
 User: “I don't need to know the drive name. Just the slot number is fine, and 3
 and 4 are fine, not 03 and 04.”
 
-Chat: `6b590b55-d1a5-427b-9c49-50c40c8bfc76`.
+Source: a private chat (its ID is kept in the private project notes).
 
 Chromium regressions cover a 280 × 280 panel within a larger composition, Back's
 bounds and round-trip navigation, readable slot/title/progress, and stable

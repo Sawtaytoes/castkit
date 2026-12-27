@@ -43,7 +43,7 @@ work remains primary, while optional music adapts to the room it actually receiv
 
 ## Evidence
 
-Owner, T3 Code chat `53de286f-368c-46c7-826d-dab227ca4474`:
+Owner, in a private chat (its ID is kept in the private project notes):
 
 > Fill that space if you're gonna do that.
 

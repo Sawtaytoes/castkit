@@ -39,4 +39,4 @@ policy in HA where it's automatable and visible.
 > that stuff because you added it. Just remove it. Instead, do _all_ of
 > that from automations."
 
-— maintainer, chat `4cb59eb7-5aea-4f0e-8404-f49dcd7a16e3` (2026-07-02)
+— maintainer, in a private chat (its ID is kept in the private project notes) (2026-07-02)

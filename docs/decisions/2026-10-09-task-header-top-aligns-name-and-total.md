@@ -20,7 +20,7 @@ An explicit icon stays readable regardless of button typography or installed fon
 
 ## Evidence
 
-Owner, T3 Code chat `8b967f7d-a062-4f5a-9a56-bb863ff12bca`, 2026-10-09:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-09:
 
 > We can keep it for now, but look how small that chevron is.
 

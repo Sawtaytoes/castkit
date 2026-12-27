@@ -22,7 +22,7 @@ The camera shows current print conditions and progress gives the essential statu
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-58cf7887`, 2026-10-07:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-07:
 
 > Looks good! Okay. I'm thinking that could work. It's a lower priority than the camera and progress but higher priority than the current filament and layers.
 

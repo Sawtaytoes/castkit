@@ -47,7 +47,7 @@ text, per the existing Kids Points rule.
 
 ## Evidence
 
-Owner, T3 Code worktree `t3code-e719132a`, 2026-10-13, with a photo of the desk
+Owner, in a private chat (its worktree ID is kept in the private project notes), 2026-10-13, with a photo of the desk
 monitor showing the initials-only strip:
 
 > did we really not have room for more? Also, this was hard to tell who was who

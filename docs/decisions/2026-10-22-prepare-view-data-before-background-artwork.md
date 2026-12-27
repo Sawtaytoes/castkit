@@ -37,4 +37,4 @@ Owner: "There's a lot of loading. Do we not pre-cache views or something?"
 
 Owner: "Everything is at CastKit, so we already know what pages to load."
 
-Source: T3 Code chat `8ef10dee-632c-46d3-af23-6b22ddbeb244`, 2026-10-22.
+Source: a private chat (its ID is kept in the private project notes), 2026-10-22.

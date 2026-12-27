@@ -59,7 +59,7 @@ of the band, and moved it from the printer's name to the buttons.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-737280df`, 2026-09-24:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-24:
 
 > Can I see what it'd look like if the Paused/Printing status text were
 > vertically centered? It looks really weird at such as small size aligned
