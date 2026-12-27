@@ -30,5 +30,5 @@ Weather faces on the short panel all draw the mark, in purple.
 
 ## Evidence
 
-Owner, T3 Code thread `dc89d562-8092-4862-86af-2fdc528a3504`, 2026-09-25: *"I'd like to
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-25: *"I'd like to
 make sure we also get the icons back for the weather. Those were in purple I believe."*

@@ -42,7 +42,7 @@ names visible as the card changes size.
 
 ## Evidence
 
-Owner, chat `a0d585d3-5c50-4dee-9843-5b046da597ac`, 2026-09-30:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-30:
 *“we should have sections of these views configured with priorities for resizing,
 and we resize and reorient based on the priority of information.”*
 

@@ -47,7 +47,7 @@ tells you what is printing, but it must not take space from the camera.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-58cf7887`, 2026-10-07, replying to #104's before and after
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-07, replying to #104's before and after
 screenshots:
 
 > No. Close this. it's bad. The camera should be above like so: [screenshot] . The way

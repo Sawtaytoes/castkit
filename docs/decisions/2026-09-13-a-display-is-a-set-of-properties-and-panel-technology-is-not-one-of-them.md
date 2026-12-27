@@ -123,4 +123,4 @@ The owner, opening the thread:
 > not, we need to mask off the view internally, so it doesn't render into the
 > parts you can't see.
 
-Chat: T3 Code thread `a7e03562-acab-4308-ba0d-fc93531ece7f`.
+Source: a private chat (its ID is kept in the private project notes).

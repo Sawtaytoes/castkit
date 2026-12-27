@@ -46,7 +46,7 @@ running on memory-constrained displays.
 
 ## Evidence
 
-Owner, T3 Code chat `0d419ea4-29f8-4ab7-a743-f4613e46cad5`, 2026-10-20:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-20:
 
 > Can we add a skeleton or something when loading. What happens right now, I open a new view, and it says "CastKit loading..." or maybe we show the old data and animate in the new data. Something to make it look better.
 

@@ -98,7 +98,7 @@ a tenth printer missing with nothing on the glass to say so.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-1f7ffedb`, 2026-11-22, after looking at the #361
+Owner, in a private chat (its ID is kept in the private project notes), 2026-11-22, after looking at the #361
 preview:
 
 > yes, this is good. Get another root level agent to work on it

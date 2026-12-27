@@ -158,4 +158,4 @@ having stated it: neither `NowPlayingDashboard` nor `NowPlayingPoster` renders a
 position or a duration, while the live Slatecast view renders a seek bar with a
 running position. Two halves, one unwritten rule, no way to check it.
 
-Chat: T3 Code thread `a7e03562-acab-4308-ba0d-fc93531ece7f`.
+Source: a private chat (its ID is kept in the private project notes).

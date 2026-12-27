@@ -31,4 +31,4 @@ public registry matches the public repo and lets third parties pull it.
 > "Inkcast is gonna be through GitHub, not Gitea. So the registry is the
 > public GitHub one. We'll pull from there."
 
-— maintainer, chat `901a94bc-24c1-4de7-b3cd-e9e80b9ea9d9` (2026-07-01)
+— maintainer, in a private chat (its ID is kept in the private project notes) (2026-07-01)

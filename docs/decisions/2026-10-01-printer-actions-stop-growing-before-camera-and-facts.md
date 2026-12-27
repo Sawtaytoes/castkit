@@ -32,7 +32,7 @@ the smaller action row without changing the shared Charcuterie policy.
 
 ## Evidence
 
-Owner, T3 Code chat `08aa412b-7bd8-47c5-b452-4085fc663efc`:
+Owner, in a private chat (its ID is kept in the private project notes):
 
 > It's nice they scale, but we should have a max size
 

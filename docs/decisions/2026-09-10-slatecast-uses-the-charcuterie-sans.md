@@ -34,4 +34,4 @@ is still the weight that reads from across the room.
 ## Evidence
 
 - Owner, 2026-09-10: "Btw, are we using Charcuterie fonts on these screen views?"
-- T3 Code chat `0adde1d5-e233-4c59-bf0f-4fed81fba6d7`.
+- A private chat (its ID is kept in the private project notes).

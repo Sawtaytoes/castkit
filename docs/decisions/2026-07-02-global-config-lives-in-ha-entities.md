@@ -40,4 +40,4 @@ to allow this sort of automation, and the config should be visible.
 > "it might be good to define *which* view is the idle view. … You can even
 > have a 'none' for idle if you wanna have Home Assistant always in control."
 
-— maintainer, chat `4cb59eb7-5aea-4f0e-8404-f49dcd7a16e3` (2026-07-02)
+— maintainer, in a private chat (its ID is kept in the private project notes) (2026-07-02)

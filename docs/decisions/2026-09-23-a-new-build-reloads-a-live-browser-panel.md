@@ -73,7 +73,7 @@ SSH reads the real framebuffer.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-8bac855e`, 2026-09-23:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-23:
 
 > Screen isn't correct for 3D Printers. There's a job active, and it isn't
 > showing it

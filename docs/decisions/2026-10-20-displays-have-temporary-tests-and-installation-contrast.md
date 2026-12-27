@@ -38,4 +38,4 @@ identity or an assumption about panel technology.
 
 Owner: “We should add something to CastKit assign a screen here ... Not permanently,
 just for testing.” Owner: “I wonder if we can also add a higher contrast mode for certain
-screens.” CastKit display review, 2026-10-20; chat `t3-dfa7c37f`.
+screens.” CastKit display review, 2026-10-20; a private chat (its ID is kept in the private project notes).

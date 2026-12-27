@@ -37,8 +37,8 @@ orders remain independently understandable and reviewable.
 
 ## Evidence
 
-Owner, T3 Code conversation on 2026-10-06, thread identifier unavailable; originating
-worktree `t3code-bd9f167f`:
+Owner, 2026-10-06, in a private chat (its worktree ID is kept in the private project
+notes):
 
 > It's not just resolution or aspect ratio because the physical screen size matters as well.
 

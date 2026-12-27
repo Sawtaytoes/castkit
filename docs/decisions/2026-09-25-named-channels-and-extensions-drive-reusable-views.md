@@ -26,4 +26,4 @@ Named channels avoid duplicating integration selections across displays. Separat
 
 ## Evidence
 
-Owner, thread `a377d73f-caf1-4fa9-9e86-5d1399fe6a56`: “Yes, use named channels.” “I wanna build out the whole thing we planned. Use subagents to help and speed it up.” Follow-up: “Require a management PIN.” The reviewed private architecture document is maintained in the household workspace; household configuration does not belong in this public repository.
+Owner, in a private chat (its ID is kept in the private project notes): “Yes, use named channels.” “I wanna build out the whole thing we planned. Use subagents to help and speed it up.” Follow-up: “Require a management PIN.” The reviewed private architecture document is maintained in the household workspace; household configuration does not belong in this public repository.

@@ -103,4 +103,4 @@ The owner, on the composed site:
 > Nothing is showing here. We need a way to display fake image previews for all
 > the variants and views.
 
-Chat: T3 Code thread `d17ac437-9af3-4119-821a-b5e96b8e96ea`.
+Source: a private chat (its ID is kept in the private project notes).

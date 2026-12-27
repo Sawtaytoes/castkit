@@ -20,7 +20,7 @@ Ambient exists to be read from across the room, and it has more free height than
 
 ## Evidence
 
-Owner, T3 Code worktree `t3code-b04321cc`, 2026-10-11 (chat UUID unavailable):
+Owner, 2026-10-11, in a private chat (its worktree ID is kept in the private project notes):
 
 > CastKit time display used it be much larger for the time. It's so small. Did we only fix the agenda view? The 480x480 Presto screens are so small with the time as it is
 

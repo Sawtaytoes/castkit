@@ -22,4 +22,4 @@ Request identity establishes which local gesture a reply acknowledges without gu
 
 > "I drag one side, then another, then the other side again, then it shows the original first swipe screen, then the next, then that one again."
 
-Owner conversation `8ef10dee-632c-46d3-af23-6b22ddbeb244`. A native-input rapid-swipe probe reproduced older Music and Points selections after newer gestures.
+Owner in a private chat (its ID is kept in the private project notes). A native-input rapid-swipe probe reproduced older Music and Points selections after newer gestures.

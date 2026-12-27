@@ -44,8 +44,7 @@ User: “Put the controls and model name on 2 lines when you have no space like
 this and remove the title.”
 User: “you should prioritize the ones that are the most full”.
 
-Chat: T3 Code thread associated with workspace branch `t3code-3ed22b5d`
-(chat UUID unavailable).
+Source: a private chat (its worktree ID is kept in the private project notes).
 
 Public fixture captures at 1024 by 600 with 2.5 scale:
 

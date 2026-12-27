@@ -38,8 +38,7 @@ view make the preview useful without confusing it with a hardware screenshot.
 
 ## Evidence
 
-Owner, T3 Code conversation in workspace worktree `t3code-cb120e98`, 2026-09-24
-(chat UUID unavailable):
+Owner, in a private chat (its worktree ID is kept in the private project notes), 2026-09-24:
 
 > "I like A a lot, but I think B is a lot better overall. Super organized on B!"
 

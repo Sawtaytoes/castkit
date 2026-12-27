@@ -40,7 +40,7 @@ slow-repaint displays receive the same final layout without that animation.
 
 ## Evidence
 
-Owner, T3 Code chat `0d419ea4-29f8-4ab7-a743-f4613e46cad5`, 2026-10-20:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-20:
 
 > This is a priority thing. So technically, if the AI numbers fit, keep them on the side; otherwise, hide them with the full view. That's what we do on the Presto screens, but 1024x600 has more space.
 

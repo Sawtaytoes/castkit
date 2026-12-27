@@ -42,7 +42,7 @@ must inform the priority layout instead of clipping a summary.
 
 ## Evidence
 
-Owner, chat `08aa412b-7bd8-47c5-b452-4085fc663efc`, 2026-10-01:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-01:
 “in a browser, I don't need the "Sign out" button or the "Working" screen's name.”
 “Missing padding/margin between the video and the text.”
 “Also don't need the "AI Usage" text where that's located.”

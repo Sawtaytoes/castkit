@@ -27,6 +27,6 @@ retaining the existing primary-window selection and alert policy.
 
 ## Evidence
 
-Owner, 2026-10-14, chat `4e7bae91-6265-4153-af51-31a857ad1d61`:
+Owner, 2026-10-14, in a private chat (its ID is kept in the private project notes):
 
 > I think just the model name + % (no "left") and the bar and the time it resets is enough.

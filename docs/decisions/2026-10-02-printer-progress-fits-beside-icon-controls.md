@@ -20,4 +20,4 @@ Matching heights recovers camera space and lets both remaining time and percenta
 
 ## Evidence
 
-The owner said: “The percentages are now too large” and “make the whole bar match the height of the buttons.” Chat: `08aa412b-7bd8-47c5-b452-4085fc663efc`.
+The owner said: “The percentages are now too large” and “make the whole bar match the height of the buttons.” Source: a private chat (its ID is kept in the private project notes).

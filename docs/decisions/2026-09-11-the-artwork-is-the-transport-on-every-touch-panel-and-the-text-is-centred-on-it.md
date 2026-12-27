@@ -71,7 +71,7 @@ improvement.
 
 ## Evidence
 
-Owner, 2026-09-11 (chat `0adde1d5-e233-4c59-bf0f-4fed81fba6d7`):
+Owner, 2026-09-11 (a private chat; its ID is kept in the private project notes):
 
 > One thing though, the text was centered in your example, but now it's
 > bottom-aligned. That looks really odd. And it cuts off the album name and

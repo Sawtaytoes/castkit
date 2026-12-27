@@ -20,4 +20,4 @@ The owner wants useful controls on this page and rejected the explanatory filler
 
 ## Evidence
 
-Owner, thread `a377d73f-caf1-4fa9-9e86-5d1399fe6a56`: “Got some useless info about ‘Set each view or screen to Public or PIN protected in its editor’”.
+Owner, in a private chat (its ID is kept in the private project notes): “Got some useless info about ‘Set each view or screen to Public or PIN protected in its editor’”.

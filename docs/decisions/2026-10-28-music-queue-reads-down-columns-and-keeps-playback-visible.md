@@ -37,7 +37,7 @@ Assistant command path, and keep progress usable while real analysis loads.
 
 ## Evidence
 
-Owner, T3 Code chat `53de286f-368c-46c7-826d-dab227ca4474`, 2026-10-28:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-28:
 
 > Background changes to match the active song, make next songs clickable. Add album art to them. I'd expect the list to go top to bottom, not left it right.
 

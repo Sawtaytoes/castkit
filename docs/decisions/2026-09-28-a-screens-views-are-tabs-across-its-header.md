@@ -44,7 +44,7 @@ left empty, and carried a separate `Home` link beside a heading that did nothing
 
 ## Evidence
 
-Owner, 2026-09-28 (chat `a86efc56-0324-449a-bdf7-b936102abb20`): "the dropdown
+Owner, 2026-09-28 (a private chat; its ID is kept in the private project notes): "the dropdown
 is a native select, something I've said repeatedly to never use anymore. It's
 even deprecated in the code! Like Home Assistant, can I just have them be tabs
 at the top for a single screen? That'd be what I want." And: "The Home button on

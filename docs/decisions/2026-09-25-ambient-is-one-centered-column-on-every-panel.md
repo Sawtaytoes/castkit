@@ -44,7 +44,7 @@ is the owner's and the px sizing is the 2026-09-11 rule.
 
 ## Evidence
 
-Owner, T3 Code thread `dc89d562-8092-4862-86af-2fdc528a3504`, 2026-09-25, with a photo of
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-25, with a photo of
 the glass: *"This doesn't match the UI we had in CastKit before you redid everything and
 brought over the Home Assistant stuff."* Then *"That means we had MAJOR regressions."*
 Then, with a screenshot of the centered Storybook Ambient: *"It should look like this"*.

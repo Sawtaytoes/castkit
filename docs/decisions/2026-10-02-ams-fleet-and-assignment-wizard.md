@@ -24,4 +24,4 @@ A compact fleet overview lets people locate filament quickly. Roomy rows remain 
 
 ## Evidence
 
-Owner in the CastKit AMS design review, 2026-10-02: “Yes for the slot cards.” “For the spool rows, I still like this design.” “Instead of hitting ‘back’, I should be able to hit the ‘step’ at the top.” Reference attachments: `image_be8028e3-9c3b-4c0f-871e-617c4c66a7b9` and `image_9e2653c3-1561-46a9-919c-2ecaf2174a93`.
+Owner in the CastKit AMS design review, 2026-10-02: “Yes for the slot cards.” “For the spool rows, I still like this design.” “Instead of hitting ‘back’, I should be able to hit the ‘step’ at the top.” The two reference images are in that private chat.

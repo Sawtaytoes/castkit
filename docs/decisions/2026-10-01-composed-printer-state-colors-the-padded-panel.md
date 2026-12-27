@@ -20,4 +20,4 @@ Apply status to the surface that owns the spacing, so the whole printer region c
 
 ## Evidence
 
-The owner requested: “The whole container should be red, not the inside piece. That way, it retains the padding.” Chat: 08aa412b-7bd8-47c5-b452-4085fc663efc.
+The owner requested: “The whole container should be red, not the inside piece. That way, it retains the padding.” Source: a private chat (its ID is kept in the private project notes).

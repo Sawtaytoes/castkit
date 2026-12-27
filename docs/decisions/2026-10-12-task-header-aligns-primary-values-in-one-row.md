@@ -28,7 +28,7 @@ font-specific pixel offsets.
 
 ## Evidence
 
-Owner, T3 Code worktree `t3code-ef049911`, October 12, 2026:
+Owner, in a private chat (its worktree ID is kept in the private project notes), October 12, 2026:
 
 > "look at the vertical alignment."
 

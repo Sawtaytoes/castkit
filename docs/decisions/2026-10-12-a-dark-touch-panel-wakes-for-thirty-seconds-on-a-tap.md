@@ -26,7 +26,7 @@ Firmware-side timing makes the wake instant and keeps working while CastKit or t
 
 ## Evidence
 
-Owner, T3 Code worktree `t3code-b04321cc`, 2026-10-12 (chat UUID unavailable):
+Owner, 2026-10-12, in a private chat (its worktree ID is kept in the private project notes):
 
 > I'd also like it that if the lights are off and I tap the screen, for it to come on, and then it can go away again after 30s. That happens in the Living Room when the Office lights are on but the Living Room lights are off.
 

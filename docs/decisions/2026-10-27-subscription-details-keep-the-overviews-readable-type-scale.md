@@ -30,7 +30,7 @@ reading surface should keep that readability while exposing additional informati
 
 ## Evidence
 
-Owner, 2026-10-27, chat `c04614a5-586c-460f-bbdf-b3bb9d45c4ce`, supplied
+Owner, 2026-10-27, in a private chat (its ID is kept in the private project notes), supplied
 1024×600 detail and overview captures:
 
 > Looks good. Only issue is it's very small

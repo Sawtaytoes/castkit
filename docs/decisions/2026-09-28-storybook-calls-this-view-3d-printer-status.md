@@ -23,7 +23,7 @@ names remain stable because their use is clear in that context.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-6304ba05`, 2026-09-28:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-28:
 
 > Also, in Storybook, that should be "3D Printer Status", not just "Printer"
 > status which implies paper printer.

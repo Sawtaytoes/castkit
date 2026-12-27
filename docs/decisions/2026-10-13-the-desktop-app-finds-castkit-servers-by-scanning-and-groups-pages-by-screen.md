@@ -28,7 +28,7 @@ mDNS was considered and not used: the reference install runs in Docker bridge ne
 
 ## Evidence
 
-Maintainer, T3 Code thread `bfbdc019-bd43-45f4-9e7e-df2c7214a3e5`, 2026-10-13:
+Maintainer, in a private chat (its ID is kept in the private project notes), 2026-10-13:
 
 > Can you make this display using the whole window without a scrollbar but optionally add it if the display's too short to fill it 100%? Also, can we use Charcuterie controls here too just to make it feel more normal? Lastly, isn't there a way to show all CastKit servers on the network somehow? If so, we could just scan for it and find it that way. Typing in the URL manually should be a last-case mechanism.
 

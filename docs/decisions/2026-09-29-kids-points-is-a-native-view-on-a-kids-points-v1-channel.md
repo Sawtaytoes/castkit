@@ -59,7 +59,7 @@ carried only one child's number.
 
 ## Evidence
 
-Owner, T3 Code chat `47ad405f-72af-4a77-b9bd-9ab5e36f14dc`, 2026-09-29:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-29:
 
 > I want to add the view so when you scan a card in a room with a display, it
 > shows the points for that kid on the screen and also shows multiple kids'

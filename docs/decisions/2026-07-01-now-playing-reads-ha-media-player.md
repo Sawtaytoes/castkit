@@ -34,4 +34,4 @@ Reading MA directly stays open as a possible future addition, not the default.
 > "We might look at using the Music Assistant WS API in the future, but for
 > now, let's try keeping as much in Home Assistant as possible."
 
-— maintainer, chat `901a94bc-24c1-4de7-b3cd-e9e80b9ea9d9` (2026-07-01)
+— maintainer, in a private chat (its ID is kept in the private project notes) (2026-07-01)

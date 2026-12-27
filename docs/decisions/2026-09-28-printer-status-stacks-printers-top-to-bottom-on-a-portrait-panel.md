@@ -31,7 +31,7 @@ of 2026-09-28.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-8e3a5cfc`, 2026-09-28, answering "Printer Status on
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-28, answering "Printer Status on
 the portrait panel puts three narrow cards side by side":
 
 > The print status should be probably top and bottom in portrait mode.

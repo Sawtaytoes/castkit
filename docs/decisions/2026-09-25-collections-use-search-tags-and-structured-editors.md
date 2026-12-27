@@ -39,7 +39,7 @@ JSON. The new form's focus makes the Add action visible and useful from the keyb
 
 ## Evidence
 
-Owner, T3 Code chat `f7996252-1b64-4f10-85c8-9feb526f3783`, 2026-09-25:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-25:
 
 > "Left side is so long now. Just use a combobox or something. Group them visually, so you can find what you want by assigning tags to each item. Maybe make it a filter instead of a combobox."
 

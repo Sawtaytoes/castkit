@@ -47,7 +47,7 @@ Porthole's circle. The question was whether to redesign both for those panels.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-8e3a5cfc`, 2026-09-28, answering "Printer Status on
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-28, answering "Printer Status on
 the round panel and the small workbench panel cannot fit three cards":
 
 > That's fine. There's a new 5+ printer view that we might need to shift to on

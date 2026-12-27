@@ -43,4 +43,4 @@ touch displays merely because the server gains a navigation feature.
 
 > “I didn't wanna always have every screen display these pull bars and a menu of all views. I wanted to configure the views.”
 
-Owner, T3 Code chat `t3code-31fc6ae0`, 2026-09-21.
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-21.

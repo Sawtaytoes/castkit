@@ -41,13 +41,13 @@ row, while asking that the two- and three-printer layouts stay as they were.
 
 ## Evidence
 
-Owner, T3 Code chat `t3code-6304ba05`, 2026-09-28:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-28:
 
 > Why are we changing the 3-print and 2-print views?
 
 > The 4-print view and up are fine. You can implement those.
 
-Owner, T3 Code chat `t3code-6304ba05`, 2026-09-27:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-27:
 
 > In the 5+ view, there's room to show the image of what's printing and some
 > controls. It's important to have those. They can be icons rather than only

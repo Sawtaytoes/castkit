@@ -36,7 +36,7 @@ checks prevent an anonymous caller from bypassing disabled buttons.
 
 ## Evidence
 
-Owner, chat `a0d585d3-5c50-4dee-9843-5b046da597ac`, 2026-09-30:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-30:
 “Public viewing; PIN unlocks controls across views.”
 “Also, it wasn't clear those buttons were disabled.”
 

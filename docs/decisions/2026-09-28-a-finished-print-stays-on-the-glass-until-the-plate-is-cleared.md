@@ -80,7 +80,7 @@ foot of the running card.
 
 ## Evidence
 
-Owner, T3 Code chat `a86efc56-0324-449a-bdf7-b936102abb20`, 2026-09-28:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-09-28:
 
 > It keeps the current print job shown on the screen until you clear the
 > plate, and the screen will show a way to do that or you could press the

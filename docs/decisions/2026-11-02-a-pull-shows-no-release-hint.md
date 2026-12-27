@@ -29,7 +29,7 @@ acknowledgement.
 
 ## Evidence
 
-Owner, T3 Code thread `860ad19b-ab21-4b44-bed4-21a4c4f3eaba`, 2026-11-02:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-11-02:
 
 > The "swipe for X" message still shows. I don't like that. Just remove it.
 

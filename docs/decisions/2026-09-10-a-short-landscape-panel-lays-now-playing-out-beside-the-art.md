@@ -57,4 +57,4 @@ column), C (the current column scaled). The owner chose A. Candidates:
   album art, they're next to it like on the 2\" Inky pHAT screen. Use as much screen
   as possible." Then: "Option A for music."
 - Measured sizes: `agentic/docs/runbooks/rip-deck-wt32-display.md`.
-- T3 Code chat `0adde1d5-e233-4c59-bf0f-4fed81fba6d7`.
+- A private chat (its ID is kept in the private project notes).

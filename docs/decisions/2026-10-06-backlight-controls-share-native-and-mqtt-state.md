@@ -56,7 +56,7 @@ two competing backlight entities for one panel.
 - Owner: "Whatever we configure in CastKit needs to be pushed over MQTT and on
   the device."
 - Owner: "Home Assistant should still be able to control this as well."
-- Thread: `fc07df05-c195-437a-b4f0-a2829da14443`.
+- Source: a private chat (its ID is kept in the private project notes).
 - Regression coverage: native startup state, both command sources, device
   endpoint agreement, brightness restoration, optional room-source changes,
   legacy agent power, and a broker that never acknowledges publication.
