@@ -349,7 +349,7 @@ describe("AgendaView keeps every drawn row on the panel", () => {
 })
 
 describe("PhotoAgendaView keeps every drawn row on the panel", () => {
-  test("the Kitchen visible window draws all six events beside the photo", () => {
+  test("the matted visible window draws all six events beside the photo", () => {
     const node = PhotoAgendaView({
       width: 678,
       height: 416,
@@ -458,7 +458,7 @@ describe("PhotoAgendaView shows the whole date", () => {
     )
   })
 
-  test("the Kitchen rail draws the weekday and the month on their own lines", () => {
+  test("the matted rail draws the weekday and the month on their own lines", () => {
     const node = PhotoAgendaView({
       width: 678,
       height: 416,

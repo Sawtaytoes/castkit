@@ -23,9 +23,9 @@ per-device shape as "Weather: Entity" / "Agenda: Calendars").
 Resolution per display:
 
 1. **First candidate in the list that is `playing` wins.** Order is priority —
-   list the rich-metadata player first. Kitchen Counter is set to
-   `media_player.plex_plex_for_android_tv_family_room_shield,
-   media_player.family_room_shield_6` so Plex (title + poster) beats the Shield's
+   list the rich-metadata player first. Example ePaper is set to
+   `media_player.plex_plex_for_android_tv_example_tv,
+   media_player.example_tv_6` so Plex (title + poster) beats the Shield's
    cast player, while YouTube on the Shield still shows through the cast fallback.
 2. Nothing playing → stay on the previous winner while it still has metadata
    (sticky "Last Played").
@@ -44,18 +44,18 @@ makes that unnecessary.
 
 ## Context
 
-The Kitchen Counter ePaper now-playing card wasn't updating for Shield playback.
+The Example ePaper now-playing card wasn't updating for Shield playback.
 Root cause: the source was chosen by **integration platform**
 (`HOME_ASSISTANT_FOLLOW_PLATFORMS=music_assistant,plex`), and there was no
 HA-side way to point a display at a specific `media_player`. Live capture on the
-Family Room Shield (2026-07-04) established what each entity exposes:
+Example TV (2026-07-04) established what each entity exposes:
 
-- **Plex integration player** (`plex_..._family_room_shield`): full title (e.g.
+- **Plex integration player** (`plex_..._example_tv`): full title (e.g.
   "Zack Snyder's Justice League (2021)") **and poster**.
-- **Cast player** (`family_room_shield_6`, platform `cast`): sees the native
+- **Cast player** (`example_tv_6`, platform `cast`): sees the native
   **YouTube** app with title + channel (as artist) + progress, but **no
   artwork**; for Plex it has the poster but a blank title.
-- **androidtv_remote player** (`family_room_shield_2`): power-only (`on`/`off`),
+- **androidtv_remote player** (`example_tv_2`): power-only (`on`/`off`),
   no media info — unusable for now-playing.
 
 So no single entity is best for both apps, and the user's stated rule — "if Plex
@@ -85,11 +85,11 @@ this out needs a **per-device now-playing-active signal** — deferred.
 
 ## Evidence
 
-- Live HA capture of `media_player.family_room_shield_6` while the native
+- Live HA capture of `media_player.example_tv_6` while the native
   YouTube app played: `app_name=YouTube`, `media_title` = full video title,
   `media_artist` = channel, `media_duration`/`media_position` present, and
   `entity_picture` / `media_image_url` / `entity_picture_local` all empty.
-- Plex playback: `plex_..._family_room_shield` reported the movie title + a
+- Plex playback: `plex_..._example_tv` reported the movie title + a
   poster; the cast player reported the poster with a blank title.
 - User quote: "If Plex is playing, we should take that first. If YouTube is
   playing, then we can use the Shield Cast media_player." (chat, 2026-07-04)

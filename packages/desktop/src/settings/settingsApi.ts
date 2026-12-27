@@ -51,7 +51,7 @@ export type PagesResult =
 /** What a network scan found, and where it looked. */
 export type ScanResult = {
   servers: FoundServer[]
-  /** The networks swept, as "10.1.0.x". */
+  /** The networks swept, as "10.0.0.x". */
   networks: string[]
 }
 

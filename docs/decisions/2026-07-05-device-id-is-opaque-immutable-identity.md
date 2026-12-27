@@ -36,7 +36,7 @@ panel of the same model, forces an `id` change — and an `id` change is expensi
 Home Assistant already separates these two layers cleanly: the discovery-provided name
 is just the initial value, and a user's entity-registry name/area override persists
 across rediscovery. In this deployment the entities already read `entity_id:
-button.inky_impression_7_3_refresh` (identity) with `friendly_name: "Kitchen Counter
+button.inky_impression_7_3_refresh` (identity) with `friendly_name: "Example ePaper
 eInk Screen …"` (presentation) — the split exists; this decision makes it intentional.
 
 ## Why

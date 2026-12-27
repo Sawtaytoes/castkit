@@ -137,7 +137,7 @@ html[data-grayscale-text="true"] {
  *
  * 600 and not 500. The weight was chosen when these panels resolved
  * `system-ui`, which ships no medium face on Raspberry Pi OS: measured on the
- * basement panel, a 100px string was 754.61px wide at BOTH 400 and 500, and
+ * workbench panel, a 100px string was 754.61px wide at BOTH 400 and 500, and
  * 776.50px at 600. Outfit has a 500, but 600 is still the weight that reads
  * from across the room, and it is what the `system-ui` fallback can honor.
  */

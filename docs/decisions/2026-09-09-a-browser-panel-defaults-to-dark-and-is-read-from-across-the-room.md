@@ -38,7 +38,7 @@ did.
 
 ## Context
 
-The HyperPixel Square moved to the basement 3D printers workbench and idled on
+The HyperPixel Square moved to the 3D printing workbench and idled on
 `Calendar`. It painted a near-white panel, all night, in a room whose lights
 were off.
 
@@ -51,7 +51,7 @@ had been switched to `Dark` by hand months earlier, which is the same finding
 recorded as configuration drift instead of a default.
 
 Distance was the second half of the same report. The panel sits on a workbench
-and is read from across a basement, and every secondary line was regular
+and is read from across a room, and every secondary line was regular
 weight. Three specific faults measured out:
 
 | Element | Before | After |
@@ -95,7 +95,7 @@ Every text element on `Calendar` now measures above 6.7:1 in both schemes.
 > the fonts are thin. Dark mode makes it easier to read from afar like a
 > thermostat."
 
-— maintainer, basement display move chat, 2026-09-09.
+— maintainer, workbench display move chat, 2026-09-09.
 
 Font-weight measurement, taken over CDP against the live panel's own Chromium,
 `system-ui` at 100px:

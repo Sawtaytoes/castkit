@@ -9,7 +9,7 @@
 ## Decision
 
 Which `media_player` entities count as follow candidates — and which are
-ignored (the always-on guest-bedroom bedtime speaker and the like) — is now a
+ignored (the always-on bedtime speaker and the like) — is now a
 Home Assistant **automation** concern. Inkcast no longer has a follow-exclusion
 setting of any kind. Removed:
 

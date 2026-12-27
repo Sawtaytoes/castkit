@@ -407,7 +407,7 @@ export const buildDiscoveryMessages = ({
       payload: {
         ...availability,
         // `null` marks this as the device's main entity, so HA names it after
-        // the device alone ("Kitchen Counter ePaper Display") instead of
+        // the device alone ("Example ePaper Display") instead of
         // suffixing it ("… ePaper Display Screen"). "Screen" is also the wrong
         // word for a display — see the workspace naming decisions.
         name: null,

@@ -38,7 +38,7 @@ the patch — but re-run `esphome compile` first; assume it still needs work.
 Upstream can only clear to white: `clear()` writes `0xFFFF` over the controller's
 image memory and runs the INIT waveform. A panel defect that is LIGHTER than its
 surroundings is invisible on a white panel, so that wipe cannot be used to test
-for one. The Office M5Paper's hairline is light, and it passed a white wipe while
+for one. One M5Paper's hairline is light, and it passed a white wipe while
 being plainly visible on content.
 
 `fill_panel(uint16_t word)` writes any constant over the image memory and paints
@@ -54,7 +54,7 @@ Added files: `it8951e.h` (declaration + `FillDarkAction`), `it8951e.cpp`
 ### it8951e — feed the task watchdog inside every long SPI loop (ours, not upstream)
 
 A full 960x540 frame is 129,600 SPI transactions in one `for` loop, with
-nothing yielding to the scheduler. On the Office M5Paper that starves the loop
+nothing yielding to the scheduler. On that M5Paper it starves the loop
 task past the ESP-IDF task watchdog's 5-second timeout and reboots the board:
 `Reason: Task wdt`, crashing inside `write_byte16()` below
 `write_display_slow()`.
@@ -71,7 +71,7 @@ callers all pass the 30 ms default and cannot reach the timeout; `fill_panel`
 waits for a real GC16 waveform and needs an explicit 10,000 ms, which is only
 safe because the loop feeds.
 
-⚠️ **This is not the fix for the underlying defect.** The Office M5Paper also
+⚠️ **This is not the fix for the underlying defect.** That M5Paper also
 logs `Pin busy timeout` on the GPIO27 busy read, and the repaint durations are
 bimodal — 104 passes over 7 s, 107 under 5 s, nothing in between. Feeding the
 watchdog stops the reboot; it does not make the panel read its busy line. That

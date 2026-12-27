@@ -41,6 +41,6 @@ and answer with the requested view, so neither case applies to them.
 
 ## Evidence
 
-- 2026-11-02 Guest Bedroom worker log: `release view=kids-points path=none (no frame drawn ahead)`, followed by `page unsettled for 3.0 s, sending it: marker=navigation-feedback`.
+- 2026-11-02 Worker log of one display: `release view=kids-points path=none (no frame drawn ahead)`, followed by `page unsettled for 3.0 s, sending it: marker=navigation-feedback`.
 - After a correlated reply: `stream frame ahead slate-1b32f0 kids-points (423 ms, 23314 bytes)`.
 - Owner, 2026-10-26: every swipe destination should be pre-rendered and cached so a swipe never shows a loading state.

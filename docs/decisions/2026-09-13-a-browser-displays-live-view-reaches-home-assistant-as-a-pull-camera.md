@@ -54,7 +54,7 @@ in Chromium on the Pi itself, so no server-side frame exists for them at all.
 when the view moves. Home Assistant's MQTT Image platform sets the entity state
 to the timestamp of each frame, and the recorder writes a row per state change.
 Measured on 2026-09-13, an image-mode panel
-(`image.living_room_mantle_epaper_display`) changed state **98 times in 24
+(`image.example_epaper_display`) changed state **98 times in 24
 hours**. An `image` entity for the WT32 would be 400 to 8,800 times that load,
 from one device, continuously. The MQTT `camera` platform fails the same way —
 it also pushes every frame onto a topic.

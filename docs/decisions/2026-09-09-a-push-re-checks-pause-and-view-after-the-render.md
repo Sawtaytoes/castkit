@@ -25,8 +25,8 @@ is what makes it correct.
 
 ## Context
 
-Three deploys on 2026-09-08 each pushed a wrong frame to the Kitchen Counter and
-Living Room Mantle displays, both of which were paused. The owner had been
+Three deploys on 2026-09-08 each pushed a wrong frame to two
+ePaper displays, both of which were paused. The owner had been
 seeing it for a while:
 
 > Yes fix. That explains the issue I keep seeing.

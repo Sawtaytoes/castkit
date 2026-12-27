@@ -21,7 +21,7 @@ Editing the HA text entity never writes back to the devices file.
 
 Corollary: the recovery logic does **not** belong in a Home Assistant
 automation. `automation.self_heal_13_3_photo_frame_people` (and the "People:
-Blanked" branch of `automation.control_kitchen_counter_eink_screen`) are retired
+Blanked" branch of `automation.control_example_eink_screen`) are retired
 by this change.
 
 ## Context
@@ -37,7 +37,7 @@ On restart the server re-seeded the knobs it knew defaults for. `photoPeople`
 was not among them, so the two 13.3" panels came up with an empty filter, hit
 the `!peopleText && !queryText` branch in `photoFrameAdapter.ts`, and sat on the
 setup placeholder — same 73910-byte image, `last_render` frozen, for days. The
-kitchen 7.3" panel survived only because an HA automation happened to carry a
+7.3" panel survived only because an HA automation happened to carry a
 "People: Blanked" trigger that re-asserted its list.
 
 The first fix mirrored that automation for the 13.3" panels. That put the
