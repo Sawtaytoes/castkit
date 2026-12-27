@@ -61,7 +61,7 @@ tuning a crop. `getShouldRefetchOnRecompose` is that rule, with tests.
 ### The new crop does NOT reuse the `crop_*` topic slug
 
 Retained MQTT is this server's persistence layer, so `castkit/<device>/crop_top`
-held **margins** — 36 px on the Kitchen Counter display. Reusing that slug for
+held **margins** — 36 px on the Example ePaper display. Reusing that slug for
 the new control would have read every mat as a zoom on the first boot after
 deploy. The new control gets `photo_crop_<edge>`, which cannot collide, and the
 old slug is retired rather than repurposed.

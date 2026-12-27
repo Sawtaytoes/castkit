@@ -40,7 +40,7 @@ describe("deviceConfigStore.getMargin", () => {
   })
 
   test("the mat shrinks the box a photo is composed into", () => {
-    // The Kitchen Counter display: an 800x480 panel behind a mat, so a photo
+    // The Example ePaper display: an 800x480 panel behind a mat, so a photo
     // view composes at 678x416 and the margin under the mat renders white.
     const store = createDeviceConfigStore()
     const mat = {

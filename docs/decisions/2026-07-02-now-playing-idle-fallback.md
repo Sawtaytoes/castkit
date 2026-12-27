@@ -15,14 +15,14 @@ HA View select. Playback resuming snaps straight back. Idle defaults: the
 small pHAT → **"Clock (Weather)"** (time/date/weather), the large
 Impression → **"Photo Frame"** (Immich pictures). This is server-side — no HA
 automation required. Additionally, follow mode supports
-`HOME_ASSISTANT_FOLLOW_EXCLUDE_ENTITIES` so always-on players (the guest
-bedroom bedtime-music speaker) can't hold the panels overnight.
+`HOME_ASSISTANT_FOLLOW_EXCLUDE_ENTITIES` so always-on players (a
+bedtime-music speaker) can't hold the panels overnight.
 
 ## Context
 
 At 12:45 AM the pHAT showed "My Neighbor Totoro - Bedtime Music …". Two
-causes: (1) follow mode legitimately followed the kids' bedtime speaker in
-the guest bedroom, and (2) the old follow reducer was sticky — it kept
+causes: (1) follow mode legitimately followed a bedtime speaker,
+and (2) the old follow reducer was sticky — it kept
 showing "Last Played" forever, and no HA automation existed to switch views.
 The compact layout doesn't even show the Last Played banner, so a stale card
 was indistinguishable from live playback.

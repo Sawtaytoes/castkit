@@ -32,7 +32,7 @@ finish is read everywhere else in the house.
 
 ## Context
 
-The Basement 3D Printers Workbench Display carries Printer Status beside the
+The Workbench Display carries Printer Status beside the
 machines. The `Finishes` metric printed a bare clock time.
 
 The owner read the Magi card on 2026-09-25 and reported it: the card said the

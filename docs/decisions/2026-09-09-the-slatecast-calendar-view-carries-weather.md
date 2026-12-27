@@ -29,7 +29,7 @@ The two renderers had therefore drifted. A house with both kinds of panel idling
 side by side showed weather on the ePaper glass and not on the touch panel, for
 no reason a reader could name.
 
-The gap surfaced when the HyperPixel Square moved to the basement 3D printers
+The gap surfaced when the HyperPixel Square moved to the 3D printing
 workbench and was pointed at `Calendar` as its idle view. The owner asked for
 "calendar/time/date/weather like other screens" and the view could not supply the
 fourth item.
@@ -52,7 +52,7 @@ fourth item.
 > "I'm fine with music when playing and calendar/time/date/weather like other
 > screens."
 
-— maintainer, basement display move chat, 2026-09-09.
+— maintainer, workbench display move chat, 2026-09-09.
 
 `packages/views/src/ClockAgendaView.tsx` doc comment, unchanged since 2026-07-27:
 "a clock view that surfaces the day's upcoming calendar events, so an imminent

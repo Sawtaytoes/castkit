@@ -11,7 +11,7 @@ import type { BrowserDeviceProfile } from "@castkit/shared/protocol/ws"
  * is a panel nobody can review before it ships to the wall.
  */
 
-/** HyperPixel 4.0 Square on a Pi 4 — Basement 3D Printers Workbench Display. */
+/** HyperPixel 4.0 Square on a Pi 4 — Workbench Display. */
 /**
  * The Axis A facts every directly-driven kiosk panel shares: an LCD composited
  * by the browser on the panel itself. `instant`, no controller between the
@@ -104,7 +104,7 @@ export const WORKBENCH_PROFILE: BrowserDeviceProfile = {
  * so both orientations are separate profiles — the layouts differ completely
  * and a landscape-only story would hide half of what ships.
  *
- * The landscape one is the Basement 3D Printers Workbench Display, and its
+ * The landscape one is the Workbench Display, and its
  * view drawer is OFF: that panel navigates by the undrawn hand-back edge now.
  * A story that still drew the drawer handles would show two edge affordances
  * the wall panel does not have. See

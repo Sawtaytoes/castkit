@@ -50,7 +50,7 @@ light, which is the thing that is actually true.
 
 ## Context
 
-A photo-beside-agenda layout was drawn, built for the real Kitchen Counter panel
+A photo-beside-agenda layout was drawn, built for the real Example ePaper panel
 (800 x 480 Spectra 6) and published to it twice: once with a paper rail and the
 accent blue on the event times, once with an ink rail and reversed text. Same
 photo, same calendar, same split — the background was the only variable. The

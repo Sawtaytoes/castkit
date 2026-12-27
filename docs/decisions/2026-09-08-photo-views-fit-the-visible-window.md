@@ -12,7 +12,7 @@
 no bleed view any more:
 
 - The photo adapter composes the frame at the **content size** (panel minus the
-  mat), not the panel size. On the Kitchen Counter display that is 678 x 416,
+  mat), not the panel size. On the Example ePaper display that is 678 x 416,
   not 800 x 480.
 - `pushController` passes the crop inset to `renderService` for every view.
   `resolveSafeArea` + `renderDeviceImage` already build the element at the
@@ -32,7 +32,7 @@ place, because two render paths now need the same shape.
 
 ## Context
 
-On 2026-09-07 the owner reported the Kitchen Counter display as wrong. The fix
+On 2026-09-07 the owner reported the Example ePaper display as wrong. The fix
 that day kept the bleed and only re-aimed the crop, on the reasoning that a
 photo filling the panel cannot show a white sliver if the mat sits slightly off.
 

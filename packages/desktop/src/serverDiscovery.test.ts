@@ -11,12 +11,12 @@ describe(listScanNetworks.name, () => {
       listScanNetworks({
         Ethernet: [
           {
-            address: "10.1.0.42",
+            address: "10.0.0.42",
             netmask: "255.255.255.0",
             family: "IPv4",
             mac: "00:00:00:00:00:00",
             internal: false,
-            cidr: "10.1.0.42/24",
+            cidr: "10.0.0.42/24",
           },
           {
             address: "fe80::1",
@@ -30,12 +30,12 @@ describe(listScanNetworks.name, () => {
         ],
         "Wi-Fi": [
           {
-            address: "10.1.0.77",
+            address: "10.0.0.77",
             netmask: "255.255.255.0",
             family: "IPv4",
             mac: "00:00:00:00:00:01",
             internal: false,
-            cidr: "10.1.0.77/24",
+            cidr: "10.0.0.77/24",
           },
           {
             address: "169.254.3.4",
@@ -72,7 +72,7 @@ describe(listScanOrigins.name, () => {
       "http://castkit:8789",
     ])
     expect(origins).toHaveLength(4 + 254 * 2)
-    expect(origins.at(-1)).toBe("http://10.1.0.254:8789")
+    expect(origins.at(-1)).toBe("http://10.0.0.254:8789")
   })
 })
 
@@ -81,13 +81,13 @@ describe(findServers.name, () => {
     const servers = await findServers({
       origins: [
         "http://castkit.local:8788",
-        "http://10.1.0.5:8788",
-        "http://10.1.0.6:8789",
-        "http://10.1.0.7:8789",
+        "http://10.0.0.5:8788",
+        "http://10.0.0.6:8789",
+        "http://10.0.0.7:8789",
       ],
-      isPortOpen: async ({ host }) => host !== "10.1.0.5",
+      isPortOpen: async ({ host }) => host !== "10.0.0.5",
       identify: async (origin) =>
-        origin === "http://10.1.0.6:8789" ||
+        origin === "http://10.0.0.6:8789" ||
         origin === "http://castkit.local:8788"
           ? {
               product: "castkit",
@@ -107,7 +107,7 @@ describe(findServers.name, () => {
 
   test("keeps the network address when the public one does not answer from here", async () => {
     const servers = await findServers({
-      origins: ["http://10.1.0.6:8789"],
+      origins: ["http://10.0.0.6:8789"],
       isPortOpen: async () => true,
       identify: async (origin) =>
         origin.startsWith("http://10.")
@@ -119,8 +119,8 @@ describe(findServers.name, () => {
     })
     expect(servers).toEqual([
       {
-        origin: "http://10.1.0.6:8789",
-        networkOrigin: "http://10.1.0.6:8789",
+        origin: "http://10.0.0.6:8789",
+        networkOrigin: "http://10.0.0.6:8789",
       },
     ])
   })

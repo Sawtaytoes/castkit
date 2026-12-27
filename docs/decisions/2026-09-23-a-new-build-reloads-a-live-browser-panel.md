@@ -80,16 +80,16 @@ Owner, in a private chat (its ID is kept in the private project notes), 2026-09-
 
 Measured the same date, before any change:
 
-- `sensor.magi_3d_printer_print_status` and
-  `sensor.foopie_3d_printer_print_status` both `running`.
+- `sensor.example_printer_1_print_status` and
+  `sensor.example_printer_2_print_status` both `running`.
 - The retained `castkit/slate-617e01/printers/set` payload carried both
   printers, with progress, layers, plate pictures and filament.
-- `select.basement_3d_printers_workbench_display_view` read `Printer Status`.
+- `select.example_workbench_display_view` read `Printer Status`.
 - `https://castkit.example.com/d/slate-617e01`, loaded in a fresh browser at
   1280 x 720, rendered both cards correctly.
 - `grim` on the panel itself showed `Nothing playing`.
 - The panel's Chromium had been up since 2026-09-21;
-  `button.basement_3d_printers_workbench_display_reload` had last been pressed
+  `button.example_workbench_display_reload` had last been pressed
   on 2026-09-12.
 
 Pressing Reload fixed the panel immediately, which confirmed a stale bundle and

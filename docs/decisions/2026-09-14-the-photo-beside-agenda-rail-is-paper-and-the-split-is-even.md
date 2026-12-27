@@ -33,7 +33,7 @@ On an 800 x 480 panel behind a 36 / 63 / 28 / 59 mat, that resolves to:
 
 ## Context
 
-Two frames were built for the real Kitchen Counter panel and published to it in
+Two frames were built for the real Example ePaper panel and published to it in
 turn — same photo, same calendar, same split, background the only variable — and
 the owner read both on the glass. He chose paper.
 
@@ -71,7 +71,7 @@ shows a third of the day.
 
 > "Let's go with paper, not ink and document these decisions"
 
-— owner, 2026-09-14, after reading both frames on the Kitchen Counter panel
+— owner, 2026-09-14, after reading both frames on the Example ePaper panel
 
 Row counts measured by the preview builder, which drops the least-imminent
 events rather than overflowing the glass. When the view is built, its row budget

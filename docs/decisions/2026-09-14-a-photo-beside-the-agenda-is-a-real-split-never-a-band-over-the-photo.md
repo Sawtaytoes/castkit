@@ -21,7 +21,7 @@ re-introduce it as a "setting" on a split view.
 Two things remain **open** and are not settled by this record:
 
 1. **The rail's background.** Paper (`surface.base`) or ink (`content.primary`)
-   with reversed text. Both are on trial on the real Kitchen Counter panel.
+   with reversed text. Both are on trial on the real Example ePaper panel.
 2. **The split ratio.** See the measurement below — it is a finding, not yet a
    decision.
 

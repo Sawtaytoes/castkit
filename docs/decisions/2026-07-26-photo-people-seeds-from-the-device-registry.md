@@ -21,7 +21,7 @@ Editing the HA text entity never writes back to the devices file.
 
 Corollary: the recovery logic does **not** belong in a Home Assistant
 automation. `automation.self_heal_13_3_photo_frame_people` (and the "People:
-Blanked" branch of `automation.control_kitchen_counter_eink_screen`) are retired
+Blanked" branch of `automation.control_example_eink_screen`) are retired
 by this change.
 
 ## Context

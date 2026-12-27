@@ -15,8 +15,8 @@ automations trivial, the server publishes one signal on the "Inkcast Server"
 device: the **"Music playing"** binary sensor (retained
 `inkcast/now_playing_active`, ON when the followed player is actually
 playing, with the exclusion list already applied). Intended automations:
-music playing → now-playing view, else clock (small panel); Family Room
-Theater Plex playing → now-playing, else photo frame (large panel).
+music playing → now-playing view, else clock (small panel); the
+theater TV playing Plex → now-playing, else photo frame (large panel).
 
 ## Context
 
