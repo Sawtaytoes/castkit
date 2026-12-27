@@ -23,8 +23,8 @@ substitutions:
   node_name: m5paper
   # A show-something device is a "… Display", never a "… Screen", and it names
   # its place first: replace "Example" with the place. Home Assistant carries the
-  # new name through name_by_user
-  # already; this value reaches the panel on the next flash.
+  # new name through name_by_user already; this value reaches the panel on the
+  # next flash.
   friendly_name: "Example M5Paper ePaper Display"
 
 esphome:
