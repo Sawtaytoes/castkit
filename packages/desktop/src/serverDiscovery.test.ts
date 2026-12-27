@@ -58,13 +58,13 @@ describe(listScanNetworks.name, () => {
         ],
         Unplugged: undefined,
       }),
-    ).toEqual(["10.1.0"])
+    ).toEqual(["10.0.0"])
   })
 })
 
 describe(listScanOrigins.name, () => {
   test("tries the well-known names, then both ports on every host", () => {
-    const origins = listScanOrigins(["10.1.0"])
+    const origins = listScanOrigins(["10.0.0"])
     expect(origins.slice(0, 4)).toEqual([
       "http://castkit.local:8788",
       "http://castkit.local:8789",
