@@ -127,7 +127,9 @@ body,
   /* The sync dial makes the bottom row taller. The page then keeps enough
      height for the window list above it, and scrolls in a shorter window. */
   .settings-app:has(.settings-delay),
-  .settings-app:has(.settings-player [aria-expanded="true"]) {
+  .settings-app:has(
+    .settings-player [aria-expanded="true"]
+  ) {
     block-size: max(100dvh, 51rem);
   }
   .settings-player {
