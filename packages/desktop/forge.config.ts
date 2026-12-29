@@ -1,3 +1,9 @@
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+} from "node:fs"
+import { join } from "node:path"
 import { FuseV1Options, FuseVersion } from "@electron/fuses"
 import { MakerDeb } from "@electron-forge/maker-deb"
 import { MakerSquirrel } from "@electron-forge/maker-squirrel"
@@ -10,6 +16,38 @@ import type { ForgeConfig } from "@electron-forge/shared-types"
 // what lets Forge package from a pnpm workspace, whose symlinked
 // `node_modules` it cannot prune.
 const packagedPaths = /^\/(package\.json$|dist(\/|$))/
+
+// The music player is a native program, one per platform and architecture
+// (`pnpm build:player`). It goes beside the app's archive, because a program
+// inside an archive cannot be started. A package without it is refused, or a
+// release could ship a player switch that does nothing.
+const copyPlayer = ({
+  appDirectory,
+  platform,
+  architecture,
+}: {
+  appDirectory: string
+  platform: string
+  architecture: string
+}) => {
+  const fileName = `castkit-player${platform === "win32" ? ".exe" : ""}`
+  const source = join(
+    import.meta.dirname,
+    "player",
+    "bin",
+    `${platform}-${architecture}`,
+    fileName,
+  )
+  if (!existsSync(source)) {
+    throw new Error(
+      `${source} does not exist. Run "pnpm build:player" first.`,
+    )
+  }
+  const destination = join(appDirectory, "..", fileName)
+  copyFileSync(source, destination)
+  // A workflow artifact loses the mark that makes a file a program.
+  chmodSync(destination, 0o755)
+}
 
 const config: ForgeConfig = {
   packagerConfig: {
@@ -24,6 +62,17 @@ const config: ForgeConfig = {
     prune: false,
     ignore: (path) =>
       path !== "" && !packagedPaths.test(path),
+  },
+  hooks: {
+    packageAfterCopy: async (
+      _config,
+      appDirectory,
+      _electronVersion,
+      platform,
+      architecture,
+    ) => {
+      copyPlayer({ appDirectory, platform, architecture })
+    },
   },
   makers: [
     new MakerSquirrel({

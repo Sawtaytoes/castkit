@@ -33,6 +33,7 @@ export type MenuActions = {
   setPcAudioLocalSpeakersMuted: (
     isLocalSpeakersMuted: boolean,
   ) => void
+  setMusicPlayerEnabled: (isEnabled: boolean) => void
   quit: () => void
 }
 
@@ -43,6 +44,13 @@ export type PcAudioMenuState = {
   /** True only when capturing Windows system audio, where loopback mute applies. */
   isLocalSpeakerMuteAvailable: boolean
   /** One line that says what sending is doing, or `null` while it is off. */
+  statusText: string | null
+}
+
+/** Playing Music Assistant's audio here, as the tray shows it. */
+export type MusicPlayerMenuState = {
+  isEnabled: boolean
+  /** One line that says what the player is doing, or `null` while it is off. */
   statusText: string | null
 }
 
@@ -191,12 +199,14 @@ export const buildTrayMenu = ({
   displays,
   isLaunchedAtLogin,
   pcAudio,
+  musicPlayer,
   actions,
 }: {
   entries: WindowMenuEntry[]
   displays: NumberedDisplay[]
   isLaunchedAtLogin: boolean
   pcAudio: PcAudioMenuState
+  musicPlayer: MusicPlayerMenuState
   actions: MenuActions
 }): MenuItemConstructorOptions[] => {
   const items = buildAppItems({
@@ -226,6 +236,18 @@ export const buildTrayMenu = ({
           }),
         )),
     { type: "separator" },
+    {
+      label: "Play Music Assistant on this computer",
+      type: "checkbox",
+      checked: musicPlayer.isEnabled,
+      click: (item) =>
+        actions.setMusicPlayerEnabled(item.checked),
+    },
+    ...(musicPlayer.statusText === null
+      ? []
+      : [
+          { label: musicPlayer.statusText, enabled: false },
+        ]),
     {
       label: "Send this computer's audio",
       type: "checkbox",

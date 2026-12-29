@@ -6,7 +6,8 @@ compact Music Assistant controller for a small desk display — drawn at
 track's lyrics together.
 
 The view is not a Sendspin player. It controls players that Music Assistant
-already has; it plays no audio itself.
+already has; it plays no audio itself. The [desktop app](../packages/desktop/README.md#play-music-assistant-on-this-computer)
+can be a Sendspin player.
 
 ![Side by side](images/music-player-side-by-side.png)
 

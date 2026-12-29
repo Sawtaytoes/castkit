@@ -20,6 +20,7 @@ const actions: MenuActions = {
   setLaunchAtLogin: vi.fn(),
   setPcAudioSending: vi.fn(),
   setPcAudioLocalSpeakersMuted: vi.fn(),
+  setMusicPlayerEnabled: vi.fn(),
   quit: vi.fn(),
 }
 
@@ -53,6 +54,7 @@ describe(buildTrayMenu.name, () => {
         entry,
         { ...entry, id: "window-2", isOpen: false },
       ],
+      musicPlayer: { isEnabled: false, statusText: null },
       displays,
       isLaunchedAtLogin: false,
       pcAudio: {
@@ -87,6 +89,7 @@ describe(buildTrayMenu.name, () => {
   test("sending this computer's audio is a switch, with what it is doing under it", () => {
     const menu = buildTrayMenu({
       entries: [],
+      musicPlayer: { isEnabled: false, statusText: null },
       displays,
       isLaunchedAtLogin: false,
       pcAudio: {
@@ -122,6 +125,7 @@ describe(buildTrayMenu.name, () => {
   test("while sending is off, the switch has no status line", () => {
     const menu = buildTrayMenu({
       entries: [],
+      musicPlayer: { isEnabled: false, statusText: null },
       displays,
       isLaunchedAtLogin: false,
       pcAudio: {
@@ -143,6 +147,7 @@ describe(buildTrayMenu.name, () => {
   test("shows the local-speaker mute switch in the tray when system-audio muting is available", () => {
     const menu = buildTrayMenu({
       entries: [],
+      musicPlayer: { isEnabled: false, statusText: null },
       displays,
       isLaunchedAtLogin: false,
       pcAudio: {

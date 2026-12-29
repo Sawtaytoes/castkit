@@ -39,6 +39,14 @@ export const settingsChangedChannel =
 export const savePcAudioChannel =
   "castkit-desktop:save-pc-audio"
 
+/** The settings page changes how this computer plays Music Assistant's audio. */
+export const saveMusicPlayerChannel =
+  "castkit-desktop:save-music-player"
+
+/** The settings page lists this computer's sound outputs. */
+export const listSoundOutputsChannel =
+  "castkit-desktop:list-sound-outputs"
+
 /** The hidden audio-capture page sends a chunk of 16-bit PCM. */
 export const capturePcmChannel =
   "castkit-desktop:capture-pcm"

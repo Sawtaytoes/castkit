@@ -7,6 +7,11 @@ import {
 } from "node:fs"
 import { z } from "zod"
 import {
+  defaultMusicPlayerSettings,
+  type MusicPlayerSettings,
+  readSavedMusicPlayerSettings,
+} from "./musicPlayerSettings.ts"
+import {
   defaultPcAudioSettings,
   type PcAudioSettings,
   readSavedPcAudioSettings,
@@ -48,6 +53,8 @@ export type DesktopState = {
   windows: SavedWindow[]
   /** Sending this computer's audio to a VBAN receiver. */
   pcAudio: PcAudioSettings
+  /** Playing Music Assistant's audio on this computer. */
+  musicPlayer: MusicPlayerSettings
 }
 
 /** The state of a first launch: no server yet, no windows. */
@@ -56,6 +63,7 @@ export const defaultDesktopState: DesktopState = {
   serverOrigin: null,
   windows: [],
   pcAudio: defaultPcAudioSettings,
+  musicPlayer: defaultMusicPlayerSettings,
 }
 
 const stateFileSchema = z.object({
@@ -63,6 +71,7 @@ const stateFileSchema = z.object({
   serverOrigin: z.string().nullable(),
   windows: z.array(z.unknown()),
   pcAudio: z.unknown().optional(),
+  musicPlayer: z.unknown().optional(),
 })
 
 /**
@@ -90,6 +99,9 @@ export const parseDesktopState = (
       windows,
       pcAudio: readSavedPcAudioSettings(
         parsed.data.pcAudio,
+      ),
+      musicPlayer: readSavedMusicPlayerSettings(
+        parsed.data.musicPlayer,
       ),
     },
     droppedWindowCount:

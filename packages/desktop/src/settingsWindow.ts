@@ -18,21 +18,25 @@ import {
 import {
   addWindowChannel,
   highlightDisplayChannel,
+  listSoundOutputsChannel,
   openWindowChannel,
   readPagesChannel,
   readSettingsChannel,
   removeWindowChannel,
+  saveMusicPlayerChannel,
   savePcAudioChannel,
   saveServerOriginChannel,
   scanServersChannel,
   settingsChangedChannel,
 } from "./ipcChannels.ts"
+import type { SoundOutput } from "./musicPlayer.ts"
 import {
   findServers,
   listScanNetworks,
   listScanOrigins,
 } from "./serverDiscovery.ts"
 import type {
+  MusicPlayerSnapshot,
   PagesResult,
   PcAudioSnapshot,
   ScanResult,
@@ -66,6 +70,9 @@ export const createSettingsWindow = ({
   removeWindow,
   readPcAudio,
   changePcAudio,
+  readMusicPlayer,
+  changeMusicPlayer,
+  listSoundOutputs,
 }: {
   distDirectory: string
   iconPath: string
@@ -81,6 +88,11 @@ export const createSettingsWindow = ({
   removeWindow: (windowId: string) => void
   readPcAudio: () => PcAudioSnapshot
   changePcAudio: (change: unknown) => SettingsResult
+  readMusicPlayer: () => MusicPlayerSnapshot
+  changeMusicPlayer: (
+    change: unknown,
+  ) => Promise<SettingsResult>
+  listSoundOutputs: () => Promise<SoundOutput[]>
 }) => {
   const current: { window: BrowserWindow | null } = {
     window: null,
@@ -130,6 +142,7 @@ export const createSettingsWindow = ({
           isOpen: summary.isOpen,
         })),
         pcAudio: readPcAudio(),
+        musicPlayer: readMusicPlayer(),
       }
     },
   )
@@ -140,6 +153,25 @@ export const createSettingsWindow = ({
       isFromSettings(event.sender.id)
         ? changePcAudio(change)
         : refused,
+  )
+
+  ipcMain.handle(
+    saveMusicPlayerChannel,
+    async (
+      event,
+      change: unknown,
+    ): Promise<SettingsResult> =>
+      isFromSettings(event.sender.id)
+        ? changeMusicPlayer(change)
+        : refused,
+  )
+
+  ipcMain.handle(
+    listSoundOutputsChannel,
+    async (event): Promise<SoundOutput[]> =>
+      isFromSettings(event.sender.id)
+        ? listSoundOutputs()
+        : [],
   )
 
   ipcMain.handle(
@@ -305,7 +337,7 @@ export const createSettingsWindow = ({
     }
     const settingsWindow = new BrowserWindow({
       width: 1040,
-      height: 760,
+      height: 840,
       minWidth: 480,
       minHeight: 420,
       title: "CastKit settings",

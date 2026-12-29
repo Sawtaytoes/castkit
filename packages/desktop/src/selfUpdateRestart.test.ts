@@ -12,6 +12,7 @@ describe("getIsReadyToRestartForUpdate", () => {
         idleSeconds: IDLE_SECONDS_BEFORE_RESTART - 1,
         isLocked: false,
         isSendingPcAudio: false,
+        isPlayingMusic: false,
       }),
     ).toBe(false)
   })
@@ -22,6 +23,7 @@ describe("getIsReadyToRestartForUpdate", () => {
         idleSeconds: IDLE_SECONDS_BEFORE_RESTART,
         isLocked: false,
         isSendingPcAudio: false,
+        isPlayingMusic: false,
       }),
     ).toBe(true)
     expect(
@@ -29,6 +31,7 @@ describe("getIsReadyToRestartForUpdate", () => {
         idleSeconds: 0,
         isLocked: true,
         isSendingPcAudio: false,
+        isPlayingMusic: false,
       }),
     ).toBe(true)
   })
@@ -41,6 +44,7 @@ describe("getIsReadyToRestartForUpdate", () => {
           1,
         isLocked: true,
         isSendingPcAudio: true,
+        isPlayingMusic: false,
       }),
     ).toBe(false)
     expect(
@@ -49,6 +53,27 @@ describe("getIsReadyToRestartForUpdate", () => {
           IDLE_SECONDS_BEFORE_RESTART_WHILE_SENDING_AUDIO,
         isLocked: false,
         isSendingPcAudio: true,
+        isPlayingMusic: false,
+      }),
+    ).toBe(true)
+  })
+
+  test("waits 3 hours while this computer plays music, locked or not", () => {
+    expect(
+      getIsReadyToRestartForUpdate({
+        idleSeconds: IDLE_SECONDS_BEFORE_RESTART,
+        isLocked: true,
+        isSendingPcAudio: false,
+        isPlayingMusic: true,
+      }),
+    ).toBe(false)
+    expect(
+      getIsReadyToRestartForUpdate({
+        idleSeconds:
+          IDLE_SECONDS_BEFORE_RESTART_WHILE_SENDING_AUDIO,
+        isLocked: false,
+        isSendingPcAudio: false,
+        isPlayingMusic: true,
       }),
     ).toBe(true)
   })

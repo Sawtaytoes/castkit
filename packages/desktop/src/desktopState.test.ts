@@ -16,6 +16,7 @@ import {
   loadDesktopState,
   saveDesktopState,
 } from "./desktopState.ts"
+import { defaultMusicPlayerSettings } from "./musicPlayerSettings.ts"
 
 const temporaryDirectories: string[] = []
 
@@ -60,6 +61,12 @@ const savedState: DesktopState = {
       title: "Kitchen",
     },
   ],
+  musicPlayer: {
+    ...defaultMusicPlayerSettings,
+    isEnabled: true,
+    host: "192.0.2.1",
+    delayMs: 45,
+  },
   pcAudio: {
     isSending: true,
     host: "music.example",

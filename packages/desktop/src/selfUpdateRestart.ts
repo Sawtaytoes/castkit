@@ -15,6 +15,8 @@
  *   and the restart would stop its sound for a few seconds. A
  *   locked session counts as idle here too only after the longer
  *   wait, because music can keep playing behind the lock screen.
+ *   The same wait applies while this computer plays Music
+ *   Assistant's audio.
  */
 
 export const IDLE_SECONDS_BEFORE_RESTART = 15 * 60
@@ -26,6 +28,7 @@ export const getIsReadyToRestartForUpdate = ({
   idleSeconds,
   isLocked,
   isSendingPcAudio,
+  isPlayingMusic,
 }: {
   /** `powerMonitor.getSystemIdleTime()`. */
   idleSeconds: number
@@ -35,8 +38,9 @@ export const getIsReadyToRestartForUpdate = ({
    */
   isLocked: boolean
   isSendingPcAudio: boolean
+  isPlayingMusic: boolean
 }): boolean =>
-  isSendingPcAudio
+  isSendingPcAudio || isPlayingMusic
     ? idleSeconds >=
       IDLE_SECONDS_BEFORE_RESTART_WHILE_SENDING_AUDIO
     : isLocked || idleSeconds >= IDLE_SECONDS_BEFORE_RESTART

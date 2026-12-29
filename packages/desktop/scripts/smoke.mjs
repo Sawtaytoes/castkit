@@ -687,6 +687,58 @@ try {
     },
   )
 
+  await check(
+    "turning the music player on starts the player program, and off ends it",
+    async () => {
+      const settingsPage = app
+        .windows()
+        .find((candidate) =>
+          candidate.url().includes("settings/index.html"),
+        )
+      // Nothing listens on this port, and a runner may have no sound output:
+      // either way the program itself says why it cannot play.
+      const result = await settingsPage.evaluate(
+        (closedPort) =>
+          window.castkitDesktop.saveMusicPlayer({
+            isEnabled: true,
+            host: "127.0.0.1",
+            port: closedPort,
+            name: "Smoke player",
+            delayMs: 25,
+          }),
+        1,
+      )
+      assert.deepEqual(result, { isDone: true })
+      const readStatus = () =>
+        settingsPage.evaluate(
+          async () =>
+            (await window.castkitDesktop.readSettings())
+              .musicPlayer.status,
+        )
+      await waitFor(
+        async () => (await readStatus()).kind === "failed",
+        "the player program to report",
+      )
+      assert.match(
+        (await readStatus()).message,
+        /Music Assistant could not be reached|sound output/,
+      )
+      const { playerId, delayMs } = readState().musicPlayer
+      assert.match(playerId, /^castkit-/)
+      assert.equal(delayMs, 25)
+      await settingsPage.evaluate(() =>
+        window.castkitDesktop.saveMusicPlayer({
+          isEnabled: false,
+        }),
+      )
+      assert.deepEqual(await readStatus(), { kind: "off" })
+      assert.equal(
+        readState().musicPlayer.playerId,
+        playerId,
+      )
+    },
+  )
+
   const settingsPage = app
     .windows()
     .find((candidate) =>
