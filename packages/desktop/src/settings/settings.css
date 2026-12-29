@@ -26,7 +26,7 @@ body,
   display: grid;
   gap: 1rem;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "options" "pages" "windows" "audio";
+  grid-template-areas: "options" "pages" "windows" "player" "audio";
 }
 
 .settings-panel {
@@ -68,6 +68,10 @@ body,
   grid-area: audio;
 }
 
+.settings-player {
+  grid-area: player;
+}
+
 .settings-pair {
   display: grid;
   gap: 0.75rem;
@@ -105,17 +109,31 @@ body,
     min-block-size: 0;
     grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: "pages options" "pages windows" "audio windows";
+    grid-template-areas: "pages options" "pages windows" "audio player";
   }
-  .settings-audio {
+  .settings-audio,
+  .settings-player {
     max-block-size: 45dvh;
     overflow-y: auto;
   }
   /* The panel scrolls as a whole; its sections keep their height instead of
      shrinking and clipping an opened section. */
   .settings-audio > *,
-  .settings-audio > .settings-stack > * {
+  .settings-audio > .settings-stack > *,
+  .settings-player > *,
+  .settings-player > .settings-stack > * {
     flex-shrink: 0;
+  }
+  /* The sync dial makes the bottom row taller. The page then keeps enough
+     height for the window list above it, and scrolls in a shorter window. */
+  .settings-app:has(.settings-delay),
+  .settings-app:has(
+    .settings-player [aria-expanded="true"]
+  ) {
+    block-size: max(100dvh, 51rem);
+  }
+  .settings-player {
+    max-block-size: max(45dvh, 22.25rem);
   }
   .settings-fill {
     flex: 1;
@@ -143,7 +161,8 @@ body,
   min-block-size: 0;
 }
 
-.settings-audio > .settings-stack {
+.settings-audio > .settings-stack,
+.settings-player > .settings-stack {
   gap: 0.5rem;
 }
 
@@ -168,6 +187,20 @@ body,
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 0.75rem;
+}
+
+/* The sync dial: exact steps on both sides of the number. */
+.settings-delay {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.settings-delay .settings-input {
+  flex: 1;
+  min-inline-size: 4rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .settings-field-note {

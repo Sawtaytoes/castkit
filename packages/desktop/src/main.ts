@@ -1,4 +1,5 @@
-import { networkInterfaces } from "node:os"
+import { randomUUID } from "node:crypto"
+import { hostname, networkInterfaces } from "node:os"
 import { join } from "node:path"
 import { startSelfUpdate } from "@charcuterie/server/electron"
 import {
@@ -36,6 +37,13 @@ import {
   readLaunchAtLogin,
   writeLaunchAtLogin,
 } from "./launchAtLogin.ts"
+import { findMusicAssistant } from "./musicAssistantDiscovery.ts"
+import { createMusicPlayer } from "./musicPlayer.ts"
+import {
+  applyMusicPlayerChange,
+  describeMusicPlayerStatus,
+  type MusicPlayerSettings,
+} from "./musicPlayerSettings.ts"
 import { createPcAudioSender } from "./pcAudioSender.ts"
 import {
   applyPcAudioChange,
@@ -45,6 +53,7 @@ import {
   type PcAudioSettings,
 } from "./pcAudioSettings.ts"
 import { getIsReadyToRestartForUpdate } from "./selfUpdateRestart.ts"
+import { listScanNetworks } from "./serverDiscovery.ts"
 import { createSettingsWindow } from "./settingsWindow.ts"
 import { createSharedSignIn } from "./sharedSignIn.ts"
 import { createWindowManager } from "./windowManager.ts"
@@ -55,6 +64,23 @@ const log = (message: string) => {
 
 const saveDelay = 500
 const quitTimeout = 5000
+
+// The player is a program of its own. A packaged app has it beside its other
+// resources (`forge.config.ts`); from source, `pnpm build:player` puts it in
+// `player/bin`.
+const playerProgram = `castkit-player${process.platform === "win32" ? ".exe" : ""}`
+const readPlayerProgramPath = (distDirectory: string) =>
+  process.env.CASTKIT_DESKTOP_PLAYER_FILE ??
+  (app.isPackaged
+    ? join(process.resourcesPath, playerProgram)
+    : join(
+        distDirectory,
+        "..",
+        "player",
+        "bin",
+        `${process.platform}-${process.arch}`,
+        playerProgram,
+      ))
 
 const start = () => {
   migrateLaunchAtLogin()
@@ -71,9 +97,11 @@ const start = () => {
   const settings: {
     serverOrigin: string | null
     pcAudio: PcAudioSettings
+    musicPlayer: MusicPlayerSettings
   } = {
     serverOrigin: loaded.state.serverOrigin,
     pcAudio: loaded.state.pcAudio,
+    musicPlayer: loaded.state.musicPlayer,
   }
   const saveTimer: {
     handle?: ReturnType<typeof setTimeout>
@@ -89,6 +117,7 @@ const start = () => {
       serverOrigin: settings.serverOrigin,
       windows: windowManager.readRecords(),
       pcAudio: settings.pcAudio,
+      musicPlayer: settings.musicPlayer,
     }
     try {
       saveDesktopState({ filePath: stateFilePath, state })
@@ -122,6 +151,13 @@ const start = () => {
             statusText: describePcAudioStatus(
               pcAudioSender.readStatus(),
             ),
+          },
+          musicPlayer: {
+            isEnabled: settings.musicPlayer.isEnabled,
+            statusText: describeMusicPlayerStatus({
+              status: musicPlayer.readStatus(),
+              name: settings.musicPlayer.name,
+            }),
           },
           actions,
         }),
@@ -162,9 +198,13 @@ const start = () => {
     })
   }
 
-  const onRecordsChanged = () => {
+  const saveSoon = () => {
     clearTimeout(saveTimer.handle)
     saveTimer.handle = setTimeout(saveNow, saveDelay)
+  }
+
+  const onRecordsChanged = () => {
+    saveSoon()
     refreshMenus()
     settingsWindow.notifyChanged()
   }
@@ -193,6 +233,71 @@ const start = () => {
     settingsWindow.notifyChanged()
     return { isDone: true as const }
   }
+
+  const musicPlayer = createMusicPlayer({
+    programPath: readPlayerProgramPath(distDirectory),
+    appVersion: app.getVersion(),
+    onStatusChanged: () => {
+      refreshMenus()
+      settingsWindow.notifyChanged()
+    },
+    onControlsChanged: (controls) => {
+      settings.musicPlayer = {
+        ...settings.musicPlayer,
+        ...controls,
+      }
+      saveSoon()
+      settingsWindow.notifyChanged()
+    },
+    log,
+  })
+
+  const saveMusicPlayer = (change: unknown) => {
+    const result = applyMusicPlayerChange({
+      current: settings.musicPlayer,
+      change,
+      computerName: hostname(),
+      createPlayerId: () => `castkit-${randomUUID()}`,
+    })
+    if ("error" in result) {
+      return { isDone: false as const, error: result.error }
+    }
+    settings.musicPlayer = result.settings
+    musicPlayer.apply(result.settings)
+    saveNow()
+    refreshMenus()
+    settingsWindow.notifyChanged()
+    return { isDone: true as const }
+  }
+
+  // Turning the player on is one click: with no address yet, find the server.
+  const setMusicPlayerEnabled = async (
+    isEnabled: boolean,
+  ) => {
+    if (!isEnabled || settings.musicPlayer.host !== "") {
+      return saveMusicPlayer({ isEnabled })
+    }
+    const host = await findMusicAssistant({
+      knownHosts: [settings.pcAudio.host],
+      networks: listScanNetworks(networkInterfaces()),
+    })
+    return host === null
+      ? {
+          isDone: false as const,
+          error:
+            "No Music Assistant server answered on this network. Enter its address below.",
+        }
+      : saveMusicPlayer({ isEnabled, host })
+  }
+
+  const changeMusicPlayer = async (change: unknown) =>
+    typeof change === "object" &&
+    change !== null &&
+    "isEnabled" in change &&
+    typeof change.isEnabled === "boolean" &&
+    Object.keys(change).length === 1
+      ? setMusicPlayerEnabled(change.isEnabled)
+      : saveMusicPlayer(change)
 
   const sharedSignIn = createSharedSignIn({
     readServerOrigin,
@@ -279,6 +384,12 @@ const start = () => {
         .map((address) => address?.address ?? ""),
     }),
     changePcAudio,
+    readMusicPlayer: () => ({
+      settings: settings.musicPlayer,
+      status: musicPlayer.readStatus(),
+    }),
+    changeMusicPlayer,
+    listSoundOutputs: musicPlayer.listOutputs,
   })
 
   const actions: MenuActions = {
@@ -308,6 +419,17 @@ const start = () => {
     ) => {
       changePcAudio({ isLocalSpeakersMuted })
     },
+    // A server that cannot be found needs an address, so open the settings.
+    setMusicPlayerEnabled: (isEnabled) => {
+      void setMusicPlayerEnabled(isEnabled).then(
+        (result) => {
+          if (!result.isDone) {
+            settingsWindow.open()
+            refreshMenus()
+          }
+        },
+      )
+    },
     quit: () => {
       app.quit()
     },
@@ -326,6 +448,7 @@ const start = () => {
   const finishBeforeQuit = () => {
     saveNow()
     pcAudioSender.stop()
+    musicPlayer.stop()
     windowManager.beginQuit()
   }
   app.on("before-quit", () => {
@@ -338,9 +461,12 @@ const start = () => {
       log(
         `Quitting took over ${quitTimeout} ms, so CastKit ends now.`,
       )
+      musicPlayer.endStopping()
       app.exit(0)
     }, quitTimeout).unref()
   })
+  // An update replaces the app next, so no part of it may still run.
+  app.on("quit", musicPlayer.endStopping)
   // Windows does not raise `before-quit` when the session ends at sign-out
   // or shutdown, so save there too: `session-end` on Windows, `shutdown` on
   // the other platforms.
@@ -405,6 +531,10 @@ const start = () => {
 
   loaded.state.windows.forEach(windowManager.restore)
   pcAudioSender.apply(settings.pcAudio)
+  musicPlayer.apply(settings.musicPlayer)
+  // The connection did not survive the sleep, but it can look open for
+  // minutes, and Music Assistant would show no player here until it closed.
+  powerMonitor.on("resume", musicPlayer.reconnect)
   refreshMenus()
   // A Windows install made by Setup.exe updates itself from the
   // `desktop-v*` GitHub releases and restarts into the update when
@@ -430,6 +560,8 @@ const start = () => {
         idleSeconds: powerMonitor.getSystemIdleTime(),
         isLocked: isSessionLocked,
         isSendingPcAudio: settings.pcAudio.isSending,
+        isPlayingMusic:
+          musicPlayer.readStatus().kind === "playing",
       }),
     log,
     owner: "Sawtaytoes",

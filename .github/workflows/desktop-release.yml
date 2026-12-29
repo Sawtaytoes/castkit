@@ -67,8 +67,69 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  # The native music player (`packages/desktop/player`, Rust), one program per
+  # platform and architecture. The packaging jobs below copy it into the app.
+  # Linux builds on 22.04, so the program also starts on the older systems the
+  # app supports; a program built on a newer glibc does not.
+  player:
+    name: player ${{ matrix.name }}
+    if: ${{ github.server_url == 'https://github.com' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: win32-x64, runner: windows-latest, architectures: x64 }
+          - { name: linux-x64, runner: ubuntu-22.04, architectures: x64 }
+          - { name: linux-arm64, runner: ubuntu-22.04-arm, architectures: arm64 }
+          - { name: darwin, runner: macos-latest, architectures: "arm64 x64" }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+
+      - name: Install the Linux sound headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+
+      - name: Prepare Rust
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          rustup default stable
+          if [ "$RUNNER_OS" = macOS ]; then
+            rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          fi
+          cargo --version
+
+      - name: Check the player
+        working-directory: packages/desktop/player
+        run: |
+          set -euo pipefail
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Build the player
+        env:
+          ARCHITECTURES: ${{ matrix.architectures }}
+        run: node packages/desktop/scripts/build-player.mjs $ARCHITECTURES
+
+      # Not named `castkit-desktop-*`: the publish job takes every artifact of
+      # that name into the release, and this one is only a part of the app.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: castkit-player-${{ matrix.name }}
+          path: packages/desktop/player/bin
+          if-no-files-found: error
+
   windows:
-    needs: version
+    needs: [version, player]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -119,12 +180,24 @@ jobs:
       - name: Skip Forge's node_modules layout check
         run: New-Item -ItemType File -Force -Path "$HOME/.skip-forge-system-check" | Out-Null
 
+      - uses: actions/download-artifact@v7
+        with:
+          name: castkit-player-win32-x64
+          path: packages/desktop/player/bin
+
       - name: Build the Windows installer
         run: pnpm --filter @castkit/desktop make
 
       - name: Verify the built desktop app in Electron
         working-directory: packages/desktop
         run: node scripts/smoke.mjs
+
+      - name: Verify the packaged player starts
+        shell: bash
+        run: |
+          set -euo pipefail
+          program=(packages/desktop/out/*-win32-x64/resources/castkit-player.exe)
+          echo '{"command":"list-outputs"}' | "${program[0]}" | tee /dev/stderr | grep -q '"event":"outputs"'
 
       # Never publish an empty release: fail when make produced no installer.
       - name: Verify the installer exists
@@ -153,16 +226,17 @@ jobs:
   # Linux and macOS share one job shape. Each runner builds for its own
   # architecture first and then cross-builds the other: the app bundles every
   # dependency and has no native module, so Electron Packager only has to
-  # fetch the other architecture's Electron.
+  # fetch the other architecture's Electron and copy the player built for it.
   unix:
     name: ${{ matrix.platform }}
-    needs: version
+    needs: [version, player]
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: linux
             runner: ubuntu-latest
+            playerPlatform: linux
             architectures: "x64 arm64"
             files: |
               packages/desktop/out/make/deb/*/*.deb
@@ -171,6 +245,7 @@ jobs:
           # fused Electron binary ad hoc, which Apple silicon requires.
           - platform: macos
             runner: macos-latest
+            playerPlatform: darwin
             architectures: "arm64 x64"
             files: |
               packages/desktop/out/make/zip/darwin/*/*.zip
@@ -203,6 +278,16 @@ jobs:
       - name: Skip Forge's node_modules layout check
         run: touch "$HOME/.skip-forge-system-check"
 
+      # An artifact loses the mark that makes a file a program.
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: castkit-player-${{ matrix.playerPlatform }}*
+          merge-multiple: true
+          path: packages/desktop/player/bin
+
+      - name: Mark the player as a program
+        run: chmod 755 packages/desktop/player/bin/*/castkit-player
+
       - name: Build the packages
         env:
           ARCHITECTURES: ${{ matrix.architectures }}
@@ -221,6 +306,15 @@ jobs:
             echo "Desktop smoke: $size"
             xvfb-run -a -s "-screen 0 ${size}x24" node packages/desktop/scripts/smoke.mjs
           done
+
+      - name: Verify the packaged player starts
+        env:
+          PLAYER_PLATFORM: ${{ matrix.playerPlatform }}
+        run: |
+          set -euo pipefail
+          arch="$(node -p process.arch)"
+          program="$(find "packages/desktop/out/CastKit-$PLAYER_PLATFORM-$arch" -name castkit-player -type f | head -n 1)"
+          echo '{"command":"list-outputs"}' | "$program" | tee /dev/stderr | grep -q '"event":"outputs"'
 
       # Never publish an empty release: one .deb and one .zip per architecture
       # on Linux, one .zip per architecture on macOS.

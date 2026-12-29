@@ -9,6 +9,7 @@
   "main": "dist/main.cjs",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:player": "node scripts/build-player.mjs",
     "start": "node scripts/build.mjs && electron .",
     "package": "node scripts/build.mjs && electron-forge package",
     "make": "node scripts/build.mjs && electron-forge make",

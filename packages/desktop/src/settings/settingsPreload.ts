@@ -5,10 +5,12 @@ import { contextBridge, ipcRenderer } from "electron"
 import {
   addWindowChannel,
   highlightDisplayChannel,
+  listSoundOutputsChannel,
   openWindowChannel,
   readPagesChannel,
   readSettingsChannel,
   removeWindowChannel,
+  saveMusicPlayerChannel,
   savePcAudioChannel,
   saveServerOriginChannel,
   scanServersChannel,
@@ -32,6 +34,10 @@ const api: CastkitDesktopApi = {
     ipcRenderer.invoke(removeWindowChannel, windowId),
   savePcAudio: (change) =>
     ipcRenderer.invoke(savePcAudioChannel, change),
+  saveMusicPlayer: (change) =>
+    ipcRenderer.invoke(saveMusicPlayerChannel, change),
+  listSoundOutputs: () =>
+    ipcRenderer.invoke(listSoundOutputsChannel),
   highlightDisplay: (displayId) => {
     ipcRenderer.send(highlightDisplayChannel, displayId)
   },

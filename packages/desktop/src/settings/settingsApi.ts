@@ -1,4 +1,10 @@
 import type { CastkitPage } from "../castkitTargets.ts"
+import type { SoundOutput } from "../musicPlayer.ts"
+import type {
+  MusicPlayerChange,
+  MusicPlayerSettings,
+  MusicPlayerStatus,
+} from "../musicPlayerSettings.ts"
 import type {
   PcAudioSettings,
   PcAudioStatus,
@@ -35,12 +41,19 @@ export type PcAudioSnapshot = {
   computerAddresses: string[]
 }
 
+/** Playing Music Assistant's audio here, as the settings page shows it. */
+export type MusicPlayerSnapshot = {
+  settings: MusicPlayerSettings
+  status: MusicPlayerStatus
+}
+
 /** What the settings page shows when it opens. */
 export type SettingsSnapshot = {
   serverOrigin: string | null
   displays: SettingsDisplay[]
   windows: SettingsWindow[]
   pcAudio: PcAudioSnapshot
+  musicPlayer: MusicPlayerSnapshot
 }
 
 /** The server's pages, or why there are none. */
@@ -86,6 +99,11 @@ export type CastkitDesktopApi = {
   savePcAudio: (
     change: Partial<PcAudioSettings>,
   ) => Promise<SettingsResult>
+  /** Change how this computer plays music; only the fields given change. */
+  saveMusicPlayer: (
+    change: MusicPlayerChange,
+  ) => Promise<SettingsResult>
+  listSoundOutputs: () => Promise<SoundOutput[]>
   highlightDisplay: (displayId: number | null) => void
   /** Call `onChange` whenever the windows or the displays change. Returns the unsubscribe. */
   watchSettings: (onChange: () => void) => () => void

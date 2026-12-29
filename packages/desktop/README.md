@@ -140,7 +140,8 @@ hands it to Windows' built-in Squirrel updater from a local folder. Squirrel
 installs it beside the running version. CastKit then restarts into the new version when nobody is using the
 computer: after 15 minutes with no keyboard or mouse input, or when the
 session is locked. While it is sending this computer's audio, it waits for 3
-hours with no input instead, so a film's sound is not cut. Quitting and
+hours with no input instead, so a film's sound is not cut. It never restarts
+while it plays music from Music Assistant. Quitting and
 starting CastKit yourself also starts the new version. Windows, zoom levels,
 and sign-in are kept.
 
@@ -174,6 +175,46 @@ Turn on **Launch at login** in the tray menu. It is off until you turn it on.
   `~/.config/autostart/castkit.desktop` (under `$XDG_CONFIG_HOME` when set),
   which every XDG desktop starts at sign-in. It names the running executable,
   so turn the setting off and on again after moving an unzipped build.
+
+## Play Music Assistant on this computer
+
+CastKit can make this computer a [Sendspin](https://www.sendspin-audio.com/)
+player for Music Assistant. No browser tab has to stay open: use the Music
+Assistant app or any browser only to choose the music. It is off until you
+turn it on.
+
+1. In the settings window, under **Play Music Assistant here**, turn on **Make
+   this computer a player**, or turn on **Play Music Assistant on this
+   computer** in the tray menu. CastKit looks for Music Assistant on this
+   network. If it finds none, open **Sound output, name, and address** and
+   enter the address.
+2. In Music Assistant, choose the player with this computer's name. You can
+   add it to a group with other Sendspin players.
+
+**Quality.** Music Assistant's browser player receives 16-bit audio. CastKit
+asks for FLAC at 24-bit, at the sample rate of the sound output, so Windows
+does not have to change the rate. To play 96 kHz music at 96 kHz, set that
+format for the output in the system's sound settings. The line under the switch
+shows what is playing now. The sound goes through the system's mixer, like
+every other app's; CastKit does not take over the output (WASAPI exclusive
+mode).
+
+**Sync.** CastKit follows Music Assistant's clock, but it cannot know every
+delay after it, such as the one in a USB amplifier or a television. If this
+computer sounds later than the other speakers, raise **Sync delay** until they
+match. It is the same setting as the player's delay in Music Assistant, and a
+change in one shows in the other. The delay can only make this computer play
+earlier. If it already sounds too early at 0 ms, raise the delay of the other
+speakers instead.
+
+The switch, the delay, and the output are remembered across restarts, and
+CastKit connects again by itself when Music Assistant restarts or the computer
+wakes. An update waits until the music here stops before it restarts CastKit.
+
+The connection to Music Assistant is not encrypted. It needs **Allow older
+Sendspin devices and apps** in Music Assistant's Sendspin provider, which is on
+by default. Music Assistant says it will remove that option in a future
+release; CastKit needs a newer Sendspin library before then.
 
 ## Send this computer's audio
 
@@ -243,7 +284,19 @@ pnpm --filter @castkit/desktop make                     # installers into packag
 `scripts/build.mjs` bundles the main process and both preloads into `dist/`
 with esbuild, builds the settings page (React with `@charcuterie/ui`) with Vite
 from `vite.settings.config.ts`, and renders the app icons from CastKit's mark.
-The packaged app contains only `package.json` and `dist/`.
+The packaged app contains only `package.json` and `dist/`, with the music player
+beside them.
+
+The music player is a separate native program, written in Rust, in `player/`.
+CastKit starts it while the player is turned on, sends it commands as JSON
+lines, and reads its events the same way. Build it before `make`:
+
+```sh
+pnpm --filter @castkit/desktop build:player   # needs Rust; on Linux also libasound2-dev
+```
+
+Without it the app still runs, and turning the player on says the program is
+missing. `CASTKIT_DESKTOP_PLAYER_FILE` names another program, for tests.
 
 The release workflow (`.github/workflows/desktop-release.yml`) builds every
 platform on its own runner: Windows (Squirrel installer and `.zip`), Linux

@@ -111,7 +111,7 @@ export const readIdentity = async (origin: string) => {
 }
 
 /** Run `work` over `items`, at most `limit` at once, keeping the answers in order. */
-const mapWithLimit = async <Item, Result>({
+export const mapWithLimit = async <Item, Result>({
   items,
   limit,
   work,

@@ -1,0 +1,26 @@
+[package]
+name = "castkit-player"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Plays Music Assistant audio on this computer for the CastKit desktop app."
+license = "MIT"
+publish = false
+
+[dependencies]
+# The same audio library, at the same major version, that `sendspin` uses:
+# the output device opened here is handed to `SyncedPlayer`.
+cpal = "0.18"
+env_logger = { version = "0.11", default-features = false }
+log = "0.4"
+parking_lot = "0.12"
+sendspin = "0.4.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

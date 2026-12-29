@@ -181,6 +181,17 @@ const waitFor = async (check, description) => {
   throw new Error(`Timed out waiting for ${description}.`)
 }
 
+/** The player program runs on this computer, whoever started it. */
+const getIsPlayerRunning = () => {
+  const [command, options] =
+    process.platform === "win32"
+      ? ["tasklist", ["/FO", "CSV", "/NH"]]
+      : ["ps", ["-A", "-o", "comm="]]
+  return execFileSync(command, options, {
+    encoding: "utf8",
+  }).includes("castkit-player")
+}
+
 const logLines = []
 // Isolate the actual Electron userData, not just the JSON state: sessions,
 // cookies, the single-instance lock and Chromium storage belong to this run.
@@ -683,6 +694,63 @@ try {
           readState().pcAudio?.isLocalSpeakersMuted ===
           false,
         "isLocalSpeakersMuted false in the state file",
+      )
+    },
+  )
+
+  await check(
+    "turning the music player on starts the player program, and off ends it",
+    async () => {
+      const settingsPage = app
+        .windows()
+        .find((candidate) =>
+          candidate.url().includes("settings/index.html"),
+        )
+      // Nothing listens on this port, and a runner may have no sound output:
+      // either way the program itself says why it cannot play.
+      const result = await settingsPage.evaluate(
+        (closedPort) =>
+          window.castkitDesktop.saveMusicPlayer({
+            isEnabled: true,
+            host: "127.0.0.1",
+            port: closedPort,
+            name: "Smoke player",
+            delayMs: 25,
+          }),
+        1,
+      )
+      assert.deepEqual(result, { isDone: true })
+      const readStatus = () =>
+        settingsPage.evaluate(
+          async () =>
+            (await window.castkitDesktop.readSettings())
+              .musicPlayer.status,
+        )
+      await waitFor(
+        async () => (await readStatus()).kind === "failed",
+        "the player program to report",
+      )
+      assert.match(
+        (await readStatus()).message,
+        /Music Assistant could not be reached|sound output/,
+      )
+      assert.equal(getIsPlayerRunning(), true)
+      const { playerId, delayMs } = readState().musicPlayer
+      assert.match(playerId, /^castkit-/)
+      assert.equal(delayMs, 25)
+      await settingsPage.evaluate(() =>
+        window.castkitDesktop.saveMusicPlayer({
+          isEnabled: false,
+        }),
+      )
+      assert.deepEqual(await readStatus(), { kind: "off" })
+      await waitFor(
+        () => !getIsPlayerRunning(),
+        "the player program to end",
+      )
+      assert.equal(
+        readState().musicPlayer.playerId,
+        playerId,
       )
     },
   )
