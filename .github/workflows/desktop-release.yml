@@ -197,7 +197,9 @@ jobs:
         run: |
           set -euo pipefail
           program=(packages/desktop/out/*-win32-x64/resources/castkit-player.exe)
-          echo '{"command":"list-outputs"}' | "${program[0]}" | tee /dev/stderr | grep -q '"event":"outputs"'
+          events="$(echo '{"command":"list-outputs"}' | "${program[0]}")"
+          echo "$events"
+          grep -q '"event":"outputs"' <<<"$events"
 
       # Never publish an empty release: fail when make produced no installer.
       - name: Verify the installer exists
@@ -314,7 +316,9 @@ jobs:
           set -euo pipefail
           arch="$(node -p process.arch)"
           program="$(find "packages/desktop/out/CastKit-$PLAYER_PLATFORM-$arch" -name castkit-player -type f | head -n 1)"
-          echo '{"command":"list-outputs"}' | "$program" | tee /dev/stderr | grep -q '"event":"outputs"'
+          events="$(echo '{"command":"list-outputs"}' | "$program")"
+          echo "$events"
+          grep -q '"event":"outputs"' <<<"$events"
 
       # Never publish an empty release: one .deb and one .zip per architecture
       # on Linux, one .zip per architecture on macOS.
