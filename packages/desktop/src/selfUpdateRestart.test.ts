@@ -58,22 +58,25 @@ describe("getIsReadyToRestartForUpdate", () => {
     ).toBe(true)
   })
 
-  test("waits 3 hours while this computer plays music, locked or not", () => {
+  test("never restarts while this computer plays music, however long it is idle", () => {
+    const longIdle =
+      IDLE_SECONDS_BEFORE_RESTART_WHILE_SENDING_AUDIO * 10
+    expect(
+      [true, false].map((isSendingPcAudio) =>
+        getIsReadyToRestartForUpdate({
+          idleSeconds: longIdle,
+          isLocked: true,
+          isSendingPcAudio,
+          isPlayingMusic: true,
+        }),
+      ),
+    ).toEqual([false, false])
     expect(
       getIsReadyToRestartForUpdate({
         idleSeconds: IDLE_SECONDS_BEFORE_RESTART,
-        isLocked: true,
-        isSendingPcAudio: false,
-        isPlayingMusic: true,
-      }),
-    ).toBe(false)
-    expect(
-      getIsReadyToRestartForUpdate({
-        idleSeconds:
-          IDLE_SECONDS_BEFORE_RESTART_WHILE_SENDING_AUDIO,
         isLocked: false,
         isSendingPcAudio: false,
-        isPlayingMusic: true,
+        isPlayingMusic: false,
       }),
     ).toBe(true)
   })

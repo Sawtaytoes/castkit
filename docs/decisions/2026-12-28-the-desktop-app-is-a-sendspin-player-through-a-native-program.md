@@ -12,7 +12,7 @@ Superseded by: None
 2. **A separate Rust program plays the sound.** `packages/desktop/player` uses the `sendspin` crate, the same library and the same sound layer (`cpal`) as Music Assistant's own desktop app. CastKit starts it while the switch is on and talks to it in JSON lines. The program ships beside the app's archive on every platform.
 3. **It asks for 24-bit FLAC at the output's own sample rate,** then falls back to 16-bit and PCM. It plays through the system's mixer (WASAPI shared mode on Windows), not in exclusive mode.
 4. **The sync dial is Music Assistant's own delay setting.** Sendspin's `static_delay_ms` goes both ways, so CastKit saves no second offset: a change here shows in Music Assistant, and a change there shows here.
-5. **An update does not cut the music.** While music plays, CastKit waits for 3 hours with no input before it restarts, the same rule as for [sending audio](2026-11-28-the-desktop-app-updates-itself-and-restarts-when-the-computer-is-idle.md).
+5. **An update does not cut the music.** CastKit does not restart while music plays, however long the computer is idle. This is stricter than the 3-hour wait for [sending audio](2026-11-28-the-desktop-app-updates-itself-and-restarts-when-the-computer-is-idle.md), because here CastKit knows when the sound stops.
 
 ## Context
 

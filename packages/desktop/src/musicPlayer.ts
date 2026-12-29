@@ -13,6 +13,9 @@ import {
 // A player program that ends by itself is started again after this long.
 const restartDelay = 5000
 const listTimeout = 5000
+// A program that was told to stop is ended after this long. A sound driver
+// can hold it, and it must not play on, or keep the player's id, unseen.
+const stopTimeout = 2000
 
 const soundOutputSchema = z.object({
   id: z.string().min(1).max(500),
@@ -125,6 +128,16 @@ export const createMusicPlayer = ({
     settings: null,
   }
 
+  // Programs told to stop that have not ended yet.
+  const stopping = new Set<ChildProcessWithoutNullStreams>()
+
+  /** End every program that was told to stop, now. */
+  const endStopping = () => {
+    stopping.forEach((program) => {
+      program.kill()
+    })
+  }
+
   const setStatus = (status: MusicPlayerStatus) => {
     current.status = status
     onStatusChanged()
@@ -210,12 +223,25 @@ export const createMusicPlayer = ({
     current.settings = null
     const program = current.program
     current.program = null
+    if (!program) {
+      return
+    }
+    stopping.add(program)
+    const timer = setTimeout(() => {
+      program.kill()
+    }, stopTimeout)
+    program.once("exit", () => {
+      clearTimeout(timer)
+      stopping.delete(program)
+    })
     // The program closes its connection and ends when its input ends.
-    program?.stdin.end()
+    program.stdin.end()
   }
 
   const run = (settings: MusicPlayerSettings) => {
     clearTimeout(current.restartTimer)
+    // Two programs must not connect with one player id.
+    endStopping()
     const program = start(programPath)
     current.program = program
     const finish = (reason: string) => {
@@ -337,5 +363,6 @@ export const createMusicPlayer = ({
     /** Connect again at once, for a computer that just woke from sleep. */
     reconnect: () => send({ command: "reconnect" }),
     stop,
+    endStopping,
   }
 }

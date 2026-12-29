@@ -99,6 +99,23 @@ export const SettingsApp = () => {
     )
   }
 
+  const playerSection = (
+    <section
+      className="settings-panel settings-player"
+      aria-labelledby="player-heading"
+    >
+      <h2 id="player-heading">Play Music Assistant here</h2>
+      <MusicPlayerPanel
+        musicPlayer={snapshot.musicPlayer}
+        isSendingAllAudio={
+          snapshot.pcAudio.settings.isSending &&
+          snapshot.pcAudio.settings.inputDeviceLabel ===
+            null
+        }
+      />
+    </section>
+  )
+
   if (serverOrigin === null || isChangingServer) {
     return (
       <div className="settings-app">
@@ -114,6 +131,8 @@ export const SettingsApp = () => {
               : () => setIsChangingServer(false)
           }
         />
+        {/* The player needs no CastKit server. */}
+        {serverOrigin === null ? playerSection : null}
       </div>
     )
   }
@@ -192,22 +211,7 @@ export const SettingsApp = () => {
             />
           </div>
         </section>
-        <section
-          className="settings-panel settings-player"
-          aria-labelledby="player-heading"
-        >
-          <h2 id="player-heading">
-            Play Music Assistant here
-          </h2>
-          <MusicPlayerPanel
-            musicPlayer={snapshot.musicPlayer}
-            isSendingAllAudio={
-              snapshot.pcAudio.settings.isSending &&
-              snapshot.pcAudio.settings.inputDeviceLabel ===
-                null
-            }
-          />
-        </section>
+        {playerSection}
         <section
           className="settings-panel settings-audio"
           aria-labelledby="audio-heading"

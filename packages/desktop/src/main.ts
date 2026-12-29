@@ -461,9 +461,12 @@ const start = () => {
       log(
         `Quitting took over ${quitTimeout} ms, so CastKit ends now.`,
       )
+      musicPlayer.endStopping()
       app.exit(0)
     }, quitTimeout).unref()
   })
+  // An update replaces the app next, so no part of it may still run.
+  app.on("quit", musicPlayer.endStopping)
   // Windows does not raise `before-quit` when the session ends at sign-out
   // or shutdown, so save there too: `session-end` on Windows, `shutdown` on
   // the other platforms.

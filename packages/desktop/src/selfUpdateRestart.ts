@@ -15,8 +15,9 @@
  *   and the restart would stop its sound for a few seconds. A
  *   locked session counts as idle here too only after the longer
  *   wait, because music can keep playing behind the lock screen.
- *   The same wait applies while this computer plays Music
- *   Assistant's audio.
+ * - **While this computer plays Music Assistant's audio, never.**
+ *   Here CastKit knows when the music stops, so it needs no guess:
+ *   music can play all day with no input at this computer.
  */
 
 export const IDLE_SECONDS_BEFORE_RESTART = 15 * 60
@@ -40,7 +41,9 @@ export const getIsReadyToRestartForUpdate = ({
   isSendingPcAudio: boolean
   isPlayingMusic: boolean
 }): boolean =>
-  isSendingPcAudio || isPlayingMusic
+  !isPlayingMusic &&
+  (isSendingPcAudio
     ? idleSeconds >=
       IDLE_SECONDS_BEFORE_RESTART_WHILE_SENDING_AUDIO
-    : isLocked || idleSeconds >= IDLE_SECONDS_BEFORE_RESTART
+    : isLocked ||
+      idleSeconds >= IDLE_SECONDS_BEFORE_RESTART)

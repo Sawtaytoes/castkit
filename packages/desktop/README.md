@@ -139,9 +139,9 @@ from GitHub. When the newest one is newer, CastKit downloads that release's
 hands it to Windows' built-in Squirrel updater from a local folder. Squirrel
 installs it beside the running version. CastKit then restarts into the new version when nobody is using the
 computer: after 15 minutes with no keyboard or mouse input, or when the
-session is locked. While it is sending this computer's audio, or playing music
-from Music Assistant, it waits for 3 hours with no input instead, so the sound
-is not cut. Quitting and
+session is locked. While it is sending this computer's audio, it waits for 3
+hours with no input instead, so a film's sound is not cut. It never restarts
+while it plays music from Music Assistant. Quitting and
 starting CastKit yourself also starts the new version. Windows, zoom levels,
 and sign-in are kept.
 
@@ -209,8 +209,7 @@ speakers instead.
 
 The switch, the delay, and the output are remembered across restarts, and
 CastKit connects again by itself when Music Assistant restarts or the computer
-wakes. While music plays here, an update waits for 3 hours with no input
-before it restarts CastKit.
+wakes. An update waits until the music here stops before it restarts CastKit.
 
 The connection to Music Assistant is not encrypted. It needs **Allow older
 Sendspin devices and apps** in Music Assistant's Sendspin provider, which is on

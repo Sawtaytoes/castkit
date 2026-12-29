@@ -181,6 +181,17 @@ const waitFor = async (check, description) => {
   throw new Error(`Timed out waiting for ${description}.`)
 }
 
+/** The player program runs on this computer, whoever started it. */
+const getIsPlayerRunning = () => {
+  const [command, options] =
+    process.platform === "win32"
+      ? ["tasklist", ["/FO", "CSV", "/NH"]]
+      : ["ps", ["-A", "-o", "comm="]]
+  return execFileSync(command, options, {
+    encoding: "utf8",
+  }).includes("castkit-player")
+}
+
 const logLines = []
 // Isolate the actual Electron userData, not just the JSON state: sessions,
 // cookies, the single-instance lock and Chromium storage belong to this run.
@@ -723,6 +734,7 @@ try {
         (await readStatus()).message,
         /Music Assistant could not be reached|sound output/,
       )
+      assert.equal(getIsPlayerRunning(), true)
       const { playerId, delayMs } = readState().musicPlayer
       assert.match(playerId, /^castkit-/)
       assert.equal(delayMs, 25)
@@ -732,6 +744,10 @@ try {
         }),
       )
       assert.deepEqual(await readStatus(), { kind: "off" })
+      await waitFor(
+        () => !getIsPlayerRunning(),
+        "the player program to end",
+      )
       assert.equal(
         readState().musicPlayer.playerId,
         playerId,

@@ -51,6 +51,7 @@ const createProgram = () => {
       await vi.advanceTimersByTimeAsync(1)
     },
     isInputEnded: () => stdin.writableEnded,
+    kill: events.kill,
   }
 }
 
@@ -226,6 +227,39 @@ describe(createMusicPlayer.name, () => {
     await vi.advanceTimersByTimeAsync(6000)
     expect(programs).toHaveLength(1)
     expect(player.readStatus()).toEqual({ kind: "off" })
+  })
+
+  test("a stopped program that does not end is ended after 2 seconds", async () => {
+    const { player, readProgram } = setUp()
+    player.apply(settings)
+    player.stop()
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(readProgram(0).kill).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(readProgram(0).kill).toHaveBeenCalledOnce()
+  })
+
+  test("a stopped program that ends by itself is left alone", async () => {
+    const { player, readProgram } = setUp()
+    player.apply(settings)
+    player.stop()
+    readProgram(0).exit(0)
+    await vi.advanceTimersByTimeAsync(3000)
+    player.endStopping()
+    expect(readProgram(0).kill).not.toHaveBeenCalled()
+  })
+
+  test("quitting, or turning it on again, ends a stopped program at once", () => {
+    const { player, programs, readProgram } = setUp()
+    player.apply(settings)
+    player.apply({ ...settings, isEnabled: false })
+    player.apply(settings)
+    expect(programs).toHaveLength(2)
+    expect(readProgram(0).kill).toHaveBeenCalledOnce()
+    expect(readProgram(1).kill).not.toHaveBeenCalled()
+    player.stop()
+    player.endStopping()
+    expect(readProgram(1).kill).toHaveBeenCalledOnce()
   })
 
   test("the outputs are listed by a program of their own", async () => {
