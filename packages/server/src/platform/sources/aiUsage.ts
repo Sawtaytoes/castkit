@@ -211,6 +211,9 @@ export const normalizeAiUsage = (
         const windows = Array.isArray(provider.windows)
           ? provider.windows.map(record)
           : []
+        const lastActiveAtMs = parseTimestamp(
+          provider.last_active_at,
+        )
         const problemText =
           optionalText(provider.error) ??
           optionalText(provider.stale_reason)
@@ -231,6 +234,9 @@ export const normalizeAiUsage = (
           ...(provider.is_cached === true
             ? { isCached: true }
             : {}),
+          ...(lastActiveAtMs === undefined
+            ? {}
+            : { lastActiveAtMs }),
           windows: windows.map((window) => {
             const percentUsed = finiteNumber(
               window.percent_used,
