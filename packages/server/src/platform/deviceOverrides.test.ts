@@ -251,6 +251,30 @@ const createFixture = async () => {
   return { platform, app, deliver }
 }
 
+test("the public page list says the sizes of the displays a screen is on, and names no display", async () => {
+  const { platform, app } = await createFixture()
+  const { width, height } =
+    platform.getDeviceProperties("desk") ?? {}
+  const readScreens = async () =>
+    (await (await app.request("/api/views")).json()).screens
+  const screen = {
+    id: "desk-screen",
+    name: "Desk",
+    access: "public",
+    viewIds: ["home"],
+  }
+  expect(await readScreens()).toEqual([
+    { ...screen, displaySizes: [{ width, height }] },
+  ])
+  platform.store.update((previous) => ({
+    ...previous,
+    deviceScreens: {},
+  }))
+  expect(await readScreens()).toEqual([
+    { ...screen, displaySizes: [] },
+  ])
+})
+
 describe("a temporary view on one display", () => {
   test("HTTP and MQTT preserve independent owners of the same view", async () => {
     const { platform, app, deliver } = await createFixture()

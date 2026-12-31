@@ -520,11 +520,21 @@ export const attachPlatformRoutes = ({
     context.json({
       views: store
         .get()
-        .views.map(({ id, name, access: policy }) => ({
-          id,
-          name,
-          access: policy,
-        })),
+        .views.map(
+          ({
+            id,
+            name,
+            access: policy,
+            intendedViewport,
+          }) => ({
+            id,
+            name,
+            access: policy,
+            displaySizes: intendedViewport
+              ? [intendedViewport]
+              : [],
+          }),
+        ),
       screens: store
         .get()
         .screens.map(
@@ -534,6 +544,11 @@ export const attachPlatformRoutes = ({
             access: policy,
             // A picker groups the views under the screens that show them.
             viewIds,
+            // The sizes of the displays this screen is on, so a picker can
+            // put a page made for a small panel last. Sizes only: which
+            // displays exist stays behind the management PIN.
+            displaySizes:
+              platform.listScreenDisplaySizes(id),
           }),
         ),
     }),

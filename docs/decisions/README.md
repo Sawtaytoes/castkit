@@ -1,4 +1,5 @@
 # CastKit decision records
+- [2026-12-30: The desktop settings show the monitor map, and order pages for this computer](2026-12-30-the-desktop-settings-show-the-monitor-map-and-order-pages-for-this-computer.md)
 - [2026-12-30: A click on the tray icon opens the settings window](2026-12-30-a-click-on-the-tray-icon-opens-the-settings-window.md)
 - [2026-12-28: The desktop app is a Sendspin player, through a native program](2026-12-28-the-desktop-app-is-a-sendspin-player-through-a-native-program.md)
 - [2026-12-25: Image panels draw emoji in one color](2026-12-25-image-panels-draw-emoji-in-one-color.md)

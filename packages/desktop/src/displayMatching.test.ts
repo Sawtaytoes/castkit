@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest"
 import {
   type DisplaySnapshot,
+  findConnectedDisplay,
   matchDisplay,
-  numberDisplays,
+  nameDisplays,
   placeWindowBounds,
+  refreshPlacement,
 } from "./displayMatching.ts"
 
 const primaryMonitor: DisplaySnapshot = {
@@ -217,36 +219,111 @@ describe(placeWindowBounds.name, () => {
   })
 })
 
-describe(numberDisplays.name, () => {
-  test("displays are numbered left to right whatever order Electron gives", () => {
+describe(findConnectedDisplay.name, () => {
+  const placement = {
+    displayId: 202,
+    displayLabel: smallMonitor.label,
+    displayBounds: smallMonitor.bounds,
+  }
+
+  test("a monitor whose id changed is still connected", () => {
     expect(
-      numberDisplays({
+      findConnectedDisplay({
+        displays,
+        placement: { ...placement, displayId: 999 },
+        primaryDisplayId: 101,
+      })?.id,
+    ).toBe(202)
+  })
+
+  test("a missing monitor is not connected, whatever the primary display is", () => {
+    expect(
+      findConnectedDisplay({
+        displays: [primaryMonitor],
+        placement,
+        primaryDisplayId: 101,
+      }),
+    ).toBeNull()
+  })
+})
+
+describe(refreshPlacement.name, () => {
+  const placement = {
+    displayId: 999,
+    displayLabel: smallMonitor.label,
+    displayBounds: { ...smallMonitor.bounds, x: 5000 },
+    windowBounds: {
+      x: 5010,
+      y: 20,
+      width: 400,
+      height: 300,
+    },
+  }
+
+  test("a monitor with a new id and place keeps its window at the same spot on it", () => {
+    expect(
+      refreshPlacement({
+        displays,
+        placement,
+        primaryDisplayId: 101,
+      }),
+    ).toEqual({
+      displayId: 202,
+      displayLabel: smallMonitor.label,
+      displayBounds: smallMonitor.bounds,
+      windowBounds: {
+        x: smallMonitor.bounds.x + 10,
+        y: 20,
+        width: 400,
+        height: 300,
+      },
+    })
+  })
+
+  test("a known id and a missing monitor change nothing", () => {
+    expect(
+      refreshPlacement({
+        displays,
+        placement: { ...placement, displayId: 202 },
+        primaryDisplayId: 101,
+      }),
+    ).toBeNull()
+    expect(
+      refreshPlacement({
+        displays: [primaryMonitor],
+        placement,
+        primaryDisplayId: 101,
+      }),
+    ).toBeNull()
+  })
+})
+
+describe(nameDisplays.name, () => {
+  test("displays are named by where they stand, whatever order Electron gives", () => {
+    expect(
+      nameDisplays({
         displays,
         primaryDisplayId: 101,
-      }).map(({ id, number, isPrimary, name }) => ({
+      }).map(({ id, isPrimary, name }) => ({
         id,
-        number,
         isPrimary,
         name,
       })),
     ).toEqual([
       {
         id: 303,
-        number: 1,
         isPrimary: false,
-        name: "1: Portrait Monitor (1080 x 1920)",
+        name: "Left: Portrait Monitor (1080 x 1920)",
       },
       {
         id: 101,
-        number: 2,
         isPrimary: true,
-        name: "2: Wide Monitor (2560 x 1440)",
+        name: "Center: Wide Monitor (2560 x 1440)",
       },
       {
         id: 202,
-        number: 3,
         isPrimary: false,
-        name: "3: Small Monitor (1024 x 600)",
+        name: "Right: Small Monitor (1024 x 600)",
       },
     ])
   })

@@ -1,10 +1,12 @@
 import type { CastkitPage } from "../castkitTargets.ts"
+import type { Rectangle } from "../displayMatching.ts"
 import type { SoundOutput } from "../musicPlayer.ts"
 import type {
   MusicPlayerChange,
   MusicPlayerSettings,
   MusicPlayerStatus,
 } from "../musicPlayerSettings.ts"
+import type { PageOpen } from "../pageOpens.ts"
 import type {
   PcAudioSettings,
   PcAudioStatus,
@@ -14,10 +16,10 @@ import type { FoundServer } from "../serverDiscovery.ts"
 /** A monitor as the settings page lists it. */
 export type SettingsDisplay = {
   id: number
-  number: number
+  /** Where it stands, such as "Left" or "Bottom right". */
+  position: string
   label: string
-  width: number
-  height: number
+  bounds: Rectangle
   isPrimary: boolean
 }
 
@@ -26,8 +28,10 @@ export type SettingsWindow = {
   id: string
   title: string
   path: string
-  /** The display's number, or `null` when that monitor is not connected. */
-  displayNumber: number | null
+  /** Where its monitor stands, or `null` when that monitor is not connected. */
+  displayPosition: string | null
+  /** True while it waits on another monitor because its own is not connected. */
+  isAwayFromItsDisplay: boolean
   isOpen: boolean
 }
 
@@ -54,6 +58,8 @@ export type SettingsSnapshot = {
   windows: SettingsWindow[]
   pcAudio: PcAudioSnapshot
   musicPlayer: MusicPlayerSnapshot
+  /** The pages this computer opens, the most opened first. */
+  pageOpens: PageOpen[]
 }
 
 /** The server's pages, or why there are none. */

@@ -12,6 +12,7 @@ const view = (id: string, name: string): CastkitPage => ({
   path: `/view/${id}`,
   isPinProtected: false,
   viewIds: [],
+  displaySizes: [],
 })
 
 const screen = (
@@ -25,6 +26,7 @@ const screen = (
   path: `/screen/${id}`,
   isPinProtected: true,
   viewIds,
+  displaySizes: [],
 })
 
 const pages = [
@@ -40,12 +42,14 @@ const pages = [
 ]
 
 const summarize = (query: string) =>
-  groupPages({ pages, query }).map((group) => [
-    group.heading,
-    group.entries.map(
-      (entry) => `${entry.page.name} | ${entry.detail}`,
-    ),
-  ])
+  groupPages({ pages, query, openedPaths: [] }).map(
+    (group) => [
+      group.heading,
+      group.entries.map(
+        (entry) => `${entry.page.name} | ${entry.detail}`,
+      ),
+    ],
+  )
 
 describe(groupPages.name, () => {
   test("screens come first, then each screen's views, then the views on no screen", () => {
@@ -103,8 +107,72 @@ describe(groupPages.name, () => {
       groupPages({
         pages: [view("clock", "Clock")],
         query: "",
+        openedPaths: [],
       }).map((group) => group.heading),
     ).toEqual(["Views"])
+  })
+})
+
+describe("pages for this computer", () => {
+  const watch = {
+    ...screen("watch", "Watch", ["watch-face"]),
+    displaySizes: [{ width: 200, height: 200 }],
+  }
+  const wall = {
+    ...screen("wall", "Wall", ["lights"]),
+    displaySizes: [
+      { width: 200, height: 200 },
+      { width: 1024, height: 600 },
+    ],
+  }
+  const sizedPages = [
+    watch,
+    wall,
+    view("watch-face", "Watch face"),
+    view("lights", "Lights"),
+    {
+      ...view("badge", "Badge"),
+      displaySizes: [{ width: 296, height: 128 }],
+    },
+  ]
+  const readGroups = (openedPaths: string[], query = "") =>
+    groupPages({
+      pages: sizedPages,
+      query,
+      openedPaths,
+    }).map((group) => [
+      group.heading,
+      group.entries.map((entry) => entry.page.name),
+    ])
+
+  test("a page made only for small displays comes last, with the views only it shows", () => {
+    expect(readGroups([])).toEqual([
+      ["Screens", ["Wall"]],
+      ["On the Wall screen", ["Lights"]],
+      [
+        "Made for small displays",
+        ["Watch", "Watch face", "Badge"],
+      ],
+    ])
+  })
+
+  test("the pages this computer opens most come first, in that order", () => {
+    expect(
+      readGroups([
+        "/view/lights",
+        "/view/removed",
+        "/screen/watch",
+      ])[0],
+    ).toEqual([
+      "Opened most on this computer",
+      ["Lights", "Watch"],
+    ])
+  })
+
+  test("the search filters the opened pages and the small ones too", () => {
+    expect(readGroups(["/view/lights"], "badge")).toEqual([
+      ["Made for small displays", ["Badge"]],
+    ])
   })
 })
 

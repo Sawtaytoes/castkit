@@ -29,7 +29,7 @@ import {
 } from "./desktopState.ts"
 import {
   identifyDisplays,
-  readNumberedDisplays,
+  readNamedDisplays,
 } from "./identifyOverlay.ts"
 import { viewChannel } from "./ipcChannels.ts"
 import {
@@ -44,6 +44,11 @@ import {
   describeMusicPlayerStatus,
   type MusicPlayerSettings,
 } from "./musicPlayerSettings.ts"
+import {
+  includeWindowPages,
+  type PageOpen,
+  recordPageOpen,
+} from "./pageOpens.ts"
 import { createPcAudioSender } from "./pcAudioSender.ts"
 import {
   applyPcAudioChange,
@@ -55,6 +60,7 @@ import {
 import { getIsReadyToRestartForUpdate } from "./selfUpdateRestart.ts"
 import { listScanNetworks } from "./serverDiscovery.ts"
 import { createSettingsWindow } from "./settingsWindow.ts"
+import type { SettingsWindowPlacement } from "./settingsWindowPlacement.ts"
 import { createSharedSignIn } from "./sharedSignIn.ts"
 import { connectTrayClicks } from "./trayClicks.ts"
 import { createWindowManager } from "./windowManager.ts"
@@ -99,10 +105,14 @@ const start = () => {
     serverOrigin: string | null
     pcAudio: PcAudioSettings
     musicPlayer: MusicPlayerSettings
+    settingsWindow: SettingsWindowPlacement | null
+    pageOpens: PageOpen[]
   } = {
     serverOrigin: loaded.state.serverOrigin,
     pcAudio: loaded.state.pcAudio,
     musicPlayer: loaded.state.musicPlayer,
+    settingsWindow: loaded.state.settingsWindow,
+    pageOpens: loaded.state.pageOpens,
   }
   const saveTimer: {
     handle?: ReturnType<typeof setTimeout>
@@ -119,6 +129,8 @@ const start = () => {
       windows: windowManager.readRecords(),
       pcAudio: settings.pcAudio,
       musicPlayer: settings.musicPlayer,
+      settingsWindow: settings.settingsWindow,
+      pageOpens: settings.pageOpens,
     }
     try {
       saveDesktopState({ filePath: stateFilePath, state })
@@ -130,7 +142,7 @@ const start = () => {
   }
 
   const refreshMenus = () => {
-    const displays = readNumberedDisplays()
+    const displays = readNamedDisplays()
     const isLaunchedAtLogin = readLaunchAtLogin()
     const entries = windowManager.readMenuEntries()
     tray.icon?.setContextMenu(
@@ -320,7 +332,7 @@ const start = () => {
         Menu.buildFromTemplate(
           buildWindowPopupMenu({
             entry,
-            displays: readNumberedDisplays(),
+            displays: readNamedDisplays(),
             actions,
           }),
         ).popup({
@@ -351,6 +363,11 @@ const start = () => {
       })
     },
     addWindow: ({ url, displayId, isFullScreen }) => {
+      settings.pageOpens = recordPageOpen({
+        pageOpens: settings.pageOpens,
+        path: new URL(url).pathname,
+        openedAt: Date.now(),
+      })
       windowManager.add({
         id: createWindowId(),
         url,
@@ -364,8 +381,21 @@ const start = () => {
         title: entry.title,
         path: entry.path,
         displayId: entry.displayId,
+        isAwayFromItsDisplay: entry.isAwayFromItsDisplay,
         isOpen: entry.isOpen,
       })),
+    readPageOpens: () =>
+      includeWindowPages({
+        pageOpens: settings.pageOpens,
+        windowPaths: windowManager
+          .readMenuEntries()
+          .map((entry) => entry.path),
+      }),
+    readPlacement: () => settings.settingsWindow,
+    savePlacement: (placement) => {
+      settings.settingsWindow = placement
+      saveSoon()
+    },
     openWindow: windowManager.open,
     removeWindow: windowManager.remove,
     readPcAudio: () => ({

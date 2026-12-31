@@ -15,6 +15,7 @@ describe(parseCastkitPages.name, () => {
             name: "Hallway",
             access: "pin",
             viewIds: ["clock", "music now"],
+            displaySizes: [{ width: 200, height: 200 }],
           },
         ],
       }),
@@ -26,6 +27,7 @@ describe(parseCastkitPages.name, () => {
         path: "/screen/hallway",
         isPinProtected: true,
         viewIds: ["clock", "music now"],
+        displaySizes: [{ width: 200, height: 200 }],
       },
       {
         kind: "view",
@@ -34,6 +36,7 @@ describe(parseCastkitPages.name, () => {
         path: "/view/clock",
         isPinProtected: false,
         viewIds: [],
+        displaySizes: [],
       },
       {
         kind: "view",
@@ -42,6 +45,7 @@ describe(parseCastkitPages.name, () => {
         path: "/view/music%20now",
         isPinProtected: true,
         viewIds: [],
+        displaySizes: [],
       },
     ])
   })
@@ -60,6 +64,7 @@ describe(parseCastkitPages.name, () => {
         path: "/screen/hallway",
         isPinProtected: false,
         viewIds: [],
+        displaySizes: [],
       },
     ])
   })

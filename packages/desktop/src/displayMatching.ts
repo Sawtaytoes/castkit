@@ -1,3 +1,5 @@
+import { nameDisplayPositions } from "@charcuterie/logic"
+
 /** A rectangle in Electron's device-independent pixels. */
 export type Rectangle = {
   x: number
@@ -193,34 +195,84 @@ export const placeWindowBounds = ({
   }
 }
 
-/** One display as the menu and the identify overlay number it. */
-export type NumberedDisplay = DisplaySnapshot & {
-  number: number
+/**
+ * The connected display a saved placement belongs to, or `null` when its
+ * monitor is not connected.
+ */
+export const findConnectedDisplay = (
+  request: Parameters<typeof matchDisplay>[0],
+) => {
+  const { display, matchedBy } = matchDisplay(request)
+  return matchedBy === "primary-fallback" ? null : display
+}
+
+/**
+ * A saved placement brought up to date with the connected monitors, or `null`
+ * when nothing changed. Windows can give a monitor a new id, or move it in
+ * the arrangement, while a window is closed or the app is running; without
+ * this the saved monitor would read as missing.
+ */
+export const refreshPlacement = ({
+  displays,
+  placement,
+  primaryDisplayId,
+}: {
+  displays: DisplaySnapshot[]
+  placement: SavedPlacement
+  primaryDisplayId: number
+}): SavedPlacement | null => {
+  const display = findConnectedDisplay({
+    displays,
+    placement,
+    primaryDisplayId,
+  })
+  return display === null ||
+    display.id === placement.displayId
+    ? null
+    : {
+        displayId: display.id,
+        displayLabel: display.label,
+        displayBounds: display.bounds,
+        windowBounds: placeWindowBounds({
+          placement,
+          display,
+        }),
+      }
+}
+
+/** One display as the menus, the settings map, and the identify overlay name it. */
+export type NamedDisplay = DisplaySnapshot & {
+  /** Where the monitor stands, such as "Left" or "Bottom right". */
+  position: string
   isPrimary: boolean
+  /** The position, then the monitor's own name and its size. */
   name: string
 }
 
 /**
- * Number the displays left to right, then top to bottom, so "Display 2" names
- * the same monitor in the menu and on its identify overlay however Electron
- * happens to order them.
+ * Name the displays by where they stand, in reading order. A monitor's model
+ * says nothing when two are the same model, and a number of our own never
+ * matched the one Windows shows.
  */
-export const numberDisplays = ({
+export const nameDisplays = ({
   displays,
   primaryDisplayId,
 }: {
   displays: DisplaySnapshot[]
   primaryDisplayId: number
-}): NumberedDisplay[] =>
-  displays
-    .toSorted(
-      (first, second) =>
-        first.bounds.x - second.bounds.x ||
-        first.bounds.y - second.bounds.y,
-    )
-    .map((display, index) => ({
+}): NamedDisplay[] =>
+  nameDisplayPositions(
+    displays.map((display) => ({
       ...display,
-      number: index + 1,
       isPrimary: display.id === primaryDisplayId,
-      name: `${index + 1}: ${display.label || "Display"} (${display.bounds.width} x ${display.bounds.height})`,
-    }))
+    })),
+  ).flatMap(({ id, position }) =>
+    displays
+      .filter((display) => display.id === id)
+      .map((display) => ({
+        ...display,
+        position,
+        isPrimary: display.id === primaryDisplayId,
+        name: `${position}: ${display.label || "Display"} (${display.bounds.width} x ${display.bounds.height})`,
+      })),
+  )

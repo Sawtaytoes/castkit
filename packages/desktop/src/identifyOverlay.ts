@@ -1,7 +1,7 @@
 import { BrowserWindow, screen } from "electron"
 import {
-  type NumberedDisplay,
-  numberDisplays,
+  type NamedDisplay,
+  nameDisplays,
 } from "./displayMatching.ts"
 import { buildIdentifyOverlayHtml } from "./identifyOverlayHtml.ts"
 
@@ -24,7 +24,7 @@ const closeOverlays = () => {
 }
 
 /** One click-through overlay over a whole monitor, shown without focus. */
-const openOverlay = (display: NumberedDisplay) => {
+const openOverlay = (display: NamedDisplay) => {
   const { x, y, width, height } = display.bounds
   const overlay = new BrowserWindow({
     x,
@@ -59,7 +59,7 @@ const openOverlay = (display: NumberedDisplay) => {
   void overlay.loadURL(
     `data:text/html;charset=utf-8,${encodeURIComponent(
       buildIdentifyOverlayHtml({
-        number: display.number,
+        position: display.position,
         label: display.label,
         width,
         height,
@@ -100,7 +100,7 @@ export const highlightDisplay = (displayId: number) => {
     return
   }
   clearDisplayHighlight()
-  const display = readNumberedDisplays().find(
+  const display = readNamedDisplays().find(
     (candidate) => candidate.id === displayId,
   )
   if (!display) {
@@ -110,21 +110,21 @@ export const highlightDisplay = (displayId: number) => {
   highlighted.displayId = displayId
 }
 
-/** The numbered displays as the menus list them. */
-export const readNumberedDisplays = () =>
-  numberDisplays({
+/** The connected displays, named as the menus and the settings map name them. */
+export const readNamedDisplays = () =>
+  nameDisplays({
     displays: screen.getAllDisplays(),
     primaryDisplayId: screen.getPrimaryDisplay().id,
   })
 
 /**
- * Show a big number on every monitor for a few seconds, the same numbers the
+ * Show each monitor's position on it for a few seconds, the same names the
  * "Move to display" menu uses. Each overlay is click-through, cannot take
  * focus, and closes by itself.
  */
 export const identifyDisplays = () => {
   closeOverlays()
-  readNumberedDisplays().forEach((display) => {
+  readNamedDisplays().forEach((display) => {
     openOverlays.add(openOverlay(display))
   })
   closeTimer.handle = setTimeout(

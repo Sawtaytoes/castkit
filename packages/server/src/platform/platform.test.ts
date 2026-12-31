@@ -172,6 +172,7 @@ describe("platform access and saved compositions", () => {
           id: "workbench",
           name: "Workbench",
           access: fixture.view.access,
+          displaySizes: [],
         },
       ],
       screens: [
@@ -180,6 +181,7 @@ describe("platform access and saved compositions", () => {
           name: "Office",
           access: "public",
           viewIds: ["workbench"],
+          displaySizes: [],
         },
       ],
     })

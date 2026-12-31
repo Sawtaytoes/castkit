@@ -50,6 +50,12 @@ const server = createServer((request, response) => {
       JSON.stringify({
         views: [],
         screens: [
+          {
+            id: "watch",
+            name: "Watch",
+            viewIds: [],
+            displaySizes: [{ width: 200, height: 200 }],
+          },
           { id: "test", name: "Test", viewIds: [] },
         ],
       }),
@@ -654,10 +660,110 @@ try {
           "desktop-settings.png",
         ),
       })
+      assert.deepEqual(
+        await settingsPage
+          .getByRole("region", {
+            name: "Pages on this server",
+          })
+          .getByRole("heading", { level: 3 })
+          .allTextContents(),
+        [
+          "Opened most on this computer",
+          "Screens",
+          "Made for small displays",
+          "Open a page by its address",
+        ],
+      )
+      // One virtual monitor: the map names it, and it is chosen.
+      assert.equal(
+        await settingsPage
+          .getByRole("radio", {
+            name: /^(Only display|Center|Left|Right|Top|Bottom)/,
+            checked: true,
+          })
+          .count(),
+        1,
+      )
       // Starting CastKit again opened the closed window too.
       await waitFor(
         () => readState().windows[1]?.isClosed === false,
         "the closed window open again",
+      )
+    },
+  )
+
+  await check(
+    "the settings window fits its monitor, and opens again where it was left",
+    async () => {
+      const readSettingsBounds = () =>
+        app.evaluate(({ BrowserWindow, screen }) => {
+          const window = BrowserWindow.getAllWindows().find(
+            (candidate) =>
+              candidate.webContents
+                .getURL()
+                .includes("settings/index.html"),
+          )
+          return window?.isVisible()
+            ? {
+                bounds: window.getBounds(),
+                workArea: screen.getDisplayMatching(
+                  window.getBounds(),
+                ).workArea,
+              }
+            : null
+        })
+      await waitFor(
+        async () => (await readSettingsBounds()) !== null,
+        "the visible settings window",
+      )
+      const first = await readSettingsBounds()
+      assert.ok(first.bounds.width <= first.workArea.width)
+      assert.ok(
+        first.bounds.height <= first.workArea.height,
+      )
+      const left = {
+        x: first.workArea.x + 60,
+        y: first.workArea.y + 50,
+        width: 900,
+        height: 600,
+      }
+      await app.evaluate(({ BrowserWindow }, bounds) => {
+        BrowserWindow.getAllWindows()
+          .find((candidate) =>
+            candidate.webContents
+              .getURL()
+              .includes("settings/index.html"),
+          )
+          ?.setBounds(bounds)
+      }, left)
+      await waitFor(
+        () =>
+          readState().settingsWindow?.bounds.width === 900,
+        "the settings window's place in the state file",
+      )
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()
+          .find((candidate) =>
+            candidate.webContents
+              .getURL()
+              .includes("settings/index.html"),
+          )
+          ?.close()
+      })
+      await waitFor(
+        async () => (await readSettingsBounds()) === null,
+        "the closed settings window",
+      )
+      await app.evaluate(({ app: electronApp }) => {
+        electronApp.emit("second-instance")
+      })
+      await waitFor(
+        async () => (await readSettingsBounds()) !== null,
+        "the settings window open again",
+      )
+      assert.deepEqual(
+        (await readSettingsBounds()).bounds,
+        left,
       )
     },
   )

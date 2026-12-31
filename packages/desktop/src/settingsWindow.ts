@@ -4,6 +4,7 @@ import {
   BrowserWindow,
   ipcMain,
   nativeTheme,
+  screen,
 } from "electron"
 import { fetchCastkitPages } from "./castkitTargets.ts"
 import {
@@ -13,7 +14,7 @@ import {
 import {
   clearDisplayHighlight,
   highlightDisplay,
-  readNumberedDisplays,
+  readNamedDisplays,
 } from "./identifyOverlay.ts"
 import {
   addWindowChannel,
@@ -30,6 +31,7 @@ import {
   settingsChangedChannel,
 } from "./ipcChannels.ts"
 import type { SoundOutput } from "./musicPlayer.ts"
+import type { PageOpen } from "./pageOpens.ts"
 import {
   findServers,
   listScanNetworks,
@@ -43,13 +45,18 @@ import type {
   SettingsResult,
   SettingsSnapshot,
 } from "./settings/settingsApi.ts"
+import {
+  placeSettingsWindow,
+  type SettingsWindowPlacement,
+} from "./settingsWindowPlacement.ts"
 
 /** A window as the main process describes it to the settings page. */
 type WindowSummary = {
   id: string
   title: string
   path: string
-  displayId: number
+  displayId: number | null
+  isAwayFromItsDisplay: boolean
   isOpen: boolean
 }
 
@@ -73,6 +80,9 @@ export const createSettingsWindow = ({
   readMusicPlayer,
   changeMusicPlayer,
   listSoundOutputs,
+  readPageOpens,
+  readPlacement,
+  savePlacement,
 }: {
   distDirectory: string
   iconPath: string
@@ -93,6 +103,13 @@ export const createSettingsWindow = ({
     change: unknown,
   ) => Promise<SettingsResult>
   listSoundOutputs: () => Promise<SoundOutput[]>
+  /** The pages this computer opens, the most opened first. */
+  readPageOpens: () => PageOpen[]
+  /** Where the settings window was left, or `null` before its first opening. */
+  readPlacement: () => SettingsWindowPlacement | null
+  savePlacement: (
+    placement: SettingsWindowPlacement,
+  ) => void
 }) => {
   const current: { window: BrowserWindow | null } = {
     window: null,
@@ -120,29 +137,31 @@ export const createSettingsWindow = ({
       if (!isFromSettings(event.sender.id)) {
         return null
       }
-      const displays = readNumberedDisplays()
+      const displays = readNamedDisplays()
       return {
         serverOrigin: readServerOrigin(),
         displays: displays.map((display) => ({
           id: display.id,
-          number: display.number,
+          position: display.position,
           label: display.label || "Display",
-          width: display.bounds.width,
-          height: display.bounds.height,
+          bounds: display.bounds,
           isPrimary: display.isPrimary,
         })),
         windows: readWindows().map((summary) => ({
           id: summary.id,
           title: summary.title,
           path: summary.path,
-          displayNumber:
+          displayPosition:
             displays.find(
               (display) => display.id === summary.displayId,
-            )?.number ?? null,
+            )?.position ?? null,
+          isAwayFromItsDisplay:
+            summary.isAwayFromItsDisplay,
           isOpen: summary.isOpen,
         })),
         pcAudio: readPcAudio(),
         musicPlayer: readMusicPlayer(),
+        pageOpens: readPageOpens(),
       }
     },
   )
@@ -338,9 +357,17 @@ export const createSettingsWindow = ({
       current.window.focus()
       return
     }
+    const placement = readPlacement()
+    const bounds = placeSettingsWindow({
+      placement,
+      displays: screen.getAllDisplays(),
+      currentDisplay: screen.getDisplayNearestPoint(
+        screen.getCursorScreenPoint(),
+      ),
+    })
     const settingsWindow = new BrowserWindow({
-      width: 1040,
-      height: 840,
+      ...bounds,
+      show: false,
       minWidth: 480,
       minHeight: 420,
       title: "CastKit settings",
@@ -368,6 +395,27 @@ export const createSettingsWindow = ({
       action: "deny",
     }))
     current.window = settingsWindow
+    settingsWindow.once("ready-to-show", () => {
+      // Set twice for the same reason as a page window: the constructor's
+      // bounds land in the wrong space on a monitor whose scale differs from
+      // the primary's. Only a later move or resize is the person's.
+      settingsWindow.setBounds(bounds)
+      if (placement?.isMaximized) {
+        settingsWindow.maximize()
+      }
+      settingsWindow.show()
+      settingsWindow.on("move", rememberPlacement)
+      settingsWindow.on("resize", rememberPlacement)
+    })
+    const rememberPlacement = () => {
+      // Off screen while minimized, on Windows.
+      if (!settingsWindow.isMinimized()) {
+        savePlacement({
+          bounds: settingsWindow.getNormalBounds(),
+          isMaximized: settingsWindow.isMaximized(),
+        })
+      }
+    }
     // A highlight left behind by a pointer that never sent its "leave".
     settingsWindow.on("blur", clearDisplayHighlight)
     settingsWindow.on("closed", () => {

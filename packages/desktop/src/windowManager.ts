@@ -15,8 +15,10 @@ import {
 import type { SavedWindow } from "./desktopState.ts"
 import {
   type DisplaySnapshot,
+  findConnectedDisplay,
   matchDisplay,
   placeWindowBounds,
+  refreshPlacement,
 } from "./displayMatching.ts"
 import {
   readZoomFactor,
@@ -706,6 +708,22 @@ export const createWindowManager = ({
     const primaryDisplayId = screen.getPrimaryDisplay().id
     managedWindows.forEach((managed) => {
       const browserWindow = liveWindow(managed)
+      if (!managed.isOnFallbackDisplay) {
+        const placement = refreshPlacement({
+          displays,
+          placement: managed.record,
+          primaryDisplayId,
+        })
+        if (placement) {
+          log(
+            `Window ${managed.record.id}: display id ${managed.record.displayId} is now ${placement.displayId}.`,
+          )
+          updateRecord({
+            windowId: managed.record.id,
+            change: placement,
+          })
+        }
+      }
       if (!browserWindow) {
         return
       }
@@ -847,6 +865,23 @@ export const createWindowManager = ({
     onRecordsChanged()
   }
 
+  /**
+   * The display a window is on. An open window is where it is, even while it
+   * waits on another monitor for its own; a closed one opens on its saved
+   * monitor, which is `null` when that is not connected.
+   */
+  const readDisplayId = (managed: ManagedWindow) => {
+    const browserWindow = liveWindow(managed)
+    return browserWindow
+      ? screen.getDisplayMatching(browserWindow.getBounds())
+          .id
+      : (findConnectedDisplay({
+          displays: screen.getAllDisplays(),
+          placement: managed.record,
+          primaryDisplayId: screen.getPrimaryDisplay().id,
+        })?.id ?? null)
+  }
+
   const readPath = (managed: ManagedWindow) => {
     try {
       return new URL(managed.record.url).pathname
@@ -890,7 +925,10 @@ export const createWindowManager = ({
         label: describeWindow(managed),
         title: managed.record.title,
         path: readPath(managed),
-        displayId: managed.record.displayId,
+        displayId: readDisplayId(managed),
+        isAwayFromItsDisplay:
+          liveWindow(managed) !== null &&
+          managed.isOnFallbackDisplay,
         isFullScreen: managed.record.isFullScreen,
         isOpen: liveWindow(managed) !== null,
       })),

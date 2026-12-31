@@ -6,7 +6,7 @@ import {
   type MenuActions,
   type WindowMenuEntry,
 } from "./appMenus.ts"
-import type { NumberedDisplay } from "./displayMatching.ts"
+import type { NamedDisplay } from "./displayMatching.ts"
 
 const actions: MenuActions = {
   openSettings: vi.fn(),
@@ -27,10 +27,10 @@ const actions: MenuActions = {
 const displays = [
   {
     id: 7,
-    number: 1,
-    name: "1: Small (1024 x 600)",
+    position: "Left",
+    name: "Left: Small (1024 x 600)",
   },
-] as NumberedDisplay[]
+] as NamedDisplay[]
 
 const entry: WindowMenuEntry = {
   id: "window-1",
@@ -67,7 +67,7 @@ describe(buildTrayMenu.name, () => {
     })
     const windows = menu.filter((item) => item.submenu)
     expect(labels(windows)).toEqual([
-      "Kitchen (/screen/kitchen) on display 1",
+      "Kitchen (/screen/kitchen) on Left",
       "Kitchen (/screen/kitchen) (closed)",
     ])
     const closedMenu = windows[1]?.submenu as {

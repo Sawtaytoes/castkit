@@ -58,11 +58,16 @@ CastKit servers.
 1. Select **Use this server** beside your server. If the scan finds nothing,
    select **Scan again**, or open **Enter an address** and type the address,
    for example `http://castkit.local:8788`.
-2. Under **Open new windows on**, select the display and whether the window
-   starts fullscreen. Hold the pointer over a display to frame that monitor.
-3. Under **Pages on this server**, find the page and select **Open**. The
-   screens come first, then each screen's views under that screen's name,
-   then the views no screen shows. Type in the search box to filter the list.
+2. Under **Open new windows on**, select a monitor on the map, and whether the
+   window starts fullscreen. The map shows the monitors as they stand. Hold the
+   pointer over one to frame the real monitor.
+3. Under **Pages on this server**, find the page and select **Open**. The pages
+   this computer opens most come first, then the screens, then each screen's
+   views under that screen's name, then the views no screen shows. Pages made
+   only for small displays, such as a watch, come last: CastKit knows the size
+   of each display a screen is assigned to, and a view can store the size it is
+   made for (**Intended viewport** in the view editor). Type in the search box
+   to filter the list.
    A page the list does not show, such as a `/d/<id>` device page, opens
    under **Open a page by its address**.
 
@@ -77,6 +82,10 @@ Open the settings window again with a click on the tray icon (Windows and
 Linux), from the tray menu (**Server and settings…**), from a window's menu,
 or by starting CastKit again. Changing the server
 address keeps every window on the same page of the new server.
+
+The settings window opens where you left it, at the size you left it. The first
+time, it opens large enough to show everything, or as large as the monitor
+allows.
 
 Only the configured server loads inside the app. A link to any other address
 opens in your normal browser.
@@ -100,8 +109,10 @@ Every window has three menus with the same actions:
 | Move to display | menu only |
 | Remove window | menu only, or close the window |
 
-**Identify displays** shows a large number on every monitor for three seconds.
-The numbers are the ones **Move to display** uses, counted left to right.
+**Identify displays** shows each monitor's name on it for three seconds. A
+monitor is named by where it stands, such as **Left**, **Center**, or
+**Bottom right**, and **Move to display**, the tray menu, and the settings
+window use the same names.
 
 At launch each window goes back to its monitor. The app finds the monitor by
 its id first. Windows can change display ids after a driver update or when a
@@ -110,7 +121,8 @@ and position, then the same name and size. If the monitor is not connected,
 the window opens on the primary display, and it goes back by itself when the
 monitor is connected again.
 Disconnecting a monitor while CastKit is running preserves that placement too.
-If the monitor returns with a different id, the saved id and menus are updated.
+If a monitor returns with a different id, the saved id of every window on it is
+updated, open or closed.
 
 Closing a window with its X button keeps it, closed, with its page, monitor,
 zoom levels, and sign-in. Open it again from the tray menu (**Open window**),
@@ -230,12 +242,12 @@ and nothing is captured or sent while it is off.
 The audio goes as a [VBAN](https://vb-audio.com/Voicemeeter/vban.htm) stream
 (16-bit PCM, 48 kHz, stereo) to Music Assistant's **VBAN Receiver** plugin.
 By default, this computer's own speakers keep playing as before; on Windows,
-when capturing everything this computer plays, you can also choose **Mute**
-in the settings window or **Mute this computer's speakers while sending** in
-the tray menu. Chromium mutes the default Windows output for the duration of the capture and restores its previous mute state when
+when capturing everything this computer plays, you can turn off **Keep playing
+on this computer too** in the settings window, or turn on **Mute this
+computer's speakers while sending** in the tray menu. Chromium mutes the default Windows output for the duration of the capture and restores its previous mute state when
 sending stops, fails, or CastKit quits. Some Windows audio drivers apply
 output mute upstream of the loopback tap and silence the sent stream as
-well; if the room goes quiet, switch back to **Speakers on**. The room
+well; if the room goes quiet, turn **Keep playing on this computer too** back on. The room
 plays the same audio about 1 to 2 seconds later, because Music Assistant
 buffers it. That delay makes it a fit for music and video sound in another
 room, not for games or for lip-sync in the same room.

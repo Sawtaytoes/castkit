@@ -4,7 +4,7 @@ Status: Accepted
 Date: 2026-12-22
 Type: Product
 Supersedes: In [the desktop app sends this computer's audio as VBAN when the person turns it on](2026-10-23-the-desktop-app-sends-this-computers-audio-as-vban-when-the-person-turns-it-on.md), the statement that the computer's own output is never muted
-Superseded by: None
+Superseded by: in part — [the desktop settings show the monitor map, and order pages for this computer](2026-12-30-the-desktop-settings-show-the-monitor-map-and-order-pages-for-this-computer.md)
 
 ## Decision
 
