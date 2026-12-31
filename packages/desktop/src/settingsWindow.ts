@@ -423,33 +423,36 @@ export const createSettingsWindow = ({
       // Windows can still resize it for the monitor's scale after it shows.
       // Saved, that would change the size a little at every opening.
       setTimeout(() => {
-        if (
-          settingsWindow.isDestroyed() ||
-          settingsWindow.isMaximized() ||
-          settingsWindow.isMinimized()
-        ) {
-          return
-        }
-        settingsWindow.setBounds(bounds)
-      }, settleDelay)
-      // The events of that last change come a moment later, and are not the
-      // person's either.
-      setTimeout(() => {
         if (settingsWindow.isDestroyed()) {
           return
         }
-        settingsWindow.on("move", rememberPlacement)
-        settingsWindow.on("resize", rememberPlacement)
-        settingsWindow.on("maximize", rememberPlacement)
-        settingsWindow.on("unmaximize", rememberPlacement)
         if (
-          settingsWindow.isMaximized() !==
-          (placement?.isMaximized ?? false)
+          !settingsWindow.isMaximized() &&
+          !settingsWindow.isMinimized()
         ) {
-          rememberPlacement()
+          settingsWindow.setBounds(bounds)
         }
-      }, settleDelay * 2)
+        // The events of that last change come a moment later, and are not the
+        // person's either. Started from here, so a busy computer cannot run
+        // both timers at once.
+        setTimeout(startRemembering, settleDelay)
+      }, settleDelay)
     })
+    const startRemembering = () => {
+      if (settingsWindow.isDestroyed()) {
+        return
+      }
+      settingsWindow.on("move", rememberPlacement)
+      settingsWindow.on("resize", rememberPlacement)
+      settingsWindow.on("maximize", rememberPlacement)
+      settingsWindow.on("unmaximize", rememberPlacement)
+      if (
+        settingsWindow.isMaximized() !==
+        (placement?.isMaximized ?? false)
+      ) {
+        rememberPlacement()
+      }
+    }
     const rememberPlacement = () => {
       // Off screen while minimized, on Windows.
       if (!settingsWindow.isMinimized()) {

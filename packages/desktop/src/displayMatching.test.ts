@@ -272,14 +272,63 @@ describe(findConnectedDisplay.name, () => {
     })?.id
 
   test("the other monitor of the same model is not taken for a missing one", () => {
-    // It can even move to the place of the missing one.
     expect(findId([primaryMonitor, twin])).toBeUndefined()
+  })
+
+  test("a monitor in its own place is found with a new id, whatever became of its twin", () => {
+    const renumbered = { ...smallMonitor, id: 999 }
+    // Unplugged for good, turned, or at another scale.
+    ;[
+      [],
+      [
+        {
+          ...twin,
+          bounds: {
+            ...twin.bounds,
+            width: 600,
+            height: 1024,
+          },
+        },
+      ],
+      [
+        {
+          ...twin,
+          bounds: {
+            ...twin.bounds,
+            width: 1280,
+            height: 750,
+          },
+        },
+      ],
+    ].forEach((others) => {
+      expect(
+        findId([primaryMonitor, renumbered, ...others]),
+      ).toBe(999)
+    })
+  })
+
+  test("a monitor without a name is found in its own place after another one like it is gone", () => {
+    const desk = { ...primaryMonitor, label: "" }
+    const television = {
+      ...desk,
+      id: 102,
+      bounds: { ...desk.bounds, x: 2560 },
+    }
     expect(
-      findId([
-        primaryMonitor,
-        { ...twin, bounds: smallMonitor.bounds },
-      ]),
-    ).toBeUndefined()
+      findConnectedDisplay({
+        displays: [{ ...desk, id: 999 }],
+        placement: {
+          displayId: desk.id,
+          displayLabel: "",
+          displayBounds: desk.bounds,
+        },
+        primaryDisplayId: 999,
+        modelCounts: raiseModelCounts({
+          modelCounts: new Map(),
+          displays: [desk, television],
+        }),
+      })?.id,
+    ).toBe(999)
   })
 
   test("both monitors of the same model are told apart by place when every id is new", () => {
@@ -319,7 +368,10 @@ describe(raiseModelCounts.name, () => {
         }),
       new Map() as ReturnType<typeof raiseModelCounts>,
     )
-    expect([...counts.values()].toSorted()).toEqual([1, 2])
+    expect([...counts]).toEqual([
+      ["Small Monitor 1024x600", 2],
+      ["Wide Monitor 2560x1440", 1],
+    ])
   })
 })
 

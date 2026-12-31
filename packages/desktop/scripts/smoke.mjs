@@ -741,9 +741,10 @@ try {
           ),
         ],
       )
-      // The app saves no move until the window has settled.
+      // The app saves no move until the window has settled, and writes a
+      // saved one half a second later.
       await new Promise((resolve) => {
-        setTimeout(resolve, 700)
+        setTimeout(resolve, 1_500)
       })
       // Nobody has moved it yet.
       assert.equal(readState().settingsWindow ?? null, null)

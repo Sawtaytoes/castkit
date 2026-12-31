@@ -234,11 +234,7 @@ test("unplugging one of two monitors of one model keeps its windows' place for i
     isClosed: true,
   })
   const saved = manager.readRecords()
-  // The other one takes its place in the arrangement too.
-  monitors.displays = [
-    monitors.displays[0],
-    { ...side, id: 3 },
-  ]
+  monitors.displays = [monitors.displays[0], twins[1]]
   browserWindow.setBounds({
     x: 0,
     y: 0,
@@ -337,7 +333,12 @@ test("a moment without any monitor changes nothing", async () => {
   const saved = manager.readRecords()
   const connected = monitors.displays
   monitors.displays = []
-  browserWindow.emit("move")
+  browserWindow.setBounds({
+    x: 0,
+    y: 0,
+    width: 800,
+    height: 480,
+  })
   manager.returnWindowsToDisplays()
   expect(manager.readMenuEntries()[1].displayId).toBeNull()
   monitors.displays = connected

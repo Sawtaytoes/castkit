@@ -64,9 +64,9 @@ const findOnly = <Item>(
  * single candidate, because two monitors of one model share a label. When
  * nothing matches, the primary display is used and the caller logs it.
  *
- * While a monitor of the saved one's model is missing, by `modelCounts`, the
- * ones that are left may not be the saved one, so none of them is taken for it.
- * The count needs no ids, which Windows can give to another monitor.
+ * While a monitor of the saved one's model is missing, by `modelCounts`, one
+ * that stands somewhere else may be its twin, so label and size alone do not
+ * find it. The count needs no ids, which Windows can give to another monitor.
  */
 export const matchDisplay = ({
   displays,
@@ -98,15 +98,9 @@ export const matchDisplay = ({
   const isModelMissing =
     (countModels(displays).get(modelKey) ?? 0) <
     (modelCounts.get(modelKey) ?? 0)
-  const candidates = isModelMissing
-    ? displays.filter(
-        ({ label, bounds }) =>
-          readModelKey(label, bounds) !== modelKey,
-      )
-    : displays
   const hasLabel = placement.displayLabel.length > 0
   const byLabelAndBounds = hasLabel
-    ? candidates.find(
+    ? displays.find(
         (display) =>
           display.label === placement.displayLabel &&
           isSameRectangle(
@@ -121,24 +115,25 @@ export const matchDisplay = ({
       matchedBy: "label-and-bounds",
     }
   }
-  const byLabelAndSize = hasLabel
-    ? findOnly(
-        candidates,
-        (display) =>
-          display.label === placement.displayLabel &&
-          isSameSize(
-            display.bounds,
-            placement.displayBounds,
-          ),
-      )
-    : undefined
+  const byLabelAndSize =
+    hasLabel && !isModelMissing
+      ? findOnly(
+          displays,
+          (display) =>
+            display.label === placement.displayLabel &&
+            isSameSize(
+              display.bounds,
+              placement.displayBounds,
+            ),
+        )
+      : undefined
   if (byLabelAndSize) {
     return {
       display: byLabelAndSize,
       matchedBy: "label-and-size",
     }
   }
-  const byBounds = findOnly(candidates, (display) =>
+  const byBounds = findOnly(displays, (display) =>
     isSameRectangle(
       display.bounds,
       placement.displayBounds,
