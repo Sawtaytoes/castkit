@@ -37,6 +37,10 @@ version, tagged `desktop-v<version>`.
   ```
 
 The app runs from the notification area (system tray; the menu bar on macOS).
+On Windows and Linux, click its icon to open the settings window, and
+right-click it for the tray menu. Some Linux trays, such as GNOME's, open the
+menu on a left click instead; choose **Server and settings…** there. On macOS a
+click opens the menu.
 Closing every window does not quit it; use **Quit CastKit** in the tray menu.
 On Linux the tray icon needs a desktop with a system tray: GNOME shows one only
 with the AppIndicator extension, which Ubuntu turns on by default. Without a
@@ -69,8 +73,9 @@ When the server has a public address (`CASTKIT_PUBLIC_URL`) that answers
 from this computer, the app uses that address. A server on another port or
 another network is one typed address away.
 
-Open the settings window again from the tray menu (**Server and settings…**),
-from a window's menu, or by starting CastKit again. Changing the server
+Open the settings window again with a click on the tray icon (Windows and
+Linux), from the tray menu (**Server and settings…**), from a window's menu,
+or by starting CastKit again. Changing the server
 address keeps every window on the same page of the new server.
 
 Only the configured server loads inside the app. A link to any other address
