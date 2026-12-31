@@ -9,6 +9,7 @@ import {
   Picker,
   Slider,
 } from "@charcuterie/ui"
+import { Moon, Sun } from "lucide-react"
 import type {
   AutomationSettings,
   Device,
@@ -91,6 +92,13 @@ export const AmbientLightControls = ({
           type="button"
           aria-pressed={isOn}
           appearance={isOn ? "solid" : "outline"}
+          iconStart={
+            <Sun
+              aria-hidden="true"
+              size={16}
+              strokeWidth={2}
+            />
+          }
           isDisabled={isSaving}
           onClick={() =>
             void onApply({ ambientLightPower: "on" })
@@ -102,6 +110,13 @@ export const AmbientLightControls = ({
           type="button"
           aria-pressed={!isOn}
           appearance={isOn ? "outline" : "solid"}
+          iconStart={
+            <Moon
+              aria-hidden="true"
+              size={16}
+              strokeWidth={2}
+            />
+          }
           isDisabled={isSaving}
           onClick={() =>
             void onApply({ ambientLightPower: "off" })

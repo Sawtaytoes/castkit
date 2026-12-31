@@ -5,6 +5,13 @@ import {
   Field,
   FileDropZone,
 } from "@charcuterie/ui"
+import {
+  ArrowLeft,
+  Download,
+  Plus,
+  Search,
+  X,
+} from "lucide-react"
 import { useState } from "react"
 import { api, inputClass, mutate } from "./platformApi.ts"
 
@@ -97,6 +104,21 @@ export const PluginInstaller = ({
     <div className="grid min-w-0 gap-4">
       <div>
         <Button
+          iconStart={
+            isOpen ? (
+              <X
+                aria-hidden="true"
+                size={16}
+                strokeWidth={2}
+              />
+            ) : (
+              <Plus
+                aria-hidden="true"
+                size={16}
+                strokeWidth={2}
+              />
+            )
+          }
           onClick={() => setIsOpen(!isOpen)}
           isDisabled={!isAvailable || isBusy}
         >
@@ -150,6 +172,13 @@ export const PluginInstaller = ({
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <Button
+                    iconStart={
+                      <Download
+                        aria-hidden="true"
+                        size={16}
+                        strokeWidth={2}
+                      />
+                    }
                     isLoading={isBusy}
                     onClick={() => void install()}
                   >
@@ -157,6 +186,13 @@ export const PluginInstaller = ({
                   </Button>
                   <Button
                     appearance="outline"
+                    iconStart={
+                      <ArrowLeft
+                        aria-hidden="true"
+                        size={16}
+                        strokeWidth={2}
+                      />
+                    }
                     isDisabled={isBusy}
                     onClick={() => setInspection(null)}
                   >
@@ -201,6 +237,13 @@ export const PluginInstaller = ({
                   </Field>
                   <div>
                     <Button
+                      iconStart={
+                        <Search
+                          aria-hidden="true"
+                          size={16}
+                          strokeWidth={2}
+                        />
+                      }
                       type="submit"
                       isLoading={isBusy}
                     >

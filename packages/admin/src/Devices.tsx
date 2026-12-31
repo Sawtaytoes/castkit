@@ -2,12 +2,13 @@ import { hasRestartingDeviceChanges } from "@castkit/shared/deviceDefinitionChan
 import {
   Button,
   Card,
+  EmptyState,
   Field,
   Picker,
   Tabs,
   VirtualizedGrid,
 } from "@charcuterie/ui"
-import { SlidersHorizontal } from "lucide-react"
+import { Monitor, SlidersHorizontal } from "lucide-react"
 import {
   useCallback,
   useEffect,
@@ -930,13 +931,33 @@ export const Devices = ({
             {!isLoading &&
             visibleDevices.length === 0 &&
             devices.length > 0 ? (
-              <p>No devices match these filters.</p>
+              <EmptyState
+                description="Clear or adjust the filters above to see your displays."
+                heading="No devices match these filters."
+                icon={
+                  <Monitor
+                    aria-hidden="true"
+                    size={28}
+                    strokeWidth={2}
+                  />
+                }
+              />
             ) : null}
             {isLoading ? (
               <p>Load in progress…</p>
             ) : devices.length === 0 ? (
               <Card heading="No displays">
-                <p>Add a device, or connect below.</p>
+                <EmptyState
+                  description="Add a device, or connect below."
+                  heading="No displays"
+                  icon={
+                    <Monitor
+                      aria-hidden="true"
+                      size={28}
+                      strokeWidth={2}
+                    />
+                  }
+                />
               </Card>
             ) : (
               <VirtualizedGrid

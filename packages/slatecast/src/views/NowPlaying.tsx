@@ -11,7 +11,11 @@ import {
   getTrackAccentColor,
 } from "../accentColor.ts"
 import { formatTime } from "../formatTime.ts"
-import { ICON_PATHS, Icon } from "../Icon.tsx"
+import {
+  ICON_PATHS,
+  Icon,
+  type IconSpec,
+} from "../Icon.tsx"
 import {
   getStageFractionX,
   getStagePoint,
@@ -88,7 +92,7 @@ const ArtworkSlot = ({
 }: {
   item?: QueueItem | null
   position: "previous" | "current" | "next"
-  placeholderIcon: string
+  placeholderIcon: IconSpec
 }) => (
   <div class={`artwork-slot is-${position}`}>
     {item?.artworkPath ? (

@@ -1,4 +1,5 @@
 import { Button, Card } from "@charcuterie/ui"
+import { Play, Square } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   api,
@@ -194,6 +195,13 @@ export const DeviceTestControls = ({
         />
         <Button
           appearance="outline"
+          iconStart={
+            <Play
+              aria-hidden="true"
+              size={16}
+              strokeWidth={2}
+            />
+          }
           isDisabled={!selection || isPending}
           onClick={() => void run(false)}
         >
@@ -202,6 +210,13 @@ export const DeviceTestControls = ({
         {current ? (
           <Button
             appearance="outline"
+            iconStart={
+              <Square
+                aria-hidden="true"
+                size={16}
+                strokeWidth={2}
+              />
+            }
             isDisabled={isPending}
             onClick={() => void run(true)}
           >

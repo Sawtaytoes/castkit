@@ -1,4 +1,5 @@
 import { Button, Card, Picker } from "@charcuterie/ui"
+import { RefreshCw, SlidersHorizontal } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import type { Device } from "./device.ts"
 import { usePreviewVisibility } from "./usePreviewVisibility.ts"
@@ -190,6 +191,13 @@ export const DevicePreview = ({
         device ? (
           <Button
             appearance="outline"
+            iconStart={
+              <RefreshCw
+                aria-hidden="true"
+                size={14}
+                strokeWidth={2}
+              />
+            }
             isDisabled={isLoading}
             onClick={() =>
               setRefresh((current) => current + 1)
@@ -302,7 +310,17 @@ export const DevicePreview = ({
             </dl>
           ) : null}
           {onEdit ? (
-            <Button appearance="outline" onClick={onEdit}>
+            <Button
+              appearance="outline"
+              iconStart={
+                <SlidersHorizontal
+                  aria-hidden="true"
+                  size={16}
+                  strokeWidth={2}
+                />
+              }
+              onClick={onEdit}
+            >
               Edit settings
             </Button>
           ) : null}

@@ -6,6 +6,7 @@ import {
   Main,
   Shell,
 } from "@charcuterie/ui"
+import { LayoutTemplate, Monitor } from "lucide-react"
 import { useEffect, useState } from "react"
 import { AccessIndicator } from "./AccessIndicator.tsx"
 import { Brand } from "./Brand.tsx"
@@ -122,6 +123,19 @@ export const PublicPages = () => {
                               collection === "views"
                                 ? "No saved views"
                                 : "No screens"
+                            }
+                            icon={
+                              collection === "views" ? (
+                                <LayoutTemplate
+                                  aria-hidden="true"
+                                  className="size-7"
+                                />
+                              ) : (
+                                <Monitor
+                                  aria-hidden="true"
+                                  className="size-7"
+                                />
+                              )
                             }
                             description={
                               collection === "views"

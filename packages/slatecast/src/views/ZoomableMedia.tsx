@@ -1,5 +1,6 @@
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
+import { ICON_PATHS, Icon } from "../Icon.tsx"
 import {
   getStageOrientation,
   toStageVector,
@@ -241,7 +242,7 @@ export const ZoomableMedia = ({
               })
             }
           >
-            −
+            <Icon path={ICON_PATHS.minus} size="1em" />
           </button>
           <output aria-label="Image zoom">
             {Math.round(displayTransform.scale * 100)}%
@@ -257,7 +258,7 @@ export const ZoomableMedia = ({
               })
             }
           >
-            +
+            <Icon path={ICON_PATHS.plus} size="1em" />
           </button>
           <button
             type="button"

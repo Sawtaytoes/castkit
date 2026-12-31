@@ -6,6 +6,7 @@ import {
   Picker,
   Slider,
 } from "@charcuterie/ui"
+import { Moon, Sun } from "lucide-react"
 import type {
   AutomationSettings,
   Device,
@@ -59,6 +60,13 @@ export const BacklightControls = ({
         <Button
           aria-pressed={isOn}
           appearance={isOn ? "solid" : "outline"}
+          iconStart={
+            <Sun
+              aria-hidden="true"
+              size={16}
+              strokeWidth={2}
+            />
+          }
           isDisabled={isSaving}
           onClick={() =>
             void onApply({ backlightPower: "on" })
@@ -70,6 +78,13 @@ export const BacklightControls = ({
         <Button
           aria-pressed={!isOn}
           appearance={isOn ? "outline" : "solid"}
+          iconStart={
+            <Moon
+              aria-hidden="true"
+              size={16}
+              strokeWidth={2}
+            />
+          }
           isDisabled={isSaving}
           onClick={() =>
             void onApply({ backlightPower: "off" })

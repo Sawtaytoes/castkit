@@ -1,5 +1,6 @@
 import type { ContractData } from "@castkit/sdk/contracts"
 import { useId, useState } from "preact/hooks"
+import { ICON_PATHS, Icon } from "../Icon.tsx"
 import { DeferredHomeControl } from "./DeferredHomeControl.tsx"
 import { RangeInput } from "./RangeInput.tsx"
 
@@ -259,7 +260,7 @@ export const EntityControls = ({
               setTemperature(temperature - temperatureStep)
             }
           >
-            −
+            <Icon path={ICON_PATHS.minus} size="1em" />
           </button>
           <strong>{temperature}°</strong>
           <button
@@ -270,7 +271,7 @@ export const EntityControls = ({
               setTemperature(temperature + temperatureStep)
             }
           >
-            +
+            <Icon path={ICON_PATHS.plus} size="1em" />
           </button>
         </div>
       ) : (

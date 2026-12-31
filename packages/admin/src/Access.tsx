@@ -1,4 +1,5 @@
 import { Button, Card, Field } from "@charcuterie/ui"
+import { KeyRound, LogIn, LogOut } from "lucide-react"
 import { useState } from "react"
 import { inputClass, mutate } from "./platformApi.ts"
 
@@ -188,12 +189,29 @@ export const Access = ({
                   }
                 />
               </Field>
-              <Button type="submit" isLoading={isBusy}>
+              <Button
+                iconStart={
+                  <KeyRound
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={2}
+                  />
+                }
+                type="submit"
+                isLoading={isBusy}
+              >
                 Change PIN
               </Button>
             </form>
             <Button
               appearance="outline"
+              iconStart={
+                <LogOut
+                  aria-hidden="true"
+                  size={16}
+                  strokeWidth={2}
+                />
+              }
               onClick={() => void logout()}
             >
               Sign out
@@ -268,7 +286,25 @@ export const Access = ({
                 ) : null}
               </>
             ) : null}
-            <Button type="submit" isLoading={isBusy}>
+            <Button
+              iconStart={
+                session.isSetupRequired ? (
+                  <KeyRound
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={2}
+                  />
+                ) : (
+                  <LogIn
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={2}
+                  />
+                )
+              }
+              type="submit"
+              isLoading={isBusy}
+            >
               {session.isSetupRequired
                 ? "Set management PIN"
                 : "Sign in"}

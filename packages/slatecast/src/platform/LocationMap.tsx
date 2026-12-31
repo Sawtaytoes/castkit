@@ -1,5 +1,6 @@
 import type { ContractData } from "@castkit/sdk/contracts"
 import { useContext, useState } from "preact/hooks"
+import { ICON_PATHS, Icon } from "../Icon.tsx"
 import { DisplayContext } from "./DisplayContext.ts"
 
 const WIDTH = 768
@@ -179,7 +180,7 @@ export const LocationMap = ({
             setHasTileError(false)
           }}
         >
-          +
+          <Icon path={ICON_PATHS.plus} size="1em" />
         </button>
         <button
           type="button"
@@ -190,7 +191,7 @@ export const LocationMap = ({
             setHasTileError(false)
           }}
         >
-          −
+          <Icon path={ICON_PATHS.minus} size="1em" />
         </button>
         <button
           type="button"
