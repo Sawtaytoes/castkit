@@ -15,8 +15,11 @@ import {
 import type { SavedWindow } from "./desktopState.ts"
 import {
   type DisplaySnapshot,
+  findConnectedDisplay,
+  type ModelCounts,
   matchDisplay,
   placeWindowBounds,
+  raiseModelCounts,
 } from "./displayMatching.ts"
 import {
   readZoomFactor,
@@ -134,6 +137,27 @@ export const createWindowManager = ({
 }) => {
   const managedWindows = new Map<string, ManagedWindow>()
   const lifecycle = { isQuitting: false }
+  const seen: { modelCounts: ModelCounts } = {
+    modelCounts: new Map(),
+  }
+
+  /** The connected displays, remembering how many of each model there were. */
+  const readDisplays = (): DisplaySnapshot[] => {
+    const displays = screen.getAllDisplays()
+    seen.modelCounts = raiseModelCounts({
+      modelCounts: seen.modelCounts,
+      displays,
+    })
+    return displays
+  }
+
+  /** What a search for a window's saved monitor needs to know. */
+  const describeSearch = (record: SavedWindow) => ({
+    displays: readDisplays(),
+    placement: record,
+    primaryDisplayId: screen.getPrimaryDisplay().id,
+    modelCounts: seen.modelCounts,
+  })
 
   /** The window's live `BrowserWindow`, or `null` while it is closed. */
   const liveWindow = (
@@ -301,9 +325,9 @@ export const createWindowManager = ({
   }) => {
     const managed = managedWindows.get(windowId)
     const browserWindow = liveWindow(managed)
-    const display = screen
-      .getAllDisplays()
-      .find((candidate) => candidate.id === displayId)
+    const display = readDisplays().find(
+      (candidate) => candidate.id === displayId,
+    )
     if (!managed || !browserWindow || !display) {
       return
     }
@@ -453,11 +477,9 @@ export const createWindowManager = ({
 
     const isWaitingForDisplay = () => {
       if (
-        matchDisplay({
-          displays: screen.getAllDisplays(),
-          placement: managed.record,
-          primaryDisplayId: screen.getPrimaryDisplay().id,
-        }).matchedBy === "primary-fallback"
+        findConnectedDisplay(
+          describeSearch(managed.record),
+        ) === null
       ) {
         managed.isOnFallbackDisplay = true
       }
@@ -662,6 +684,7 @@ export const createWindowManager = ({
 
   /** Open a saved window where it was, on the monitor it was on. */
   const restore = (record: SavedWindow) => {
+    const search = describeSearch(record)
     if (record.isClosed) {
       managedWindows.set(record.id, {
         record,
@@ -674,13 +697,15 @@ export const createWindowManager = ({
       })
       return
     }
-    const displays: DisplaySnapshot[] =
-      screen.getAllDisplays()
-    const { display, matchedBy } = matchDisplay({
-      displays,
-      placement: record,
-      primaryDisplayId: screen.getPrimaryDisplay().id,
-    })
+    // Windows can report none for a moment. Electron then still describes a
+    // primary display, and the window returns when its own does.
+    const { display, matchedBy } =
+      search.displays.length === 0
+        ? {
+            display: screen.getPrimaryDisplay(),
+            matchedBy: "primary-fallback" as const,
+          }
+        : matchDisplay(search)
     if (matchedBy === "primary-fallback") {
       log(
         `Window ${record.id}: display "${record.displayLabel}" (id ${record.displayId}) is not connected; showing it on the primary display until it returns.`,
@@ -702,18 +727,18 @@ export const createWindowManager = ({
 
   /** Preserve a missing monitor's placement and return windows when it reconnects. */
   const returnWindowsToDisplays = () => {
-    const displays = screen.getAllDisplays()
-    const primaryDisplayId = screen.getPrimaryDisplay().id
+    // None for a moment, such as during a driver reset. Another change follows.
+    if (readDisplays().length === 0) {
+      return
+    }
     managedWindows.forEach((managed) => {
       const browserWindow = liveWindow(managed)
       if (!browserWindow) {
         return
       }
-      const { display, matchedBy } = matchDisplay({
-        displays,
-        placement: managed.record,
-        primaryDisplayId,
-      })
+      const { display, matchedBy } = matchDisplay(
+        describeSearch(managed.record),
+      )
       if (matchedBy === "primary-fallback") {
         managed.isOnFallbackDisplay = true
         managed.placementGeneration += 1
@@ -775,10 +800,9 @@ export const createWindowManager = ({
     isFullScreen: boolean
   }) => {
     const display =
-      screen
-        .getAllDisplays()
-        .find((candidate) => candidate.id === displayId) ??
-      screen.getPrimaryDisplay()
+      readDisplays().find(
+        (candidate) => candidate.id === displayId,
+      ) ?? screen.getPrimaryDisplay()
     const record: SavedWindow = {
       id,
       url,
@@ -847,6 +871,25 @@ export const createWindowManager = ({
     onRecordsChanged()
   }
 
+  /**
+   * The display a window is on. An open window is where it is, even while it
+   * waits on another monitor for its own; a closed one opens on its saved
+   * monitor, which is `null` when that is not connected.
+   */
+  const readDisplayId = (managed: ManagedWindow) => {
+    const browserWindow = liveWindow(managed)
+    return browserWindow
+      ? screen.getDisplayMatching(
+          // Windows moves a minimized window far off every monitor.
+          browserWindow.isMinimized()
+            ? browserWindow.getNormalBounds()
+            : browserWindow.getBounds(),
+        ).id
+      : (findConnectedDisplay(
+          describeSearch(managed.record),
+        )?.id ?? null)
+  }
+
   const readPath = (managed: ManagedWindow) => {
     try {
       return new URL(managed.record.url).pathname
@@ -890,7 +933,10 @@ export const createWindowManager = ({
         label: describeWindow(managed),
         title: managed.record.title,
         path: readPath(managed),
-        displayId: managed.record.displayId,
+        displayId: readDisplayId(managed),
+        isAwayFromItsDisplay:
+          liveWindow(managed) !== null &&
+          managed.isOnFallbackDisplay,
         isFullScreen: managed.record.isFullScreen,
         isOpen: liveWindow(managed) !== null,
       })),

@@ -452,6 +452,19 @@ export const createPlatform = async ({
         }
       : null
   }
+  /** The distinct sizes of the displays a screen is assigned to. */
+  const listScreenDisplaySizes = (screenId: string) => [
+    ...new Map(
+      Object.entries(store.get().deviceScreens)
+        .filter(([, assigned]) => assigned === screenId)
+        .map(([deviceId]) => getDeviceProperties(deviceId))
+        .filter((display) => display !== undefined)
+        .map(({ width, height }) => [
+          `${width}x${height}`,
+          { width, height },
+        ]),
+    ).values(),
+  ]
   /**
    * What a physical display shows through the platform: a temporary view
    * first, then its assigned screen. `undefined` means its own view system.
@@ -885,6 +898,7 @@ export const createPlatform = async ({
     getTarget,
     getDeviceTarget,
     getDeviceForegroundTarget,
+    listScreenDisplaySizes,
     /** Link live browser navigation after both runtimes are initialized. */
     setDeviceNavigationReader: (
       read: NonNullable<typeof navigationReader.read>,

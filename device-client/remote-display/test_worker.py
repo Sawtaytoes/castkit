@@ -491,15 +491,26 @@ class BrowserTouchTests(unittest.IsolatedAsyncioTestCase):
         session.stop.set()
         await asyncio.gather(task, return_exceptions=True)
 
+    async def wait_until_captures_settle(self, session, quiet_seconds=0.3, timeout=5):
+        async with asyncio.timeout(timeout):
+            captures = -1
+            while captures != session.captures:
+                captures = session.captures
+                await asyncio.sleep(quiet_seconds)
+
     async def wait_until(self, condition, timeout=3):
         async with asyncio.timeout(timeout):
             while not condition():
                 await asyncio.sleep(0.01)
 
+    # The once-a-second sample of an unchanged page has its own test below; here it
+    # would count as a capture whenever it fell inside the wait.
+    @patch("worker.IDLE_CAPTURE_SECONDS", 60)
     async def test_unchanged_page_is_not_recaptured_until_it_changes(self):
         session, sent = await self.start_capture_session("<p>Points</p>")
-        # The document's own navigation event forces one more frame; start after it.
-        await asyncio.sleep(0.2)
+        # The document's own navigation event forces one more frame, late on a
+        # loaded machine; start once no capture has come for a while.
+        await self.wait_until_captures_settle(session)
         captures, sends = session.captures, len(sent)
         # Twenty cycles a second used to mean twenty captures and encodes a second.
         await asyncio.sleep(0.6)

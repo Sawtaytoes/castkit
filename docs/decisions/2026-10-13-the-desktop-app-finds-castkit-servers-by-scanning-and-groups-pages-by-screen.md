@@ -4,7 +4,7 @@ Status: Accepted
 Date: 2026-10-13
 Type: Platform
 Supersedes: None
-Superseded by: None
+Superseded by: in part — [the desktop settings show the monitor map, and order pages for this computer](2026-12-30-the-desktop-settings-show-the-monitor-map-and-order-pages-for-this-computer.md)
 
 ## Decision
 

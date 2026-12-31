@@ -93,7 +93,7 @@ export const SettingsApp = () => {
       result.isDone
         ? {
             tone: "success",
-            text: `Opened ${name} on display ${chosenDisplay.number}.`,
+            text: `Opened ${name} on ${chosenDisplay.position}.`,
           }
         : { tone: "error", text: result.error },
     )
@@ -161,7 +161,7 @@ export const SettingsApp = () => {
           <h2 id="options-heading">Open new windows on</h2>
           <DisplayPicker
             displays={displays}
-            selectedDisplayId={chosenDisplay?.id ?? null}
+            selectedDisplay={chosenDisplay}
             onChange={setSelectedDisplayId}
           />
           <Checkbox
@@ -190,6 +190,7 @@ export const SettingsApp = () => {
           ) : null}
           <PageList
             pagesResult={pagesResult}
+            pageOpens={snapshot.pageOpens}
             onOpen={(request) => void openPage(request)}
           />
         </section>

@@ -1,40 +1,39 @@
-import { RadioGroup } from "@charcuterie/ui"
-import { useEffect } from "react"
+import { DisplayMap } from "@charcuterie/ui"
+import { type CSSProperties, useEffect } from "react"
 import { readDesktopBridge } from "./desktopBridge.ts"
 import type { SettingsDisplay } from "./settingsApi.ts"
 
-const readHoveredDisplayId = (target: EventTarget) => {
-  const marker =
-    target instanceof Element
-      ? target
-          .closest('[role="radio"]')
-          ?.querySelector("[data-display-id]")
-      : null
-  const displayId = Number(
-    marker?.getAttribute("data-display-id"),
-  )
-  return Number.isFinite(displayId) && marker
-    ? displayId
-    : null
+/** The arrangement's width over its height, which limits the map's width in a short window. */
+const getArrangementRatio = (
+  displays: SettingsDisplay[],
+) => {
+  const bounds = displays.map((display) => display.bounds)
+  const width =
+    Math.max(...bounds.map((one) => one.x + one.width)) -
+    Math.min(...bounds.map((one) => one.x))
+  const height =
+    Math.max(...bounds.map((one) => one.y + one.height)) -
+    Math.min(...bounds.map((one) => one.y))
+  return height > 0 ? width / height : 1
 }
 
 /**
- * Which monitor a new window opens on. Holding the pointer over a monitor's
- * name frames that monitor, the way Image-Viewer's display menu does, so
- * the numbers need no "Identify displays" first.
+ * Which monitor a new window opens on, chosen on a map of the monitors as
+ * they stand. Holding the pointer over a monitor frames the real one, the
+ * way Image-Viewer's display menu does.
  */
 export const DisplayPicker = ({
   displays,
-  selectedDisplayId,
+  selectedDisplay,
   onChange,
 }: {
   displays: SettingsDisplay[]
-  selectedDisplayId: number | null
+  selectedDisplay: SettingsDisplay | undefined
   onChange: (displayId: number) => void
 }) => {
   const bridge = readDesktopBridge()
 
-  // The highlight goes away with the list, even when no pointer left it.
+  // The highlight goes away with the map, even when no pointer left it.
   useEffect(
     () => () => {
       bridge.highlightDisplay(null)
@@ -43,44 +42,45 @@ export const DisplayPicker = ({
   )
 
   return (
-    <div
-      onPointerOver={(event) => {
-        const displayId = readHoveredDisplayId(event.target)
-        if (displayId !== null) {
-          bridge.highlightDisplay(displayId)
+    <div className="settings-stack">
+      <div
+        className="settings-display-map"
+        style={
+          {
+            "--display-map-ratio":
+              getArrangementRatio(displays),
+          } as CSSProperties
         }
-      }}
-      onPointerLeave={() => {
-        bridge.highlightDisplay(null)
-      }}
-    >
-      <RadioGroup
-        // A monitor plugged in or out is a new list, seeded again.
-        key={displays
-          .map((display) => display.id)
-          .join(",")}
-        label="Display"
-        size="sm"
-        selectedValue={
-          selectedDisplayId === null
-            ? undefined
-            : String(selectedDisplayId)
-        }
-        onChange={(value) => {
-          if (value !== null) {
-            onChange(Number(value))
+      >
+        <DisplayMap
+          label="Display"
+          displays={displays.map((display) => ({
+            id: String(display.id),
+            name: display.label,
+            detail: `${display.bounds.width} x ${display.bounds.height}`,
+            bounds: display.bounds,
+            isPrimary: display.isPrimary,
+          }))}
+          selectedId={
+            selectedDisplay
+              ? String(selectedDisplay.id)
+              : null
           }
-        }}
-        items={displays.map((display) => ({
-          value: String(display.id),
-          label: (
-            <span data-display-id={display.id}>
-              {display.number}: {display.label}
-            </span>
-          ),
-          hint: `${display.width} x ${display.height}${display.isPrimary ? ", primary" : ""}`,
-        }))}
-      />
+          onChoose={(displayId) =>
+            onChange(Number(displayId))
+          }
+          onPoint={(displayId) =>
+            bridge.highlightDisplay(
+              displayId === null ? null : Number(displayId),
+            )
+          }
+        />
+      </div>
+      {selectedDisplay ? (
+        <p className="settings-muted settings-field-note">
+          {`${selectedDisplay.position}: ${selectedDisplay.label}, ${selectedDisplay.bounds.width} x ${selectedDisplay.bounds.height}${selectedDisplay.isPrimary ? ", primary" : ""}`}
+        </p>
+      ) : null}
     </div>
   )
 }

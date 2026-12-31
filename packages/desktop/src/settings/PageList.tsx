@@ -10,19 +10,23 @@ import {
 } from "@charcuterie/ui"
 import { X } from "lucide-react"
 import { useState } from "react"
+import type { PageOpen } from "../pageOpens.ts"
 import { groupPages } from "./pageGroups.ts"
 import type { PagesResult } from "./settingsApi.ts"
 
 /**
- * The server's pages, grouped by the screen that shows them and filtered by
- * the search, each row with its own Open button. A page the list does not
+ * The server's pages: the ones this computer opens most, then every page
+ * grouped by the screen that shows it, filtered by the search, each row with its own Open button. A page the list does not
  * have, a `/d/<id>` device page say, is opened by its address at the end.
  */
 export const PageList = ({
   pagesResult,
+  pageOpens,
   onOpen,
 }: {
   pagesResult: PagesResult | null
+  /** The most opened first. */
+  pageOpens: PageOpen[]
   onOpen: (request: { page: string; name: string }) => void
 }) => {
   const [query, setQuery] = useState("")
@@ -40,6 +44,7 @@ export const PageList = ({
   const groups = groupPages({
     pages: pagesResult.pages,
     query,
+    openedPaths: pageOpens.map((entry) => entry.path),
   })
 
   return (

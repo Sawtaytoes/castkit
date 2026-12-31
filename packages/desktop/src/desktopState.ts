@@ -12,10 +12,15 @@ import {
   readSavedMusicPlayerSettings,
 } from "./musicPlayerSettings.ts"
 import {
+  type PageOpen,
+  readSavedPageOpens,
+} from "./pageOpens.ts"
+import {
   defaultPcAudioSettings,
   type PcAudioSettings,
   readSavedPcAudioSettings,
 } from "./pcAudioSettings.ts"
+import type { SettingsWindowPlacement } from "./settingsWindowPlacement.ts"
 
 const rectangleSchema = z.object({
   x: z.number(),
@@ -46,6 +51,11 @@ const savedWindowSchema = z.object({
 /** One desktop window: a virtual device showing one CastKit page. */
 export type SavedWindow = z.infer<typeof savedWindowSchema>
 
+const settingsWindowSchema = z.object({
+  bounds: rectangleSchema,
+  isMaximized: z.boolean(),
+})
+
 /** Everything the desktop app remembers between launches. */
 export type DesktopState = {
   version: 1
@@ -55,6 +65,10 @@ export type DesktopState = {
   pcAudio: PcAudioSettings
   /** Playing Music Assistant's audio on this computer. */
   musicPlayer: MusicPlayerSettings
+  /** Where the settings window was left, or `null` before its first opening. */
+  settingsWindow: SettingsWindowPlacement | null
+  /** Which pages this computer opens, and how often. */
+  pageOpens: PageOpen[]
 }
 
 /** The state of a first launch: no server yet, no windows. */
@@ -64,6 +78,8 @@ export const defaultDesktopState: DesktopState = {
   windows: [],
   pcAudio: defaultPcAudioSettings,
   musicPlayer: defaultMusicPlayerSettings,
+  settingsWindow: null,
+  pageOpens: [],
 }
 
 const stateFileSchema = z.object({
@@ -72,6 +88,12 @@ const stateFileSchema = z.object({
   windows: z.array(z.unknown()),
   pcAudio: z.unknown().optional(),
   musicPlayer: z.unknown().optional(),
+  // A damaged place costs only the place.
+  settingsWindow: settingsWindowSchema
+    .nullable()
+    .catch(null)
+    .default(null),
+  pageOpens: z.unknown().optional(),
 })
 
 /**
@@ -103,6 +125,8 @@ export const parseDesktopState = (
       musicPlayer: readSavedMusicPlayerSettings(
         parsed.data.musicPlayer,
       ),
+      settingsWindow: parsed.data.settingsWindow,
+      pageOpens: readSavedPageOpens(parsed.data.pageOpens),
     },
     droppedWindowCount:
       parsed.data.windows.length - windows.length,

@@ -50,6 +50,12 @@ const server = createServer((request, response) => {
       JSON.stringify({
         views: [],
         screens: [
+          {
+            id: "watch",
+            name: "Watch",
+            viewIds: [],
+            displaySizes: [{ width: 200, height: 200 }],
+          },
           { id: "test", name: "Test", viewIds: [] },
         ],
       }),
@@ -354,7 +360,14 @@ const pressKey = ({ keyCode, modifiers = [] }) =>
 
 const results = []
 const check = async (name, run) => {
-  await run()
+  try {
+    await run()
+  } catch (error) {
+    // A quit that then fails too would replace this error.
+    console.error(`not ok - ${name}`)
+    console.error(error)
+    throw error
+  }
   results.push(name)
   console.info(`ok - ${name}`)
 }
@@ -643,22 +656,232 @@ try {
         .find((candidate) =>
           candidate.url().includes("settings/index.html"),
         )
-      await settingsPage
-        .getByRole("button", {
-          name: "Open Test (/screen/test)",
-        })
-        .waitFor()
+      // The windows above opened it, so it is listed first, and in its own
+      // group too.
+      const openTest = settingsPage.getByRole("button", {
+        name: "Open Test (/screen/test)",
+      })
+      await openTest.first().waitFor()
+      assert.equal(await openTest.count(), 2)
       await settingsPage.screenshot({
         path: join(
           screenshotDirectory,
           "desktop-settings.png",
         ),
       })
+      assert.deepEqual(
+        await settingsPage
+          .getByRole("region", {
+            name: "Pages on this server",
+          })
+          .getByRole("heading", { level: 3 })
+          .allTextContents(),
+        [
+          "Opened most on this computer",
+          "Screens",
+          "Made for small displays",
+          "Open a page by its address",
+        ],
+      )
+      // One virtual monitor: the map names it, and it is chosen.
+      assert.equal(
+        await settingsPage
+          .getByRole("radio", {
+            name: /^(Only display|Center|Left|Right|Top|Bottom)/,
+            checked: true,
+          })
+          .count(),
+        1,
+      )
       // Starting CastKit again opened the closed window too.
       await waitFor(
         () => readState().windows[1]?.isClosed === false,
         "the closed window open again",
       )
+    },
+  )
+
+  await check(
+    "the settings window fits its monitor, and opens again where it was left",
+    async () => {
+      const readSettingsBounds = () =>
+        app.evaluate(({ BrowserWindow, screen }) => {
+          // A closing window loses its page a moment before it goes away.
+          const window = BrowserWindow.getAllWindows().find(
+            (candidate) =>
+              !candidate.webContents.isDestroyed() &&
+              candidate.webContents
+                .getURL()
+                .includes("settings/index.html"),
+          )
+          return window?.isVisible()
+            ? {
+                bounds: window.getBounds(),
+                workArea: screen.getDisplayMatching(
+                  window.getBounds(),
+                ).workArea,
+              }
+            : null
+        })
+      await waitFor(
+        async () => (await readSettingsBounds()) !== null,
+        "the visible settings window",
+      )
+      const first = await readSettingsBounds()
+      assert.deepEqual(
+        [first.bounds.width, first.bounds.height],
+        [
+          Math.min(
+            1520,
+            Math.round(first.workArea.width * 0.92),
+          ),
+          Math.min(
+            1200,
+            Math.round(first.workArea.height * 0.92),
+          ),
+        ],
+      )
+      // The app saves no move until the window has settled, and writes a
+      // saved one half a second later.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1_500)
+      })
+      // Nobody has moved it yet.
+      assert.equal(readState().settingsWindow ?? null, null)
+      // A display narrower than the smallest window is filled.
+      const width = Math.min(900, first.workArea.width)
+      const left = {
+        x:
+          first.workArea.x +
+          Math.min(10, first.workArea.width - width),
+        y: first.workArea.y + 50,
+        width,
+        height: 600,
+      }
+      await app.evaluate(({ BrowserWindow }, bounds) => {
+        BrowserWindow.getAllWindows()
+          .find((candidate) =>
+            candidate.webContents
+              .getURL()
+              .includes("settings/index.html"),
+          )
+          ?.setBounds(bounds)
+      }, left)
+      await waitFor(
+        () =>
+          readState().settingsWindow?.bounds.width ===
+          left.width,
+        "the settings window's place in the state file",
+      )
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()
+          .find((candidate) =>
+            candidate.webContents
+              .getURL()
+              .includes("settings/index.html"),
+          )
+          ?.close()
+      })
+      await waitFor(
+        async () => (await readSettingsBounds()) === null,
+        "the closed settings window",
+      )
+      await app.evaluate(({ app: electronApp }) => {
+        electronApp.emit("second-instance")
+      })
+      await waitFor(
+        async () => (await readSettingsBounds()) !== null,
+        "the settings window open again",
+      )
+      assert.deepEqual(
+        (await readSettingsBounds()).bounds,
+        left,
+      )
+      // At this small size the page scrolls. The map once covered the
+      // fullscreen choice under it instead.
+      const reopenedPage = app
+        .windows()
+        .find((candidate) =>
+          candidate.url().includes("settings/index.html"),
+        )
+      // The window shows before its page has read the displays.
+      await reopenedPage
+        .locator(".settings-options [role=radiogroup]")
+        .waitFor()
+      const isMapClear = await reopenedPage.evaluate(() => {
+        const map = document.querySelector(
+          ".settings-options [role=radiogroup]",
+        )
+        const fullscreen = document.querySelector(
+          ".settings-options input[type=checkbox], .settings-options [role=checkbox]",
+        )
+        return (
+          map.getBoundingClientRect().bottom <=
+          fullscreen.getBoundingClientRect().top
+        )
+      })
+      assert.ok(isMapClear)
+    },
+  )
+
+  await check(
+    "the speaker switch is on while this computer keeps playing, and off mutes it",
+    async () => {
+      // Only Windows can mute, so the page is told that this computer can.
+      await app.evaluate(({ ipcMain }, channel) => {
+        const readSettings =
+          ipcMain._invokeHandlers.get(channel)
+        globalThis.castkitReadSettings = readSettings
+        ipcMain.removeHandler(channel)
+        ipcMain.handle(channel, async (...args) => {
+          const snapshot = await readSettings(...args)
+          return {
+            ...snapshot,
+            pcAudio: {
+              ...snapshot.pcAudio,
+              isSystemAudioCapturable: true,
+              settings: {
+                ...snapshot.pcAudio.settings,
+                inputDeviceLabel: null,
+              },
+            },
+          }
+        })
+      }, "castkit-desktop:read-settings")
+      const settingsPage = app
+        .windows()
+        .find((candidate) =>
+          candidate.url().includes("settings/index.html"),
+        )
+      await settingsPage.reload()
+      const speakers = settingsPage.getByRole("switch", {
+        name: "Keep playing on this computer too",
+      })
+      await speakers.waitFor()
+      assert.equal(await speakers.isChecked(), true)
+      await speakers.click()
+      await waitFor(
+        () =>
+          readState().pcAudio?.isLocalSpeakersMuted ===
+          true,
+        "muted speakers in the state file",
+      )
+      assert.equal(await speakers.isChecked(), false)
+      await speakers.click()
+      await waitFor(
+        () =>
+          readState().pcAudio?.isLocalSpeakersMuted ===
+          false,
+        "playing speakers in the state file",
+      )
+      assert.equal(await speakers.isChecked(), true)
+      await app.evaluate(({ ipcMain }, channel) => {
+        ipcMain.removeHandler(channel)
+        ipcMain.handle(
+          channel,
+          globalThis.castkitReadSettings,
+        )
+      }, "castkit-desktop:read-settings")
     },
   )
 

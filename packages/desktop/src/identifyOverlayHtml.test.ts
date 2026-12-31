@@ -5,14 +5,16 @@ import {
 } from "./identifyOverlayHtml.ts"
 
 describe(buildIdentifyOverlayHtml.name, () => {
-  test("the overlay shows the number, the label, and the size", () => {
+  test("the overlay shows the position, the label, and the size", () => {
     const html = buildIdentifyOverlayHtml({
-      number: 3,
+      position: "Bottom right",
       label: "Small Monitor",
       width: 1024,
       height: 600,
     })
-    expect(html).toContain('<div class="number">3</div>')
+    expect(html).toContain(
+      '<div class="position">Bottom right</div>',
+    )
     expect(html).toContain(
       '<div class="name">Small Monitor</div>',
     )

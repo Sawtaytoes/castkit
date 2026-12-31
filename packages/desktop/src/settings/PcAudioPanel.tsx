@@ -4,10 +4,8 @@ import {
   Field,
   Picker,
   type PickerOption,
-  SegmentedControl,
   Switch,
 } from "@charcuterie/ui"
-import { Volume2, VolumeX } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import {
   describePcAudioStatus,
@@ -45,6 +43,22 @@ const readInputLabels = async () => {
   return (await listInputs())
     .map((device) => device.label)
     .filter((label) => label !== "")
+}
+
+/** What the speaker switch does right now, in one or two sentences. */
+const describeSpeakerChoice = ({
+  isMuteAvailable,
+  isMuted,
+}: {
+  isMuteAvailable: boolean
+  isMuted: boolean
+}) => {
+  if (!isMuteAvailable) {
+    return "This computer keeps playing while it sends an input device."
+  }
+  return isMuted
+    ? "While sending, you hear the sound only on the Music Assistant speakers. This computer's own speakers come back when sending stops. If the other speakers go silent too, turn this on."
+    : "While sending, you hear the sound here at once, and on the Music Assistant speakers 1 to 2 seconds later."
 }
 
 /**
@@ -163,68 +177,38 @@ export const PcAudioPanel = ({
           onChange={(isSending) => void save({ isSending })}
         />
         {pcAudio.isSystemAudioCapturable ? (
-          <SegmentedControl
+          <Switch
             // Remount only on external updates (tray menu, capture source change,
             // or failed save rollback) so keyboard navigation keeps focus.
             key={speakerSyncVersion}
-            label="This computer's speakers"
-            size="sm"
-            selectedValue={speakerValue}
-            onChange={(value) => {
-              if (value === null) {
-                return
-              }
-              const nextValue =
-                value === "mute" ? "mute" : "keep"
-              lastSpeakerValue.current = nextValue
-              const isLocalSpeakersMuted =
-                nextValue === "mute"
-              if (
-                isLocalSpeakersMuted !==
-                settings.isLocalSpeakersMuted
-              ) {
-                void save({ isLocalSpeakersMuted }).then(
-                  (isDone) => {
-                    if (!isDone) {
-                      lastSpeakerValue.current =
-                        latestSpeakerValue.current
-                      setSpeakerSyncVersion(
-                        (version) => version + 1,
-                      )
-                    }
-                  },
-                )
-              }
+            label="Keep playing on this computer too"
+            isChecked={!isEffectiveSpeakersMuted}
+            isDisabled={!isLocalSpeakerMuteAvailable}
+            onChange={(isPlayingHere) => {
+              lastSpeakerValue.current = isPlayingHere
+                ? "keep"
+                : "mute"
+              void save({
+                isLocalSpeakersMuted: !isPlayingHere,
+              }).then((isDone) => {
+                if (!isDone) {
+                  lastSpeakerValue.current =
+                    latestSpeakerValue.current
+                  setSpeakerSyncVersion(
+                    (version) => version + 1,
+                  )
+                }
+              })
             }}
-            items={[
-              {
-                value: "keep",
-                label: (
-                  <span className="settings-choice-label">
-                    <Volume2 size={16} aria-hidden />
-                    Speakers on
-                  </span>
-                ),
-              },
-              {
-                value: "mute",
-                isDisabled: !isLocalSpeakerMuteAvailable,
-                label: (
-                  <span className="settings-choice-label">
-                    <VolumeX size={16} aria-hidden />
-                    Mute
-                  </span>
-                ),
-              },
-            ]}
           />
         ) : null}
       </div>
       {pcAudio.isSystemAudioCapturable ? (
         <p className="settings-muted settings-field-note">
-          {isLocalSpeakerMuteAvailable
-            ? "Muting restores your speakers when sending stops. If a Windows driver silences the room too, switch back to Speakers on."
-            : "Muting applies only when capturing everything this computer plays."}
+          {describeSpeakerChoice({
+            isMuteAvailable: isLocalSpeakerMuteAvailable,
+            isMuted: isEffectiveSpeakersMuted,
+          })}
         </p>
       ) : null}
       {settings.host === "" ? (

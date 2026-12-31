@@ -2,6 +2,18 @@ import { Button, EmptyState } from "@charcuterie/ui"
 import { readDesktopBridge } from "./desktopBridge.ts"
 import type { SettingsWindow } from "./settingsApi.ts"
 
+const describeWindowPlace = ({
+  displayPosition,
+  isAwayFromItsDisplay,
+}: SettingsWindow) => {
+  if (displayPosition === null) {
+    return "Monitor not connected"
+  }
+  return isAwayFromItsDisplay
+    ? `${displayPosition}, until its own monitor is connected`
+    : displayPosition
+}
+
 /**
  * Every window the app keeps. A closed window keeps its page, monitor,
  * zoom, and sign-in, and Open brings it back; Remove forgets it for good.
@@ -39,9 +51,7 @@ export const WindowList = ({
                   savedWindow.title
                     ? savedWindow.path
                     : null,
-                  savedWindow.displayNumber === null
-                    ? "Monitor not connected"
-                    : `Display ${savedWindow.displayNumber}`,
+                  describeWindowPlace(savedWindow),
                 ]
                   .filter((part) => part !== null)
                   .join(" · ")}

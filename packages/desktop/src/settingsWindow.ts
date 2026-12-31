@@ -4,6 +4,7 @@ import {
   BrowserWindow,
   ipcMain,
   nativeTheme,
+  screen,
 } from "electron"
 import { fetchCastkitPages } from "./castkitTargets.ts"
 import {
@@ -13,7 +14,7 @@ import {
 import {
   clearDisplayHighlight,
   highlightDisplay,
-  readNumberedDisplays,
+  readNamedDisplays,
 } from "./identifyOverlay.ts"
 import {
   addWindowChannel,
@@ -30,6 +31,7 @@ import {
   settingsChangedChannel,
 } from "./ipcChannels.ts"
 import type { SoundOutput } from "./musicPlayer.ts"
+import type { PageOpen } from "./pageOpens.ts"
 import {
   findServers,
   listScanNetworks,
@@ -43,13 +45,22 @@ import type {
   SettingsResult,
   SettingsSnapshot,
 } from "./settings/settingsApi.ts"
+import {
+  placeSettingsWindow,
+  type SettingsWindowPlacement,
+  smallestSettingsSize,
+} from "./settingsWindowPlacement.ts"
+
+/** How long Windows may still adjust the window after it shows. */
+const settleDelay = 150
 
 /** A window as the main process describes it to the settings page. */
 type WindowSummary = {
   id: string
   title: string
   path: string
-  displayId: number
+  displayId: number | null
+  isAwayFromItsDisplay: boolean
   isOpen: boolean
 }
 
@@ -73,6 +84,9 @@ export const createSettingsWindow = ({
   readMusicPlayer,
   changeMusicPlayer,
   listSoundOutputs,
+  readPageOpens,
+  readPlacement,
+  savePlacement,
 }: {
   distDirectory: string
   iconPath: string
@@ -93,6 +107,13 @@ export const createSettingsWindow = ({
     change: unknown,
   ) => Promise<SettingsResult>
   listSoundOutputs: () => Promise<SoundOutput[]>
+  /** The pages this computer opens, the most opened first. */
+  readPageOpens: () => PageOpen[]
+  /** Where the settings window was left, or `null` before its first opening. */
+  readPlacement: () => SettingsWindowPlacement | null
+  savePlacement: (
+    placement: SettingsWindowPlacement,
+  ) => void
 }) => {
   const current: { window: BrowserWindow | null } = {
     window: null,
@@ -120,29 +141,31 @@ export const createSettingsWindow = ({
       if (!isFromSettings(event.sender.id)) {
         return null
       }
-      const displays = readNumberedDisplays()
+      const displays = readNamedDisplays()
       return {
         serverOrigin: readServerOrigin(),
         displays: displays.map((display) => ({
           id: display.id,
-          number: display.number,
+          position: display.position,
           label: display.label || "Display",
-          width: display.bounds.width,
-          height: display.bounds.height,
+          bounds: display.bounds,
           isPrimary: display.isPrimary,
         })),
         windows: readWindows().map((summary) => ({
           id: summary.id,
           title: summary.title,
           path: summary.path,
-          displayNumber:
+          displayPosition:
             displays.find(
               (display) => display.id === summary.displayId,
-            )?.number ?? null,
+            )?.position ?? null,
+          isAwayFromItsDisplay:
+            summary.isAwayFromItsDisplay,
           isOpen: summary.isOpen,
         })),
         pcAudio: readPcAudio(),
         musicPlayer: readMusicPlayer(),
+        pageOpens: readPageOpens(),
       }
     },
   )
@@ -321,7 +344,12 @@ export const createSettingsWindow = ({
 
   /** Tell an open settings page that the windows or the displays changed. */
   const notifyChanged = () => {
-    if (current.window && !current.window.isDestroyed()) {
+    // A closing window loses its page a moment before it is destroyed.
+    if (
+      current.window &&
+      !current.window.isDestroyed() &&
+      !current.window.webContents.isDestroyed()
+    ) {
       current.window.webContents.send(
         settingsChangedChannel,
       )
@@ -338,11 +366,26 @@ export const createSettingsWindow = ({
       current.window.focus()
       return
     }
+    const placement = readPlacement()
+    const bounds = placeSettingsWindow({
+      placement,
+      displays: screen.getAllDisplays(),
+      currentDisplay: screen.getDisplayNearestPoint(
+        screen.getCursorScreenPoint(),
+      ),
+    })
     const settingsWindow = new BrowserWindow({
-      width: 1040,
-      height: 840,
-      minWidth: 480,
-      minHeight: 420,
+      ...bounds,
+      show: false,
+      // A display can be smaller than that.
+      minWidth: Math.min(
+        smallestSettingsSize.width,
+        bounds.width,
+      ),
+      minHeight: Math.min(
+        smallestSettingsSize.height,
+        bounds.height,
+      ),
       title: "CastKit settings",
       icon: iconPath,
       autoHideMenuBar: true,
@@ -368,6 +411,57 @@ export const createSettingsWindow = ({
       action: "deny",
     }))
     current.window = settingsWindow
+    settingsWindow.once("ready-to-show", () => {
+      // Set twice for the same reason as a page window: the constructor's
+      // bounds land in the wrong space on a monitor whose scale differs from
+      // the primary's. Only a later move or resize is the person's.
+      settingsWindow.setBounds(bounds)
+      if (placement?.isMaximized) {
+        settingsWindow.maximize()
+      }
+      settingsWindow.show()
+      // Windows can still resize it for the monitor's scale after it shows.
+      // Saved, that would change the size a little at every opening.
+      setTimeout(() => {
+        if (settingsWindow.isDestroyed()) {
+          return
+        }
+        if (
+          !settingsWindow.isMaximized() &&
+          !settingsWindow.isMinimized()
+        ) {
+          settingsWindow.setBounds(bounds)
+        }
+        // The events of that last change come a moment later, and are not the
+        // person's either. Started from here, so a busy computer cannot run
+        // both timers at once.
+        setTimeout(startRemembering, settleDelay)
+      }, settleDelay)
+    })
+    const startRemembering = () => {
+      if (settingsWindow.isDestroyed()) {
+        return
+      }
+      settingsWindow.on("move", rememberPlacement)
+      settingsWindow.on("resize", rememberPlacement)
+      settingsWindow.on("maximize", rememberPlacement)
+      settingsWindow.on("unmaximize", rememberPlacement)
+      if (
+        settingsWindow.isMaximized() !==
+        (placement?.isMaximized ?? false)
+      ) {
+        rememberPlacement()
+      }
+    }
+    const rememberPlacement = () => {
+      // Off screen while minimized, on Windows.
+      if (!settingsWindow.isMinimized()) {
+        savePlacement({
+          bounds: settingsWindow.getNormalBounds(),
+          isMaximized: settingsWindow.isMaximized(),
+        })
+      }
+    }
     // A highlight left behind by a pointer that never sent its "leave".
     settingsWindow.on("blur", clearDisplayHighlight)
     settingsWindow.on("closed", () => {

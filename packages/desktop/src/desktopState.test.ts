@@ -75,6 +75,17 @@ const savedState: DesktopState = {
     inputDeviceLabel: null,
     isLocalSpeakersMuted: false,
   },
+  settingsWindow: {
+    bounds: { x: 40, y: 30, width: 1513, height: 1200 },
+    isMaximized: false,
+  },
+  pageOpens: [
+    {
+      path: "/screen/kitchen",
+      count: 2,
+      lastOpenedAt: 1000,
+    },
+  ],
 }
 
 describe(saveDesktopState.name, () => {
@@ -208,6 +219,23 @@ describe(loadDesktopState.name, () => {
       state: mutedState,
       problem: null,
     })
+  })
+
+  test("a damaged settings-window place costs only the place, and an older file has none", () => {
+    const filePath = createStatePath()
+    const read = (settingsWindow: unknown) => {
+      writeFileSync(
+        filePath,
+        JSON.stringify({ ...savedState, settingsWindow }),
+        "utf8",
+      )
+      return loadDesktopState(filePath)
+    }
+    expect(read({ bounds: "somewhere" })).toEqual({
+      state: { ...savedState, settingsWindow: null },
+      problem: null,
+    })
+    expect(read(undefined).state.settingsWindow).toBeNull()
   })
 
   test("one invalid window is skipped and the others are kept", () => {

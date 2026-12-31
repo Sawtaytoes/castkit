@@ -1,12 +1,13 @@
 import type { MenuItemConstructorOptions } from "electron"
-import type { NumberedDisplay } from "./displayMatching.ts"
+import type { NamedDisplay } from "./displayMatching.ts"
 import type { ZoomRequest } from "./windowManager.ts"
 
 /** One window as the menus list it. */
 export type WindowMenuEntry = {
   id: string
   label: string
-  displayId: number
+  /** The display it is on, or `null` when that monitor is not connected. */
+  displayId: number | null
   isFullScreen: boolean
   /** False while the window is closed and kept. */
   isOpen: boolean
@@ -68,7 +69,7 @@ export const buildWindowMenu = ({
   actions,
 }: {
   entry: WindowMenuEntry
-  displays: NumberedDisplay[]
+  displays: NamedDisplay[]
   actions: MenuActions
 }): MenuItemConstructorOptions[] =>
   entry.isOpen
@@ -91,7 +92,7 @@ const buildOpenWindowMenu = ({
   actions,
 }: {
   entry: WindowMenuEntry
-  displays: NumberedDisplay[]
+  displays: NamedDisplay[]
   actions: MenuActions
 }): MenuItemConstructorOptions[] => [
   {
@@ -203,7 +204,7 @@ export const buildTrayMenu = ({
   actions,
 }: {
   entries: WindowMenuEntry[]
-  displays: NumberedDisplay[]
+  displays: NamedDisplay[]
   isLaunchedAtLogin: boolean
   pcAudio: PcAudioMenuState
   musicPlayer: MusicPlayerMenuState
@@ -213,9 +214,12 @@ export const buildTrayMenu = ({
     isLaunchedAtLogin,
     actions,
   })
-  const displayNumber = (displayId: number) =>
-    displays.find((display) => display.id === displayId)
-      ?.number
+  const describePlace = (displayId: number | null) => {
+    const position = displays.find(
+      (display) => display.id === displayId,
+    )?.position
+    return position ? ` on ${position}` : ""
+  }
   return [
     items.addWindow,
     items.settings,
@@ -226,7 +230,7 @@ export const buildTrayMenu = ({
       : entries.map(
           (entry): MenuItemConstructorOptions => ({
             label: entry.isOpen
-              ? `${entry.label} on display ${displayNumber(entry.displayId) ?? "?"}`
+              ? `${entry.label}${describePlace(entry.displayId)}`
               : `${entry.label} (closed)`,
             submenu: buildWindowMenu({
               entry,
@@ -289,7 +293,7 @@ export const buildWindowMenuBar = ({
   actions,
 }: {
   entry: WindowMenuEntry
-  displays: NumberedDisplay[]
+  displays: NamedDisplay[]
   isLaunchedAtLogin: boolean
   actions: MenuActions
 }): MenuItemConstructorOptions[] => {
@@ -331,7 +335,7 @@ export const buildWindowPopupMenu = ({
   actions,
 }: {
   entry: WindowMenuEntry
-  displays: NumberedDisplay[]
+  displays: NamedDisplay[]
   actions: MenuActions
 }): MenuItemConstructorOptions[] => {
   const items = buildAppItems({
@@ -359,7 +363,7 @@ export const buildApplicationMenu = ({
   actions,
 }: {
   entry: WindowMenuEntry | null
-  displays: NumberedDisplay[]
+  displays: NamedDisplay[]
   isLaunchedAtLogin: boolean
   actions: MenuActions
 }): MenuItemConstructorOptions[] => {

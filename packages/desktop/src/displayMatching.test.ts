@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest"
 import {
   type DisplaySnapshot,
+  findConnectedDisplay,
   matchDisplay,
-  numberDisplays,
+  nameDisplays,
   placeWindowBounds,
+  raiseModelCounts,
 } from "./displayMatching.ts"
 
 const primaryMonitor: DisplaySnapshot = {
@@ -217,36 +219,188 @@ describe(placeWindowBounds.name, () => {
   })
 })
 
-describe(numberDisplays.name, () => {
-  test("displays are numbered left to right whatever order Electron gives", () => {
+describe(findConnectedDisplay.name, () => {
+  const placement = {
+    displayId: 202,
+    displayLabel: smallMonitor.label,
+    displayBounds: smallMonitor.bounds,
+  }
+
+  test("a monitor whose id changed is still connected", () => {
     expect(
-      numberDisplays({
+      findConnectedDisplay({
+        displays,
+        placement: { ...placement, displayId: 999 },
+        primaryDisplayId: 101,
+      })?.id,
+    ).toBe(202)
+  })
+
+  test("a missing monitor is not connected, whatever the primary display is", () => {
+    expect(
+      findConnectedDisplay({
+        displays: [primaryMonitor],
+        placement,
+        primaryDisplayId: 101,
+      }),
+    ).toBeNull()
+    expect(
+      findConnectedDisplay({
+        displays: [],
+        placement,
+        primaryDisplayId: 101,
+      }),
+    ).toBeNull()
+  })
+
+  const twin: DisplaySnapshot = {
+    ...smallMonitor,
+    id: 203,
+    bounds: { ...smallMonitor.bounds, x: 3584 },
+    workArea: { ...smallMonitor.workArea, x: 3584 },
+  }
+  const modelCounts = raiseModelCounts({
+    modelCounts: new Map(),
+    displays: [...displays, twin],
+  })
+  const findId = (connected: DisplaySnapshot[]) =>
+    findConnectedDisplay({
+      displays: connected,
+      placement,
+      primaryDisplayId: 101,
+      modelCounts,
+    })?.id
+
+  test("the other monitor of the same model is not taken for a missing one", () => {
+    expect(findId([primaryMonitor, twin])).toBeUndefined()
+  })
+
+  test("a monitor in its own place is found with a new id, whatever became of its twin", () => {
+    const renumbered = { ...smallMonitor, id: 999 }
+    // Unplugged for good, turned, or at another scale.
+    ;[
+      [],
+      [
+        {
+          ...twin,
+          bounds: {
+            ...twin.bounds,
+            width: 600,
+            height: 1024,
+          },
+        },
+      ],
+      [
+        {
+          ...twin,
+          bounds: {
+            ...twin.bounds,
+            width: 1280,
+            height: 750,
+          },
+        },
+      ],
+    ].forEach((others) => {
+      expect(
+        findId([primaryMonitor, renumbered, ...others]),
+      ).toBe(999)
+    })
+  })
+
+  test("a monitor without a name is found in its own place after another one like it is gone", () => {
+    const desk = { ...primaryMonitor, label: "" }
+    const television = {
+      ...desk,
+      id: 102,
+      bounds: { ...desk.bounds, x: 2560 },
+    }
+    expect(
+      findConnectedDisplay({
+        displays: [{ ...desk, id: 999 }],
+        placement: {
+          displayId: desk.id,
+          displayLabel: "",
+          displayBounds: desk.bounds,
+        },
+        primaryDisplayId: 999,
+        modelCounts: raiseModelCounts({
+          modelCounts: new Map(),
+          displays: [desk, television],
+        }),
+      })?.id,
+    ).toBe(999)
+  })
+
+  test("both monitors of the same model are told apart by place when every id is new", () => {
+    expect(
+      findId([
+        { ...primaryMonitor, id: 1 },
+        { ...twin, id: 2 },
+        { ...smallMonitor, id: 3 },
+      ]),
+    ).toBe(3)
+  })
+
+  test("a monitor is found when Windows gives it an id that another one had", () => {
+    expect(
+      findId([
+        { ...primaryMonitor, id: 303 },
+        { ...smallMonitor, id: 101 },
+        { ...twin, id: 1 },
+      ]),
+    ).toBe(101)
+  })
+})
+
+describe(raiseModelCounts.name, () => {
+  test("keeps the most monitors of one model that were connected at once", () => {
+    const twinMonitor = { ...smallMonitor, id: 203 }
+    const counts = [
+      [smallMonitor],
+      [smallMonitor, twinMonitor, primaryMonitor],
+      [twinMonitor],
+      [],
+    ].reduce(
+      (modelCounts, connected) =>
+        raiseModelCounts({
+          modelCounts,
+          displays: connected,
+        }),
+      new Map() as ReturnType<typeof raiseModelCounts>,
+    )
+    expect([...counts]).toEqual([
+      ["Small Monitor 1024x600", 2],
+      ["Wide Monitor 2560x1440", 1],
+    ])
+  })
+})
+
+describe(nameDisplays.name, () => {
+  test("displays are named by where they stand, whatever order Electron gives", () => {
+    expect(
+      nameDisplays({
         displays,
         primaryDisplayId: 101,
-      }).map(({ id, number, isPrimary, name }) => ({
+      }).map(({ id, isPrimary, name }) => ({
         id,
-        number,
         isPrimary,
         name,
       })),
     ).toEqual([
       {
         id: 303,
-        number: 1,
         isPrimary: false,
-        name: "1: Portrait Monitor (1080 x 1920)",
+        name: "Left: Portrait Monitor (1080 x 1920)",
       },
       {
         id: 101,
-        number: 2,
         isPrimary: true,
-        name: "2: Wide Monitor (2560 x 1440)",
+        name: "Center: Wide Monitor (2560 x 1440)",
       },
       {
         id: 202,
-        number: 3,
         isPrimary: false,
-        name: "3: Small Monitor (1024 x 600)",
+        name: "Right: Small Monitor (1024 x 600)",
       },
     ])
   })

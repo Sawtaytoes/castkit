@@ -405,8 +405,8 @@ importers:
   packages/desktop:
     devDependencies:
       '@charcuterie/logic':
-        specifier: ^3.0.0
-        version: 3.0.0(@preact/signals-core@1.14.4)(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        specifier: ^3.2.0
+        version: 3.2.0(@preact/signals-core@1.14.4)(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@charcuterie/server':
         specifier: ^0.10.0
         version: 0.10.0(@hono/node-server@2.1.11(hono@4.13.28))(hono@4.13.28)(mqtt@5.15.1(supports-color@7.2.0))
@@ -414,8 +414,8 @@ importers:
         specifier: ^1.11.0
         version: 1.11.0
       '@charcuterie/ui':
-        specifier: ^5.0.1
-        version: 5.0.1(@preact/signals-core@1.14.4)(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react-router@8.5.3(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)
+        specifier: ^5.7.0
+        version: 5.7.0(@preact/signals-core@1.14.4)(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react-router@8.5.3(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)
       '@charcuterie/vite-config':
         specifier: ^1.2.0
         version: 1.2.0(vite@8.3.7(@types/node@26.1.0)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4))
@@ -996,6 +996,32 @@ packages:
       react:
         optional: true
 
+  '@charcuterie/logic@3.2.0':
+    resolution: {integrity: sha512-4lqa3cmAbPbzp1KizabHDVeZEZtfpWOVhjZYmZaHYCiWf2Is9W269ZP7phmyeZCB8ET5rz8i9GYwGOKy1e5SnA==}
+    peerDependencies:
+      '@preact/signals-core': '>=1.8'
+      '@tanstack/react-query': '>=5'
+      jotai: '>=2'
+      openapi-fetch: '>=0.17'
+      openapi-react-query: '>=0.5'
+      preact: '>=10.11'
+      react: '>=18'
+    peerDependenciesMeta:
+      '@preact/signals-core':
+        optional: true
+      '@tanstack/react-query':
+        optional: true
+      jotai:
+        optional: true
+      openapi-fetch:
+        optional: true
+      openapi-react-query:
+        optional: true
+      preact:
+        optional: true
+      react:
+        optional: true
+
   '@charcuterie/playwright-config@2.2.0':
     resolution: {integrity: sha512-5i9pbV8xUCNX5jOoHWIQtMkticZZojVW/bScpBEngcex0RG9Q0+gLHLafmTdSG+YVkwCsAYh9+g1QdF7pU8Vpw==}
     peerDependencies:
@@ -1032,6 +1058,58 @@ packages:
 
   '@charcuterie/ui@5.0.1':
     resolution: {integrity: sha512-eertQnvs9paBetWz67UBykqs4jDOmn9hwFfRZ4o/ME1uEwhzrIPXu0agqW8FpJVTs3pr9T0DW5YmPRvaS+4WLw==}
+    peerDependencies:
+      '@codemirror/commands': ^6
+      '@codemirror/lang-markdown': ^6
+      '@codemirror/language': ^6
+      '@codemirror/state': ^6
+      '@codemirror/view': ^6
+      '@lezer/common': ^1
+      '@tiptap/core': ^3.31.4
+      '@tiptap/extension-image': ^3.31.4
+      '@tiptap/extension-text-align': ^3.31.4
+      '@tiptap/extension-text-style': ^3.31.4
+      '@tiptap/pm': ^3.31.4
+      '@tiptap/react': ^3.31.4
+      '@tiptap/starter-kit': ^3.31.4
+      parse5: ^8.0.1
+      react: '>=19'
+      react-dom: '>=19'
+      react-router: '>=7'
+    peerDependenciesMeta:
+      '@codemirror/commands':
+        optional: true
+      '@codemirror/lang-markdown':
+        optional: true
+      '@codemirror/language':
+        optional: true
+      '@codemirror/state':
+        optional: true
+      '@codemirror/view':
+        optional: true
+      '@lezer/common':
+        optional: true
+      '@tiptap/core':
+        optional: true
+      '@tiptap/extension-image':
+        optional: true
+      '@tiptap/extension-text-align':
+        optional: true
+      '@tiptap/extension-text-style':
+        optional: true
+      '@tiptap/pm':
+        optional: true
+      '@tiptap/react':
+        optional: true
+      '@tiptap/starter-kit':
+        optional: true
+      parse5:
+        optional: true
+      react-router:
+        optional: true
+
+  '@charcuterie/ui@5.7.0':
+    resolution: {integrity: sha512-K8lbM4WLAnnZZ4Ygfq4Q//pdimyUfJyt+9yPUfrg/4qP9HpEWEEKf/j5jwvE/Z9SALdAPRuNCfIiu+bRqoWqdA==}
     peerDependencies:
       '@codemirror/commands': ^6
       '@codemirror/lang-markdown': ^6
@@ -5715,6 +5793,26 @@ snapshots:
       - svelte
       - vue
 
+  '@charcuterie/logic@3.2.0(@preact/signals-core@1.14.4)(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
+    dependencies:
+      '@tanstack/charts': 0.18.0(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+    optionalDependencies:
+      '@preact/signals-core': 1.14.4
+      preact: 10.29.5
+      react: 19.2.7
+    transitivePeerDependencies:
+      - '@angular/core'
+      - '@angular/platform-browser'
+      - alpinejs
+      - lit
+      - octane
+      - react-dom
+      - react-native
+      - react-native-svg
+      - solid-js
+      - svelte
+      - vue
+
   '@charcuterie/playwright-config@2.2.0(@playwright/test@1.62.1)(@vitest/browser-playwright@4.1.12)(@vitest/browser@4.1.12(msw@2.15.0(@types/node@26.1.0)(typescript@6.0.3))(vite@8.3.7(@types/node@26.1.0)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4))(vitest@4.1.12))(playwright@1.62.1)(vitest@4.1.12)':
     dependencies:
       '@charcuterie/vitest-config': 2.0.0(@vitest/browser-playwright@4.1.12)(@vitest/browser@4.1.12(msw@2.15.0(@types/node@26.1.0)(typescript@6.0.3))(vite@8.3.7(@types/node@26.1.0)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4))(vitest@4.1.12))(playwright@1.62.1)(vitest@4.1.12)
@@ -5748,6 +5846,36 @@ snapshots:
   '@charcuterie/ui@5.0.1(@preact/signals-core@1.14.4)(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react-router@8.5.3(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)':
     dependencies:
       '@charcuterie/logic': 3.0.0(@preact/signals-core@1.14.4)(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@charcuterie/tokens': 1.11.0
+      '@floating-ui/react': 0.27.20(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@tanstack/react-virtual': 3.14.10(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      react: 19.2.7
+      react-dom: 19.2.7(react@19.2.7)
+      tabbable: 6.5.0
+      tailwind-merge: 3.6.0
+    optionalDependencies:
+      react-router: 8.5.3(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+    transitivePeerDependencies:
+      - '@angular/core'
+      - '@angular/platform-browser'
+      - '@preact/signals-core'
+      - '@tanstack/react-query'
+      - alpinejs
+      - jotai
+      - lit
+      - octane
+      - openapi-fetch
+      - openapi-react-query
+      - preact
+      - react-native
+      - react-native-svg
+      - solid-js
+      - svelte
+      - vue
+
+  '@charcuterie/ui@5.7.0(@preact/signals-core@1.14.4)(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react-router@8.5.3(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)':
+    dependencies:
+      '@charcuterie/logic': 3.2.0(@preact/signals-core@1.14.4)(preact@10.29.5)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@charcuterie/tokens': 1.11.0
       '@floating-ui/react': 0.27.20(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@tanstack/react-virtual': 3.14.10(react-dom@19.2.7(react@19.2.7))(react@19.2.7)

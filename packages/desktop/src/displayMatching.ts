@@ -1,3 +1,5 @@
+import { nameDisplayPositions } from "@charcuterie/logic/core"
+
 /** A rectangle in Electron's device-independent pixels. */
 export type Rectangle = {
   x: number
@@ -61,11 +63,16 @@ const findOnly = <Item>(
  * then by exact bounds (the label changed). The two looser steps accept only a
  * single candidate, because two monitors of one model share a label. When
  * nothing matches, the primary display is used and the caller logs it.
+ *
+ * While a monitor of the saved one's model is missing, by `modelCounts`, one
+ * that stands somewhere else may be its twin, so label and size alone do not
+ * find it. The count needs no ids, which Windows can give to another monitor.
  */
 export const matchDisplay = ({
   displays,
   placement,
   primaryDisplayId,
+  modelCounts = new Map(),
 }: {
   displays: DisplaySnapshot[]
   placement: Pick<
@@ -73,6 +80,7 @@ export const matchDisplay = ({
     "displayId" | "displayLabel" | "displayBounds"
   >
   primaryDisplayId: number
+  modelCounts?: ModelCounts
 }): {
   display: DisplaySnapshot
   matchedBy: DisplayMatchKind
@@ -83,6 +91,13 @@ export const matchDisplay = ({
   if (byId) {
     return { display: byId, matchedBy: "id" }
   }
+  const modelKey = readModelKey(
+    placement.displayLabel,
+    placement.displayBounds,
+  )
+  const isModelMissing =
+    (countModels(displays).get(modelKey) ?? 0) <
+    (modelCounts.get(modelKey) ?? 0)
   const hasLabel = placement.displayLabel.length > 0
   const byLabelAndBounds = hasLabel
     ? displays.find(
@@ -100,17 +115,18 @@ export const matchDisplay = ({
       matchedBy: "label-and-bounds",
     }
   }
-  const byLabelAndSize = hasLabel
-    ? findOnly(
-        displays,
-        (display) =>
-          display.label === placement.displayLabel &&
-          isSameSize(
-            display.bounds,
-            placement.displayBounds,
-          ),
-      )
-    : undefined
+  const byLabelAndSize =
+    hasLabel && !isModelMissing
+      ? findOnly(
+          displays,
+          (display) =>
+            display.label === placement.displayLabel &&
+            isSameSize(
+              display.bounds,
+              placement.displayBounds,
+            ),
+        )
+      : undefined
   if (byLabelAndSize) {
     return {
       display: byLabelAndSize,
@@ -193,34 +209,95 @@ export const placeWindowBounds = ({
   }
 }
 
-/** One display as the menu and the identify overlay number it. */
-export type NumberedDisplay = DisplaySnapshot & {
-  number: number
+/**
+ * The connected display a saved placement belongs to, or `null` when its
+ * monitor is not connected.
+ */
+export const findConnectedDisplay = (
+  request: Parameters<typeof matchDisplay>[0],
+) => {
+  // Windows can report none for a moment, such as during a driver reset.
+  if (request.displays.length === 0) {
+    return null
+  }
+  const { display, matchedBy } = matchDisplay(request)
+  return matchedBy === "primary-fallback" ? null : display
+}
+
+/** Monitors of one model in one size have the same key. */
+const readModelKey = (
+  label: string,
+  { width, height }: Rectangle,
+) => `${label} ${width}x${height}`
+
+/** How many monitors of each model were ever connected at once. */
+export type ModelCounts = ReadonlyMap<string, number>
+
+const countModels = (
+  displays: Pick<DisplaySnapshot, "label" | "bounds">[],
+): ModelCounts => {
+  const keys = displays.map(({ label, bounds }) =>
+    readModelKey(label, bounds),
+  )
+  return new Map(
+    keys.map((key) => [
+      key,
+      keys.filter((otherKey) => otherKey === key).length,
+    ]),
+  )
+}
+
+/** Raise the counts to what is connected now, and never lower them. */
+export const raiseModelCounts = ({
+  modelCounts,
+  displays,
+}: {
+  modelCounts: ModelCounts
+  displays: Pick<DisplaySnapshot, "label" | "bounds">[]
+}): ModelCounts =>
+  new Map([
+    ...modelCounts,
+    ...[...countModels(displays)].map(
+      ([key, count]): [string, number] => [
+        key,
+        Math.max(count, modelCounts.get(key) ?? 0),
+      ],
+    ),
+  ])
+
+/** One display as the menus, the settings map, and the identify overlay name it. */
+export type NamedDisplay = DisplaySnapshot & {
+  /** Where the monitor stands, such as "Left" or "Bottom right". */
+  position: string
   isPrimary: boolean
+  /** The position, then the monitor's own name and its size. */
   name: string
 }
 
 /**
- * Number the displays left to right, then top to bottom, so "Display 2" names
- * the same monitor in the menu and on its identify overlay however Electron
- * happens to order them.
+ * Name the displays by where they stand, in reading order. A monitor's model
+ * says nothing when two are the same model, and a number of our own never
+ * matched the one Windows shows.
  */
-export const numberDisplays = ({
+export const nameDisplays = ({
   displays,
   primaryDisplayId,
 }: {
   displays: DisplaySnapshot[]
   primaryDisplayId: number
-}): NumberedDisplay[] =>
-  displays
-    .toSorted(
-      (first, second) =>
-        first.bounds.x - second.bounds.x ||
-        first.bounds.y - second.bounds.y,
-    )
-    .map((display, index) => ({
+}): NamedDisplay[] =>
+  nameDisplayPositions(
+    displays.map((display) => ({
       ...display,
-      number: index + 1,
       isPrimary: display.id === primaryDisplayId,
-      name: `${index + 1}: ${display.label || "Display"} (${display.bounds.width} x ${display.bounds.height})`,
-    }))
+    })),
+  ).flatMap(({ id, position }) =>
+    displays
+      .filter((display) => display.id === id)
+      .map((display) => ({
+        ...display,
+        position,
+        isPrimary: display.id === primaryDisplayId,
+        name: `${position}: ${display.label || "Display"} (${display.bounds.width} x ${display.bounds.height})`,
+      })),
+  )
