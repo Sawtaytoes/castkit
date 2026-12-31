@@ -61,7 +61,7 @@
     "typescript-eslint": "^8.62.1",
     "vitest": "^4.1.12",
     "@hono/node-server": "^2.1.6",
-    "hono": "^4.13.16",
+    "hono": "^4.13.28",
     "mqtt": "^5.15.1",
     "@types/react": "^19.2.17",
     "@castkit/sdk": "workspace:*",
