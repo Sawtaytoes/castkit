@@ -281,6 +281,12 @@ const usageProvider = z.object({
   problemText: z.string().optional(),
   /** The producer served its last good answer while the provider was unreachable. */
   isCached: z.boolean().optional(),
+  /**
+   * When this account was last used, from the producer's own evidence. It is
+   * separate from the quota windows, which can stay flat while the account
+   * works. Absent when the producer does not know.
+   */
+  lastActiveAtMs: finiteNumber.optional(),
 })
 /**
  * One child on a household points board: what they have today against the

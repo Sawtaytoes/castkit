@@ -1,3 +1,4 @@
+import { builtinContractSchemas } from "@castkit/sdk/contracts"
 import { expect, test, vi } from "vitest"
 import { sourceContext } from "./__fixtures__/sourceContext.ts"
 import {
@@ -384,6 +385,36 @@ test("AI Usage titles a third Claude account Claude and carries its owner", () =
       ],
     }).providers.map(({ name }) => name),
   ).toEqual(["Claude", "Codex", "Open Code"])
+})
+
+test("AI Usage carries when an account was last used, and drops a time it cannot read", () => {
+  const snapshot = normalizeAiUsage({
+    providers: [
+      {
+        provider: "claude",
+        last_active_at: "2026-12-31T20:00:00.000Z",
+        windows: [],
+      },
+      {
+        provider: "claude_2",
+        last_active_at: "recently",
+        windows: [],
+      },
+      { provider: "codex", windows: [] },
+    ],
+  })
+  expect(
+    snapshot.providers.map(
+      ({ lastActiveAtMs }) => lastActiveAtMs,
+    ),
+  ).toEqual([
+    Date.parse("2026-12-31T20:00:00.000Z"),
+    undefined,
+    undefined,
+  ])
+  expect(
+    builtinContractSchemas["ai-usage.v1"].parse(snapshot),
+  ).toEqual(snapshot)
 })
 
 test("AI Usage carries the producer's mark, so CastKit keeps no logos of its own", () => {

@@ -39,6 +39,7 @@ Both accept a `providerIds` channel setting. Leave it empty for every provider.
       planText: "Max",          // optional
       problemText: "…",         // optional; why the provider is unreachable
       isCached: true,           // optional; a last-good answer during a backoff
+      lastActiveAtMs: 1763989900000,  // optional; when the account was last used
       windows: [
         {
           id: "session_5h",
