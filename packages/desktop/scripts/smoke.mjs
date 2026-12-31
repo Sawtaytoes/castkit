@@ -360,7 +360,14 @@ const pressKey = ({ keyCode, modifiers = [] }) =>
 
 const results = []
 const check = async (name, run) => {
-  await run()
+  try {
+    await run()
+  } catch (error) {
+    // A quit that then fails too would replace this error.
+    console.error(`not ok - ${name}`)
+    console.error(error)
+    throw error
+  }
   results.push(name)
   console.info(`ok - ${name}`)
 }
@@ -699,8 +706,10 @@ try {
     async () => {
       const readSettingsBounds = () =>
         app.evaluate(({ BrowserWindow, screen }) => {
+          // A closing window loses its page a moment before it goes away.
           const window = BrowserWindow.getAllWindows().find(
             (candidate) =>
+              !candidate.webContents.isDestroyed() &&
               candidate.webContents
                 .getURL()
                 .includes("settings/index.html"),
@@ -719,14 +728,31 @@ try {
         "the visible settings window",
       )
       const first = await readSettingsBounds()
-      assert.ok(first.bounds.width <= first.workArea.width)
-      assert.ok(
-        first.bounds.height <= first.workArea.height,
+      assert.deepEqual(
+        [first.bounds.width, first.bounds.height],
+        [
+          Math.min(
+            1520,
+            Math.round(first.workArea.width * 0.92),
+          ),
+          Math.min(
+            1200,
+            Math.round(first.workArea.height * 0.92),
+          ),
+        ],
       )
+      // The app saves no move until the window has settled.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 400)
+      })
+      // A display narrower than the smallest window is filled.
+      const width = Math.min(900, first.workArea.width)
       const left = {
-        x: first.workArea.x + 60,
+        x:
+          first.workArea.x +
+          Math.min(10, first.workArea.width - width),
         y: first.workArea.y + 50,
-        width: 900,
+        width,
         height: 600,
       }
       await app.evaluate(({ BrowserWindow }, bounds) => {
@@ -740,7 +766,8 @@ try {
       }, left)
       await waitFor(
         () =>
-          readState().settingsWindow?.bounds.width === 900,
+          readState().settingsWindow?.bounds.width ===
+          left.width,
         "the settings window's place in the state file",
       )
       await app.evaluate(({ BrowserWindow }) => {
@@ -774,6 +801,10 @@ try {
         .find((candidate) =>
           candidate.url().includes("settings/index.html"),
         )
+      // The window shows before its page has read the displays.
+      await reopenedPage
+        .locator(".settings-options [role=radiogroup]")
+        .waitFor()
       const isMapClear = await reopenedPage.evaluate(() => {
         const map = document.querySelector(
           ".settings-options [role=radiogroup]",
@@ -787,6 +818,59 @@ try {
         )
       })
       assert.ok(isMapClear)
+    },
+  )
+
+  await check(
+    "the speaker switch is on while this computer keeps playing, and off mutes it",
+    async () => {
+      // Only Windows can mute, so the page is told that this computer can.
+      await app.evaluate(({ ipcMain }, channel) => {
+        const readSettings =
+          ipcMain._invokeHandlers.get(channel)
+        ipcMain.removeHandler(channel)
+        ipcMain.handle(channel, async (...args) => {
+          const snapshot = await readSettings(...args)
+          return {
+            ...snapshot,
+            pcAudio: {
+              ...snapshot.pcAudio,
+              isSystemAudioCapturable: true,
+              settings: {
+                ...snapshot.pcAudio.settings,
+                inputDeviceLabel: null,
+              },
+            },
+          }
+        })
+      }, "castkit-desktop:read-settings")
+      const settingsPage = app
+        .windows()
+        .find((candidate) =>
+          candidate.url().includes("settings/index.html"),
+        )
+      await settingsPage.reload()
+      const speakers = settingsPage.getByRole("switch", {
+        name: "Keep playing on this computer too",
+      })
+      await speakers.waitFor()
+      assert.equal(await speakers.isChecked(), true)
+      await speakers.click()
+      await waitFor(
+        () =>
+          readState().pcAudio?.isLocalSpeakersMuted ===
+          true,
+        "muted speakers in the state file",
+      )
+      assert.equal(await speakers.isChecked(), false)
+      await speakers.click()
+      await waitFor(
+        () =>
+          readState().pcAudio?.isLocalSpeakersMuted ===
+          false,
+        "playing speakers in the state file",
+      )
+      assert.equal(await speakers.isChecked(), true)
     },
   )
 

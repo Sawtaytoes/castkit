@@ -144,7 +144,14 @@ test("an intended viewport survives saving and reload and can be removed", async
   expect(
     (await response.json()).views[0].intendedViewport,
   ).toEqual(intendedViewport)
+  const readListedSizes = async () =>
+    (await (await fixture.request("/api/views")).json())
+      .views[0].displaySizes
+  expect(await readListedSizes()).toEqual([
+    intendedViewport,
+  ])
   expect((await save(fixture.view)).status).toBe(200)
+  expect(await readListedSizes()).toEqual([])
   expect(
     createPlatformStore({ file: fixture.file }).get()
       .views[0]?.intendedViewport,

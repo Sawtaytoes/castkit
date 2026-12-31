@@ -19,7 +19,7 @@ export const sortPageOpens = (pageOpens: PageOpen[]) =>
       second.lastOpenedAt - first.lastOpenedAt,
   )
 
-/** Read the saved history, skipping an entry that does not validate. */
+/** Read the saved history, skipping a repeated entry and one that does not validate. */
 export const readSavedPageOpens = (
   raw: unknown,
 ): PageOpen[] =>
@@ -28,6 +28,12 @@ export const readSavedPageOpens = (
         .map((entry) => pageOpenSchema.safeParse(entry))
         .filter((result) => result.success)
         .map((result) => result.data)
+        .filter(
+          (entry, index, entries) =>
+            entries.findIndex(
+              ({ path }) => path === entry.path,
+            ) === index,
+        )
         .slice(0, longestHistory)
     : []
 

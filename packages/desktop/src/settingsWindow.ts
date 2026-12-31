@@ -48,7 +48,11 @@ import type {
 import {
   placeSettingsWindow,
   type SettingsWindowPlacement,
+  smallestSettingsSize,
 } from "./settingsWindowPlacement.ts"
+
+/** How long Windows may still adjust the window after it shows. */
+const settleDelay = 150
 
 /** A window as the main process describes it to the settings page. */
 type WindowSummary = {
@@ -340,7 +344,12 @@ export const createSettingsWindow = ({
 
   /** Tell an open settings page that the windows or the displays changed. */
   const notifyChanged = () => {
-    if (current.window && !current.window.isDestroyed()) {
+    // A closing window loses its page a moment before it is destroyed.
+    if (
+      current.window &&
+      !current.window.isDestroyed() &&
+      !current.window.webContents.isDestroyed()
+    ) {
       current.window.webContents.send(
         settingsChangedChannel,
       )
@@ -368,8 +377,15 @@ export const createSettingsWindow = ({
     const settingsWindow = new BrowserWindow({
       ...bounds,
       show: false,
-      minWidth: 480,
-      minHeight: 420,
+      // A display can be smaller than that.
+      minWidth: Math.min(
+        smallestSettingsSize.width,
+        bounds.width,
+      ),
+      minHeight: Math.min(
+        smallestSettingsSize.height,
+        bounds.height,
+      ),
       title: "CastKit settings",
       icon: iconPath,
       autoHideMenuBar: true,
@@ -404,8 +420,20 @@ export const createSettingsWindow = ({
         settingsWindow.maximize()
       }
       settingsWindow.show()
-      settingsWindow.on("move", rememberPlacement)
-      settingsWindow.on("resize", rememberPlacement)
+      // Windows can still resize it for the monitor's scale after it shows.
+      // Saved, that would change the size a little at every opening.
+      setTimeout(() => {
+        if (settingsWindow.isDestroyed()) {
+          return
+        }
+        if (!settingsWindow.isMaximized()) {
+          settingsWindow.setBounds(bounds)
+        }
+        settingsWindow.on("move", rememberPlacement)
+        settingsWindow.on("resize", rememberPlacement)
+        settingsWindow.on("maximize", rememberPlacement)
+        settingsWindow.on("unmaximize", rememberPlacement)
+      }, settleDelay)
     })
     const rememberPlacement = () => {
       // Off screen while minimized, on Windows.

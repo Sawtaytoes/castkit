@@ -128,7 +128,9 @@ export const groupPages = ({
   const smallViews = [...viewById.values()].filter(
     (view) =>
       getIsMadeForSmallDisplays(view) ||
-      (viewIdsOnSmallScreens.has(view.id) &&
+      // Its own size says more than the screens it is on.
+      (view.displaySizes.length === 0 &&
+        viewIdsOnSmallScreens.has(view.id) &&
         !viewIdsOnScreens.has(view.id)),
   )
   const openedGroup: PageGroup = {

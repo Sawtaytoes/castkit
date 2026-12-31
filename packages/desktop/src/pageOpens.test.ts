@@ -75,7 +75,11 @@ describe(includeWindowPages.name, () => {
 describe(readSavedPageOpens.name, () => {
   test("skips a damaged entry, and reads a missing history as empty", () => {
     expect(
-      readSavedPageOpens([house, { path: "/view/x" }]),
+      readSavedPageOpens([
+        house,
+        { path: "/view/x" },
+        { ...house, count: 1 },
+      ]),
     ).toEqual([house])
     expect(readSavedPageOpens(undefined)).toEqual([])
   })

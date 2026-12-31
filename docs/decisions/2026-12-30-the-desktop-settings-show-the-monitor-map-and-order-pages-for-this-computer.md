@@ -12,9 +12,9 @@ Superseded by: None
 2. **The settings window opens where it was left**, at the size it was left. The first time, it is 1520 x 1200 or 92% of the monitor, whichever is smaller. A window too short for every panel scrolls as a page.
 3. **The page list is ordered for this computer.** The pages it opens most come first (at most six, counted on this computer, and including the pages of its windows). Pages made only for small displays come last, under "Made for small displays".
 4. **`GET /api/views` carries `displaySizes`** for each page: a view's intended viewport, or the sizes of the displays a screen is assigned to. It carries sizes only. Which displays exist stays behind the management PIN.
-5. **A page is "small" when every one of its sizes is under 480 pixels on the shorter side.** This orders a list and nothing else; [resolution alone still never assigns a viewing profile](2026-10-06-display-targets-document-viewing-context-and-purpose.md).
+5. **A page is "small" when every one of its sizes is under 480 pixels on the shorter side.** A view without a size of its own takes this from the screens that show it. This orders a list and nothing else; [resolution alone still never assigns a viewing profile](2026-10-06-display-targets-document-viewing-context-and-purpose.md).
 6. **The speaker choice is a switch, "Keep playing on this computer too"**, with a sentence that says what the person hears in its present position. The saved setting and the tray item do not change.
-7. **A window's monitor is found the way placement finds it**, by id, then by name and position. An open window shows the monitor it is on.
+7. **A window's monitor is found the way placement finds it**, by id, then by name and position. An open window shows the monitor it is on. A monitor that was connected together with the missing one is never taken for it, so unplugging one of two monitors of one model leaves its windows' saved place alone.
 
 ## Context
 

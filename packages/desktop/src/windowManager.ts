@@ -14,11 +14,11 @@ import {
 } from "./castkitUrl.ts"
 import type { SavedWindow } from "./desktopState.ts"
 import {
+  addCompanions,
   type DisplaySnapshot,
   findConnectedDisplay,
   matchDisplay,
   placeWindowBounds,
-  refreshPlacement,
 } from "./displayMatching.ts"
 import {
   readZoomFactor,
@@ -136,6 +136,27 @@ export const createWindowManager = ({
 }) => {
   const managedWindows = new Map<string, ManagedWindow>()
   const lifecycle = { isQuitting: false }
+  const seen: {
+    companions: ReturnType<typeof addCompanions>
+  } = { companions: new Map() }
+
+  /** The connected displays, remembering which ones are connected together. */
+  const readDisplays = (): DisplaySnapshot[] => {
+    const displays = screen.getAllDisplays()
+    seen.companions = addCompanions({
+      companions: seen.companions,
+      displays,
+    })
+    return displays
+  }
+
+  /** What a search for a window's saved monitor needs to know. */
+  const describeSearch = (record: SavedWindow) => ({
+    displays: readDisplays(),
+    placement: record,
+    primaryDisplayId: screen.getPrimaryDisplay().id,
+    companionIds: seen.companions.get(record.displayId),
+  })
 
   /** The window's live `BrowserWindow`, or `null` while it is closed. */
   const liveWindow = (
@@ -455,11 +476,9 @@ export const createWindowManager = ({
 
     const isWaitingForDisplay = () => {
       if (
-        matchDisplay({
-          displays: screen.getAllDisplays(),
-          placement: managed.record,
-          primaryDisplayId: screen.getPrimaryDisplay().id,
-        }).matchedBy === "primary-fallback"
+        findConnectedDisplay(
+          describeSearch(managed.record),
+        ) === null
       ) {
         managed.isOnFallbackDisplay = true
       }
@@ -676,13 +695,9 @@ export const createWindowManager = ({
       })
       return
     }
-    const displays: DisplaySnapshot[] =
-      screen.getAllDisplays()
-    const { display, matchedBy } = matchDisplay({
-      displays,
-      placement: record,
-      primaryDisplayId: screen.getPrimaryDisplay().id,
-    })
+    const { display, matchedBy } = matchDisplay(
+      describeSearch(record),
+    )
     if (matchedBy === "primary-fallback") {
       log(
         `Window ${record.id}: display "${record.displayLabel}" (id ${record.displayId}) is not connected; showing it on the primary display until it returns.`,
@@ -704,34 +719,18 @@ export const createWindowManager = ({
 
   /** Preserve a missing monitor's placement and return windows when it reconnects. */
   const returnWindowsToDisplays = () => {
-    const displays = screen.getAllDisplays()
-    const primaryDisplayId = screen.getPrimaryDisplay().id
+    // None for a moment, such as during a driver reset. Another change follows.
+    if (readDisplays().length === 0) {
+      return
+    }
     managedWindows.forEach((managed) => {
       const browserWindow = liveWindow(managed)
-      if (!managed.isOnFallbackDisplay) {
-        const placement = refreshPlacement({
-          displays,
-          placement: managed.record,
-          primaryDisplayId,
-        })
-        if (placement) {
-          log(
-            `Window ${managed.record.id}: display id ${managed.record.displayId} is now ${placement.displayId}.`,
-          )
-          updateRecord({
-            windowId: managed.record.id,
-            change: placement,
-          })
-        }
-      }
       if (!browserWindow) {
         return
       }
-      const { display, matchedBy } = matchDisplay({
-        displays,
-        placement: managed.record,
-        primaryDisplayId,
-      })
+      const { display, matchedBy } = matchDisplay(
+        describeSearch(managed.record),
+      )
       if (matchedBy === "primary-fallback") {
         managed.isOnFallbackDisplay = true
         managed.placementGeneration += 1
@@ -873,13 +872,15 @@ export const createWindowManager = ({
   const readDisplayId = (managed: ManagedWindow) => {
     const browserWindow = liveWindow(managed)
     return browserWindow
-      ? screen.getDisplayMatching(browserWindow.getBounds())
-          .id
-      : (findConnectedDisplay({
-          displays: screen.getAllDisplays(),
-          placement: managed.record,
-          primaryDisplayId: screen.getPrimaryDisplay().id,
-        })?.id ?? null)
+      ? screen.getDisplayMatching(
+          // Windows moves a minimized window far off every monitor.
+          browserWindow.isMinimized()
+            ? browserWindow.getNormalBounds()
+            : browserWindow.getBounds(),
+        ).id
+      : (findConnectedDisplay(
+          describeSearch(managed.record),
+        )?.id ?? null)
   }
 
   const readPath = (managed: ManagedWindow) => {

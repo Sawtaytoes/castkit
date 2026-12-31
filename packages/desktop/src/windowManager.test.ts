@@ -42,6 +42,7 @@ vi.mock("electron", async () => {
     isDestroyed = () => false
     isFullScreen = () => this.isFullscreen
     isMaximized = () => false
+    isMinimized = () => false
     getBounds = () => this.bounds
     getNormalBounds = () => this.bounds
     show = () => undefined
@@ -194,4 +195,71 @@ test("finding a renumbered monitor on startup updates the menu without needing a
   const { manager } = await openManager()
   expect(manager.readRecords()[0].displayId).toBe(22)
   expect(manager.readMenuEntries()[0].displayId).toBe(22)
+})
+
+const twins = [
+  { ...side, id: 2 },
+  {
+    ...side,
+    id: 3,
+    bounds: { ...side.bounds, x: 2944 },
+    workArea: { ...side.workArea, x: 2944 },
+  },
+]
+
+test("unplugging one of two monitors of one model keeps its windows' place for its return", async () => {
+  monitors.displays = [monitors.displays[0], ...twins]
+  const { manager, browserWindow } = await openManager()
+  manager.restore({
+    ...record,
+    id: "closed-window",
+    isClosed: true,
+  })
+  const saved = manager.readRecords()
+  // The other one takes its place in the arrangement too.
+  monitors.displays = [
+    monitors.displays[0],
+    { ...side, id: 3 },
+  ]
+  browserWindow.setBounds({
+    x: 0,
+    y: 0,
+    width: 800,
+    height: 480,
+  })
+  manager.returnWindowsToDisplays()
+  expect(manager.readRecords()).toEqual(saved)
+  expect(
+    manager
+      .readMenuEntries()
+      .map(({ displayId }) => displayId),
+  ).toEqual([1, null])
+
+  monitors.displays = [monitors.displays[0], ...twins]
+  manager.returnWindowsToDisplays()
+  await vi.advanceTimersByTimeAsync(200)
+  expect(browserWindow.getBounds()).toMatchObject(
+    record.windowBounds,
+  )
+  expect(
+    manager
+      .readMenuEntries()
+      .map(({ displayId }) => displayId),
+  ).toEqual([2, 2])
+})
+
+test("a moment without any monitor changes nothing", async () => {
+  const { manager } = await openManager()
+  manager.restore({
+    ...record,
+    id: "closed-window",
+    isClosed: true,
+  })
+  const saved = manager.readRecords()
+  const connected = monitors.displays
+  monitors.displays = []
+  manager.returnWindowsToDisplays()
+  monitors.displays = connected
+  manager.returnWindowsToDisplays()
+  expect(manager.readRecords()).toEqual(saved)
 })

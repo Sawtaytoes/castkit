@@ -63,11 +63,16 @@ const findOnly = <Item>(
  * then by exact bounds (the label changed). The two looser steps accept only a
  * single candidate, because two monitors of one model share a label. When
  * nothing matches, the primary display is used and the caller logs it.
+ *
+ * `companionIds` are the displays that were connected together with the saved
+ * one. None of them can be the saved one under a new id, so when one of two
+ * monitors of one model is unplugged, the other is never taken for it.
  */
 export const matchDisplay = ({
   displays,
   placement,
   primaryDisplayId,
+  companionIds = new Set(),
 }: {
   displays: DisplaySnapshot[]
   placement: Pick<
@@ -75,6 +80,7 @@ export const matchDisplay = ({
     "displayId" | "displayLabel" | "displayBounds"
   >
   primaryDisplayId: number
+  companionIds?: ReadonlySet<number>
 }): {
   display: DisplaySnapshot
   matchedBy: DisplayMatchKind
@@ -85,9 +91,12 @@ export const matchDisplay = ({
   if (byId) {
     return { display: byId, matchedBy: "id" }
   }
+  const candidates = displays.filter(
+    (display) => !companionIds.has(display.id),
+  )
   const hasLabel = placement.displayLabel.length > 0
   const byLabelAndBounds = hasLabel
-    ? displays.find(
+    ? candidates.find(
         (display) =>
           display.label === placement.displayLabel &&
           isSameRectangle(
@@ -104,7 +113,7 @@ export const matchDisplay = ({
   }
   const byLabelAndSize = hasLabel
     ? findOnly(
-        displays,
+        candidates,
         (display) =>
           display.label === placement.displayLabel &&
           isSameSize(
@@ -119,7 +128,7 @@ export const matchDisplay = ({
       matchedBy: "label-and-size",
     }
   }
-  const byBounds = findOnly(displays, (display) =>
+  const byBounds = findOnly(candidates, (display) =>
     isSameRectangle(
       display.bounds,
       placement.displayBounds,
@@ -202,43 +211,39 @@ export const placeWindowBounds = ({
 export const findConnectedDisplay = (
   request: Parameters<typeof matchDisplay>[0],
 ) => {
+  // Windows can report none for a moment, such as during a driver reset.
+  if (request.displays.length === 0) {
+    return null
+  }
   const { display, matchedBy } = matchDisplay(request)
   return matchedBy === "primary-fallback" ? null : display
 }
 
 /**
- * A saved placement brought up to date with the connected monitors, or `null`
- * when nothing changed. Windows can give a monitor a new id, or move it in
- * the arrangement, while a window is closed or the app is running; without
- * this the saved monitor would read as missing.
+ * The displays seen together so far, by id: for each display, the ids of all
+ * that were ever connected at the same time.
  */
-export const refreshPlacement = ({
+export const addCompanions = ({
+  companions,
   displays,
-  placement,
-  primaryDisplayId,
 }: {
-  displays: DisplaySnapshot[]
-  placement: SavedPlacement
-  primaryDisplayId: number
-}): SavedPlacement | null => {
-  const display = findConnectedDisplay({
-    displays,
-    placement,
-    primaryDisplayId,
-  })
-  return display === null ||
-    display.id === placement.displayId
-    ? null
-    : {
-        displayId: display.id,
-        displayLabel: display.label,
-        displayBounds: display.bounds,
-        windowBounds: placeWindowBounds({
-          placement,
-          display,
-        }),
-      }
-}
+  companions: ReadonlyMap<number, ReadonlySet<number>>
+  displays: Pick<DisplaySnapshot, "id">[]
+}): ReadonlyMap<number, ReadonlySet<number>> =>
+  new Map([
+    ...companions,
+    ...displays.map(
+      ({ id }): [number, ReadonlySet<number>] => [
+        id,
+        new Set([
+          ...(companions.get(id) ?? []),
+          ...displays
+            .map((display) => display.id)
+            .filter((otherId) => otherId !== id),
+        ]),
+      ],
+    ),
+  ])
 
 /** One display as the menus, the settings map, and the identify overlay name it. */
 export type NamedDisplay = DisplaySnapshot & {

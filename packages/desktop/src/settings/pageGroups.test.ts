@@ -169,6 +169,41 @@ describe("pages for this computer", () => {
     ])
   })
 
+  test("a view made for a large display stays with the others, even when only a small screen shows it", () => {
+    expect(
+      groupPages({
+        pages: [
+          watch,
+          {
+            ...view("watch-face", "Watch face"),
+            displaySizes: [{ width: 1920, height: 1080 }],
+          },
+        ],
+        query: "",
+        openedPaths: [],
+      }).map((group) => [
+        group.heading,
+        group.entries.map((entry) => entry.page.name),
+      ]),
+    ).toEqual([
+      ["Views", ["Watch face"]],
+      ["Made for small displays", ["Watch"]],
+    ])
+  })
+
+  test("at most six opened pages are shown", () => {
+    const pages = Array.from({ length: 8 }, (_, index) =>
+      view(`page-${index}`, `Page ${index}`),
+    )
+    expect(
+      groupPages({
+        pages,
+        query: "",
+        openedPaths: pages.map((page) => page.path),
+      })[0].entries.map((entry) => entry.page.name),
+    ).toEqual(pages.slice(0, 6).map((page) => page.name))
+  })
+
   test("the search filters the opened pages and the small ones too", () => {
     expect(readGroups(["/view/lights"], "badge")).toEqual([
       ["Made for small displays", ["Badge"]],

@@ -83,6 +83,47 @@ describe(placeSettingsWindow.name, () => {
     ).toEqual({ x: 1660, y: 692, width: 900, height: 700 })
   })
 
+  test("a damaged size or place still opens whole and inside its display", () => {
+    expect(
+      placeSettingsWindow({
+        placement: {
+          bounds: {
+            x: 2390.5,
+            y: 1300,
+            width: 200,
+            height: 100,
+          },
+          isMaximized: false,
+        },
+        displays,
+        currentDisplay: main,
+      }),
+    ).toEqual({ x: 2080, y: 972, width: 480, height: 420 })
+  })
+
+  test("a display smaller than the smallest size is not overflowed", () => {
+    const phone = createDisplay(3, {
+      x: 0,
+      y: 0,
+      width: 384,
+      height: 400,
+    })
+    ;[
+      null,
+      { bounds: main.bounds, isMaximized: false },
+    ].forEach((placement) => {
+      const { x, y, width, height } = placeSettingsWindow({
+        placement,
+        displays: [phone],
+        currentDisplay: phone,
+      })
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(y).toBeGreaterThanOrEqual(0)
+      expect(x + width).toBeLessThanOrEqual(384)
+      expect(y + height).toBeLessThanOrEqual(352)
+    })
+  })
+
   test("when its display is gone, it keeps its size on the display in use", () => {
     expect(
       placeSettingsWindow({

@@ -12,6 +12,12 @@ export type SettingsWindowPlacement = {
 /** The size the settings window fits in without scrolling, on a monitor that has room. */
 const preferredSize = { width: 1520, height: 1200 }
 
+/** The smallest size its content works at. */
+export const smallestSettingsSize = {
+  width: 480,
+  height: 420,
+}
+
 /** The part of the monitor a first opening may cover. */
 const largestShare = 0.92
 
@@ -27,6 +33,17 @@ const clamp = ({
   minimum: number
   maximum: number
 }) => Math.max(minimum, Math.min(value, maximum))
+
+/** A whole size that fits the room, and is no smaller than it has to be. */
+const clampSize = ({
+  value,
+  smallest,
+  room,
+}: {
+  value: number
+  smallest: number
+  room: number
+}) => Math.round(Math.min(Math.max(value, smallest), room))
 
 const getOverlap = (
   first: Rectangle,
@@ -111,22 +128,24 @@ export const placeSettingsWindow = ({
           .at(0)
   if (placement !== null && savedDisplay !== undefined) {
     const { workArea } = savedDisplay
-    const width = Math.min(
-      placement.bounds.width,
-      workArea.width,
-    )
-    const height = Math.min(
-      placement.bounds.height,
-      workArea.height,
-    )
+    const width = clampSize({
+      value: placement.bounds.width,
+      smallest: smallestSettingsSize.width,
+      room: workArea.width,
+    })
+    const height = clampSize({
+      value: placement.bounds.height,
+      smallest: smallestSettingsSize.height,
+      room: workArea.height,
+    })
     return {
       x: clamp({
-        value: placement.bounds.x,
+        value: Math.round(placement.bounds.x),
         minimum: workArea.x,
         maximum: workArea.x + workArea.width - width,
       }),
       y: clamp({
-        value: placement.bounds.y,
+        value: Math.round(placement.bounds.y),
         minimum: workArea.y,
         maximum: workArea.y + workArea.height - height,
       }),
@@ -135,14 +154,16 @@ export const placeSettingsWindow = ({
     }
   }
   const { workArea } = currentDisplay
-  const width = Math.min(
-    placement?.bounds.width ?? preferredSize.width,
-    Math.round(workArea.width * largestShare),
-  )
-  const height = Math.min(
-    placement?.bounds.height ?? preferredSize.height,
-    Math.round(workArea.height * largestShare),
-  )
+  const width = clampSize({
+    value: placement?.bounds.width ?? preferredSize.width,
+    smallest: smallestSettingsSize.width,
+    room: Math.round(workArea.width * largestShare),
+  })
+  const height = clampSize({
+    value: placement?.bounds.height ?? preferredSize.height,
+    smallest: smallestSettingsSize.height,
+    room: Math.round(workArea.height * largestShare),
+  })
   return {
     x:
       workArea.x + Math.round((workArea.width - width) / 2),
