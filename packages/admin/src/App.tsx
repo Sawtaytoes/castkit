@@ -23,6 +23,7 @@ import {
   Plug,
   Puzzle,
   Radio,
+  RefreshCw,
 } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import { useLocation } from "react-router"
@@ -250,6 +251,12 @@ export const App = () => {
                 </p>
                 <Button
                   appearance="outline"
+                  iconStart={
+                    <RefreshCw
+                      aria-hidden="true"
+                      className="size-4"
+                    />
+                  }
                   onClick={() =>
                     void refreshSession()
                       .then(() =>
@@ -302,6 +309,12 @@ export const App = () => {
             <EmptyState
               heading="Connecting to CastKit"
               description="The available sources and views will appear here."
+              icon={
+                <Monitor
+                  aria-hidden="true"
+                  className="size-7"
+                />
+              }
             />
           ) : null}
         </div>

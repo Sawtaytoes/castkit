@@ -6,7 +6,11 @@ import {
   useState,
 } from "preact/hooks"
 import { formatTime } from "../formatTime.ts"
-import { ICON_PATHS, Icon } from "../Icon.tsx"
+import {
+  ICON_PATHS,
+  Icon,
+  type IconSpec,
+} from "../Icon.tsx"
 import { useCompositionVisibility } from "../platform/CompositionVisibility.ts"
 import { useDisplayProperties } from "../platform/displayProperties.ts"
 import { safeMediaUrl } from "../platform/protocol.ts"
@@ -143,7 +147,7 @@ const IconButton = ({
   onClick,
 }: {
   label: string
-  path: string
+  path: IconSpec
   isOn?: boolean
   isPrimary?: boolean
   isDisabled: boolean

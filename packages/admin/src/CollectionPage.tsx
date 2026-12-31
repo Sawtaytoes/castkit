@@ -8,6 +8,14 @@ import {
   Picker,
   Tabs,
 } from "@charcuterie/ui"
+import {
+  LayoutGrid,
+  LayoutTemplate,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+} from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import {
   useLocation,
@@ -386,12 +394,23 @@ export const CollectionPage = ({
         {collection === "views" ? (
           <ButtonLink
             href="/views/gallery"
+            iconStart={
+              <LayoutGrid
+                aria-hidden="true"
+                className="size-4"
+              />
+            }
             appearance="outline"
           >
             All views
           </ButtonLink>
         ) : null}
-        <Button onClick={() => begin(null)}>
+        <Button
+          iconStart={
+            <Plus aria-hidden="true" className="size-4" />
+          }
+          onClick={() => begin(null)}
+        >
           Add {title.toLowerCase()}
         </Button>
       </div>
@@ -701,6 +720,12 @@ export const CollectionPage = ({
                     <Button
                       type="button"
                       appearance="outline"
+                      iconStart={
+                        <Trash2
+                          aria-hidden="true"
+                          className="size-4"
+                        />
+                      }
                       intent="danger"
                       isDisabled={isBusy}
                       onClick={() => void remove()}
@@ -710,7 +735,16 @@ export const CollectionPage = ({
                   ) : (
                     <span />
                   )}
-                  <Button type="submit" isLoading={isBusy}>
+                  <Button
+                    iconStart={
+                      <Save
+                        aria-hidden="true"
+                        className="size-4"
+                      />
+                    }
+                    type="submit"
+                    isLoading={isBusy}
+                  >
                     Save {title.toLowerCase()}
                   </Button>
                 </div>
@@ -722,6 +756,12 @@ export const CollectionPage = ({
             <EmptyState
               heading={`Choose a ${title.toLowerCase()}`}
               description={`Select an existing ${title.toLowerCase()} or add a new one.`}
+              icon={
+                <LayoutTemplate
+                  aria-hidden="true"
+                  className="size-7"
+                />
+              }
             />
           </Card>
         )}
@@ -734,6 +774,12 @@ export const CollectionPage = ({
                   <Button
                     size="sm"
                     appearance="outline"
+                    iconStart={
+                      <RefreshCw
+                        aria-hidden="true"
+                        className="size-3.5"
+                      />
+                    }
                     onClick={() =>
                       setPreviewRevision(
                         (current) => current + 1,

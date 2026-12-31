@@ -1,4 +1,5 @@
 import { AdaptiveGrid, Button, Card } from "@charcuterie/ui"
+import { Power, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { PluginInstaller } from "./PluginInstaller.tsx"
 import { mutate, type Platform } from "./platformApi.ts"
@@ -94,6 +95,13 @@ export const Plugins = ({
             </p>
             <Button
               appearance="outline"
+              iconStart={
+                <Trash2
+                  aria-hidden="true"
+                  size={16}
+                  strokeWidth={2}
+                />
+              }
               isDisabled={busyId !== null}
               onClick={() =>
                 void removePlugin(item.pluginId)
@@ -134,6 +142,13 @@ export const Plugins = ({
             <div className="mt-4 flex flex-wrap gap-3">
               <Button
                 appearance="outline"
+                iconStart={
+                  <Power
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={2}
+                  />
+                }
                 isLoading={busyId === plugin.id}
                 isDisabled={
                   busyId !== null && busyId !== plugin.id
@@ -154,6 +169,13 @@ export const Plugins = ({
               ) ? (
                 <Button
                   appearance="outline"
+                  iconStart={
+                    <Trash2
+                      aria-hidden="true"
+                      size={16}
+                      strokeWidth={2}
+                    />
+                  }
                   isDisabled={busyId !== null}
                   onClick={() =>
                     void removePlugin(plugin.id)

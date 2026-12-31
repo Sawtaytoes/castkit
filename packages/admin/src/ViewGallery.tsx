@@ -7,6 +7,11 @@ import {
   Picker,
   VirtualizedGrid,
 } from "@charcuterie/ui"
+import {
+  LayoutTemplate,
+  Pencil,
+  RefreshCw,
+} from "lucide-react"
 import { useState } from "react"
 import { LivePreviewFrame } from "./LivePreviewFrame.tsx"
 import {
@@ -55,11 +60,26 @@ export const ViewGallery = ({
           viewport size.
         </p>
         <div className="flex flex-wrap gap-3">
-          <ButtonLink href="/views" appearance="outline">
+          <ButtonLink
+            href="/views"
+            iconStart={
+              <Pencil
+                aria-hidden="true"
+                className="size-4"
+              />
+            }
+            appearance="outline"
+          >
             Edit view
           </ButtonLink>
           <Button
             appearance="outline"
+            iconStart={
+              <RefreshCw
+                aria-hidden="true"
+                className="size-4"
+              />
+            }
             onClick={() =>
               setRevision((value) => value + 1)
             }
@@ -142,6 +162,12 @@ export const ViewGallery = ({
               </p>
               <ButtonLink
                 href={`/views/general?item=${encodeURIComponent(view.id)}`}
+                iconStart={
+                  <Pencil
+                    aria-hidden="true"
+                    className="size-4"
+                  />
+                }
                 appearance="outline"
               >
                 Edit view
@@ -153,6 +179,12 @@ export const ViewGallery = ({
         <EmptyState
           heading="No views match"
           description="Change the search or filters to see more views."
+          icon={
+            <LayoutTemplate
+              aria-hidden="true"
+              className="size-7"
+            />
+          }
         />
       )}
     </div>
