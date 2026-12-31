@@ -18,10 +18,10 @@
     "smoke": "node scripts/build.mjs && node scripts/smoke.mjs"
   },
   "devDependencies": {
-    "@charcuterie/logic": "^3.0.0",
+    "@charcuterie/logic": "^3.2.0",
     "@charcuterie/server": "^0.10.0",
     "@charcuterie/tokens": "^1.11.0",
-    "@charcuterie/ui": "^5.0.1",
+    "@charcuterie/ui": "^5.7.0",
     "@charcuterie/vite-config": "^1.2.0",
     "@electron-forge/cli": "8.0.1",
     "@electron-forge/maker-deb": "8.0.1",
