@@ -14,11 +14,12 @@ import {
 } from "./castkitUrl.ts"
 import type { SavedWindow } from "./desktopState.ts"
 import {
-  addCompanions,
   type DisplaySnapshot,
   findConnectedDisplay,
+  type ModelCounts,
   matchDisplay,
   placeWindowBounds,
+  raiseModelCounts,
 } from "./displayMatching.ts"
 import {
   readZoomFactor,
@@ -136,15 +137,15 @@ export const createWindowManager = ({
 }) => {
   const managedWindows = new Map<string, ManagedWindow>()
   const lifecycle = { isQuitting: false }
-  const seen: {
-    companions: ReturnType<typeof addCompanions>
-  } = { companions: new Map() }
+  const seen: { modelCounts: ModelCounts } = {
+    modelCounts: new Map(),
+  }
 
-  /** The connected displays, remembering which ones are connected together. */
+  /** The connected displays, remembering how many of each model there were. */
   const readDisplays = (): DisplaySnapshot[] => {
     const displays = screen.getAllDisplays()
-    seen.companions = addCompanions({
-      companions: seen.companions,
+    seen.modelCounts = raiseModelCounts({
+      modelCounts: seen.modelCounts,
       displays,
     })
     return displays
@@ -155,7 +156,7 @@ export const createWindowManager = ({
     displays: readDisplays(),
     placement: record,
     primaryDisplayId: screen.getPrimaryDisplay().id,
-    companionIds: seen.companions.get(record.displayId),
+    modelCounts: seen.modelCounts,
   })
 
   /** The window's live `BrowserWindow`, or `null` while it is closed. */
@@ -324,9 +325,9 @@ export const createWindowManager = ({
   }) => {
     const managed = managedWindows.get(windowId)
     const browserWindow = liveWindow(managed)
-    const display = screen
-      .getAllDisplays()
-      .find((candidate) => candidate.id === displayId)
+    const display = readDisplays().find(
+      (candidate) => candidate.id === displayId,
+    )
     if (!managed || !browserWindow || !display) {
       return
     }
@@ -683,6 +684,7 @@ export const createWindowManager = ({
 
   /** Open a saved window where it was, on the monitor it was on. */
   const restore = (record: SavedWindow) => {
+    const search = describeSearch(record)
     if (record.isClosed) {
       managedWindows.set(record.id, {
         record,
@@ -695,9 +697,15 @@ export const createWindowManager = ({
       })
       return
     }
-    const { display, matchedBy } = matchDisplay(
-      describeSearch(record),
-    )
+    // Windows can report none for a moment. Electron then still describes a
+    // primary display, and the window returns when its own does.
+    const { display, matchedBy } =
+      search.displays.length === 0
+        ? {
+            display: screen.getPrimaryDisplay(),
+            matchedBy: "primary-fallback" as const,
+          }
+        : matchDisplay(search)
     if (matchedBy === "primary-fallback") {
       log(
         `Window ${record.id}: display "${record.displayLabel}" (id ${record.displayId}) is not connected; showing it on the primary display until it returns.`,
@@ -792,10 +800,9 @@ export const createWindowManager = ({
     isFullScreen: boolean
   }) => {
     const display =
-      screen
-        .getAllDisplays()
-        .find((candidate) => candidate.id === displayId) ??
-      screen.getPrimaryDisplay()
+      readDisplays().find(
+        (candidate) => candidate.id === displayId,
+      ) ?? screen.getPrimaryDisplay()
     const record: SavedWindow = {
       id,
       url,

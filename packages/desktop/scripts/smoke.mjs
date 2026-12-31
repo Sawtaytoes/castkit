@@ -743,8 +743,10 @@ try {
       )
       // The app saves no move until the window has settled.
       await new Promise((resolve) => {
-        setTimeout(resolve, 400)
+        setTimeout(resolve, 700)
       })
+      // Nobody has moved it yet.
+      assert.equal(readState().settingsWindow ?? null, null)
       // A display narrower than the smallest window is filled.
       const width = Math.min(900, first.workArea.width)
       const left = {
@@ -828,6 +830,7 @@ try {
       await app.evaluate(({ ipcMain }, channel) => {
         const readSettings =
           ipcMain._invokeHandlers.get(channel)
+        globalThis.castkitReadSettings = readSettings
         ipcMain.removeHandler(channel)
         ipcMain.handle(channel, async (...args) => {
           const snapshot = await readSettings(...args)
@@ -871,6 +874,13 @@ try {
         "playing speakers in the state file",
       )
       assert.equal(await speakers.isChecked(), true)
+      await app.evaluate(({ ipcMain }, channel) => {
+        ipcMain.removeHandler(channel)
+        ipcMain.handle(
+          channel,
+          globalThis.castkitReadSettings,
+        )
+      }, "castkit-desktop:read-settings")
     },
   )
 

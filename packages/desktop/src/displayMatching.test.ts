@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest"
 import {
-  addCompanions,
   type DisplaySnapshot,
   findConnectedDisplay,
   matchDisplay,
   nameDisplays,
   placeWindowBounds,
+  raiseModelCounts,
 } from "./displayMatching.ts"
 
 const primaryMonitor: DisplaySnapshot = {
@@ -259,69 +259,67 @@ describe(findConnectedDisplay.name, () => {
     bounds: { ...smallMonitor.bounds, x: 3584 },
     workArea: { ...smallMonitor.workArea, x: 3584 },
   }
-  const companionIds = addCompanions({
-    companions: new Map(),
+  const modelCounts = raiseModelCounts({
+    modelCounts: new Map(),
     displays: [...displays, twin],
-  }).get(placement.displayId)
+  })
+  const findId = (connected: DisplaySnapshot[]) =>
+    findConnectedDisplay({
+      displays: connected,
+      placement,
+      primaryDisplayId: 101,
+      modelCounts,
+    })?.id
 
   test("the other monitor of the same model is not taken for a missing one", () => {
     // It can even move to the place of the missing one.
-    ;[
-      twin,
-      { ...twin, bounds: smallMonitor.bounds },
-    ].forEach((remaining) => {
-      expect(
-        findConnectedDisplay({
-          displays: [primaryMonitor, remaining],
-          placement,
-          primaryDisplayId: 101,
-          companionIds,
-        }),
-      ).toBeNull()
-    })
+    expect(findId([primaryMonitor, twin])).toBeUndefined()
+    expect(
+      findId([
+        primaryMonitor,
+        { ...twin, bounds: smallMonitor.bounds },
+      ]),
+    ).toBeUndefined()
   })
 
-  test("a monitor that returns with a new id and place is found beside its twin", () => {
+  test("both monitors of the same model are told apart by place when every id is new", () => {
     expect(
-      findConnectedDisplay({
-        displays: [
-          primaryMonitor,
-          twin,
-          {
-            ...smallMonitor,
-            id: 999,
-            bounds: { ...smallMonitor.bounds, y: 600 },
-          },
-        ],
-        placement,
-        primaryDisplayId: 101,
-        companionIds,
-      })?.id,
-    ).toBe(999)
+      findId([
+        { ...primaryMonitor, id: 1 },
+        { ...twin, id: 2 },
+        { ...smallMonitor, id: 3 },
+      ]),
+    ).toBe(3)
+  })
+
+  test("a monitor is found when Windows gives it an id that another one had", () => {
+    expect(
+      findId([
+        { ...primaryMonitor, id: 303 },
+        { ...smallMonitor, id: 101 },
+        { ...twin, id: 1 },
+      ]),
+    ).toBe(101)
   })
 })
 
-describe(addCompanions.name, () => {
-  test("keeps every display that was ever connected at the same time", () => {
-    const companions = [
-      [{ id: 1 }, { id: 2 }],
-      [{ id: 1 }],
-      [{ id: 1 }, { id: 3 }],
+describe(raiseModelCounts.name, () => {
+  test("keeps the most monitors of one model that were connected at once", () => {
+    const twinMonitor = { ...smallMonitor, id: 203 }
+    const counts = [
+      [smallMonitor],
+      [smallMonitor, twinMonitor, primaryMonitor],
+      [twinMonitor],
+      [],
     ].reduce(
-      (current, connected) =>
-        addCompanions({
-          companions: current,
+      (modelCounts, connected) =>
+        raiseModelCounts({
+          modelCounts,
           displays: connected,
         }),
-      new Map() as ReturnType<typeof addCompanions>,
+      new Map() as ReturnType<typeof raiseModelCounts>,
     )
-    expect(companions).toEqual(
-      new Map([
-        [1, new Set([2, 3])],
-        [2, new Set([1])],
-        [3, new Set([1])],
-      ]),
-    )
+    expect([...counts.values()].toSorted()).toEqual([1, 2])
   })
 })
 

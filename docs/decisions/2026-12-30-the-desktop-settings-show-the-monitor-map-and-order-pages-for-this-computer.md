@@ -14,7 +14,7 @@ Superseded by: None
 4. **`GET /api/views` carries `displaySizes`** for each page: a view's intended viewport, or the sizes of the displays a screen is assigned to. It carries sizes only. Which displays exist stays behind the management PIN.
 5. **A page is "small" when every one of its sizes is under 480 pixels on the shorter side.** A view without a size of its own takes this from the screens that show it. This orders a list and nothing else; [resolution alone still never assigns a viewing profile](2026-10-06-display-targets-document-viewing-context-and-purpose.md).
 6. **The speaker choice is a switch, "Keep playing on this computer too"**, with a sentence that says what the person hears in its present position. The saved setting and the tray item do not change.
-7. **A window's monitor is found the way placement finds it**, by id, then by name and position. An open window shows the monitor it is on. A monitor that was connected together with the missing one is never taken for it, so unplugging one of two monitors of one model leaves its windows' saved place alone.
+7. **A window's monitor is found the way placement finds it**, by id, then by name and position. An open window shows the monitor it is on. CastKit counts how many monitors of one name and size were connected at once. While one of them is missing, none of the others is taken for it, so unplugging one of two monitors of one model leaves its windows' saved place alone. It counts instead of comparing ids, because Windows can give a monitor's id to another one. The count starts again when CastKit does.
 
 ## Context
 

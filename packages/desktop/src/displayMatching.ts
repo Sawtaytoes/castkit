@@ -64,15 +64,15 @@ const findOnly = <Item>(
  * single candidate, because two monitors of one model share a label. When
  * nothing matches, the primary display is used and the caller logs it.
  *
- * `companionIds` are the displays that were connected together with the saved
- * one. None of them can be the saved one under a new id, so when one of two
- * monitors of one model is unplugged, the other is never taken for it.
+ * While a monitor of the saved one's model is missing, by `modelCounts`, the
+ * ones that are left may not be the saved one, so none of them is taken for it.
+ * The count needs no ids, which Windows can give to another monitor.
  */
 export const matchDisplay = ({
   displays,
   placement,
   primaryDisplayId,
-  companionIds = new Set(),
+  modelCounts = new Map(),
 }: {
   displays: DisplaySnapshot[]
   placement: Pick<
@@ -80,7 +80,7 @@ export const matchDisplay = ({
     "displayId" | "displayLabel" | "displayBounds"
   >
   primaryDisplayId: number
-  companionIds?: ReadonlySet<number>
+  modelCounts?: ModelCounts
 }): {
   display: DisplaySnapshot
   matchedBy: DisplayMatchKind
@@ -91,9 +91,19 @@ export const matchDisplay = ({
   if (byId) {
     return { display: byId, matchedBy: "id" }
   }
-  const candidates = displays.filter(
-    (display) => !companionIds.has(display.id),
+  const modelKey = readModelKey(
+    placement.displayLabel,
+    placement.displayBounds,
   )
+  const isModelMissing =
+    (countModels(displays).get(modelKey) ?? 0) <
+    (modelCounts.get(modelKey) ?? 0)
+  const candidates = isModelMissing
+    ? displays.filter(
+        ({ label, bounds }) =>
+          readModelKey(label, bounds) !== modelKey,
+      )
+    : displays
   const hasLabel = placement.displayLabel.length > 0
   const byLabelAndBounds = hasLabel
     ? candidates.find(
@@ -219,28 +229,43 @@ export const findConnectedDisplay = (
   return matchedBy === "primary-fallback" ? null : display
 }
 
-/**
- * The displays seen together so far, by id: for each display, the ids of all
- * that were ever connected at the same time.
- */
-export const addCompanions = ({
-  companions,
+/** Monitors of one model in one size have the same key. */
+const readModelKey = (
+  label: string,
+  { width, height }: Rectangle,
+) => `${label} ${width}x${height}`
+
+/** How many monitors of each model were ever connected at once. */
+export type ModelCounts = ReadonlyMap<string, number>
+
+const countModels = (
+  displays: Pick<DisplaySnapshot, "label" | "bounds">[],
+): ModelCounts => {
+  const keys = displays.map(({ label, bounds }) =>
+    readModelKey(label, bounds),
+  )
+  return new Map(
+    keys.map((key) => [
+      key,
+      keys.filter((otherKey) => otherKey === key).length,
+    ]),
+  )
+}
+
+/** Raise the counts to what is connected now, and never lower them. */
+export const raiseModelCounts = ({
+  modelCounts,
   displays,
 }: {
-  companions: ReadonlyMap<number, ReadonlySet<number>>
-  displays: Pick<DisplaySnapshot, "id">[]
-}): ReadonlyMap<number, ReadonlySet<number>> =>
+  modelCounts: ModelCounts
+  displays: Pick<DisplaySnapshot, "label" | "bounds">[]
+}): ModelCounts =>
   new Map([
-    ...companions,
-    ...displays.map(
-      ({ id }): [number, ReadonlySet<number>] => [
-        id,
-        new Set([
-          ...(companions.get(id) ?? []),
-          ...displays
-            .map((display) => display.id)
-            .filter((otherId) => otherId !== id),
-        ]),
+    ...modelCounts,
+    ...[...countModels(displays)].map(
+      ([key, count]): [string, number] => [
+        key,
+        Math.max(count, modelCounts.get(key) ?? 0),
       ],
     ),
   ])
