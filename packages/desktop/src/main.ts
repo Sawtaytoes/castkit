@@ -56,6 +56,7 @@ import { getIsReadyToRestartForUpdate } from "./selfUpdateRestart.ts"
 import { listScanNetworks } from "./serverDiscovery.ts"
 import { createSettingsWindow } from "./settingsWindow.ts"
 import { createSharedSignIn } from "./sharedSignIn.ts"
+import { connectTrayClicks } from "./trayClicks.ts"
 import { createWindowManager } from "./windowManager.ts"
 
 const log = (message: string) => {
@@ -525,8 +526,10 @@ const start = () => {
     ),
   )
   tray.icon.setToolTip("CastKit")
-  tray.icon.on("click", () => {
-    tray.icon?.popUpContextMenu()
+  connectTrayClicks({
+    tray: tray.icon,
+    platform: process.platform,
+    openSettings: settingsWindow.open,
   })
 
   loaded.state.windows.forEach(windowManager.restore)

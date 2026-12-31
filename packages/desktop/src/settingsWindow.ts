@@ -331,6 +331,9 @@ export const createSettingsWindow = ({
   /** Open the settings window, or bring it forward if it is open. */
   const open = () => {
     if (current.window && !current.window.isDestroyed()) {
+      if (current.window.isMinimized()) {
+        current.window.restore()
+      }
       current.window.show()
       current.window.focus()
       return
