@@ -1,5 +1,15 @@
-import { AdaptiveGrid, Button, Card } from "@charcuterie/ui"
-import { Power, Trash2 } from "lucide-react"
+import {
+  AdaptiveGrid,
+  Badge,
+  Button,
+  Card,
+} from "@charcuterie/ui"
+import {
+  CheckCircle2,
+  CircleOff,
+  Power,
+  Trash2,
+} from "lucide-react"
 import { useState } from "react"
 import { PluginInstaller } from "./PluginInstaller.tsx"
 import { mutate, type Platform } from "./platformApi.ts"
@@ -134,11 +144,36 @@ export const Plugins = ({
             <p className="text-content-secondary">
               Version {plugin.version}
             </p>
-            <p className="mt-2 text-sm">
-              {plugin.isEnabled === false
-                ? "Disabled"
-                : "Enabled"}
-            </p>
+            <div className="mt-2">
+              <Badge
+                appearance="outline"
+                icon={
+                  plugin.isEnabled === false ? (
+                    <CircleOff
+                      aria-hidden="true"
+                      size={12}
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <CheckCircle2
+                      aria-hidden="true"
+                      size={12}
+                      strokeWidth={2}
+                    />
+                  )
+                }
+                intent={
+                  plugin.isEnabled === false
+                    ? "neutral"
+                    : "success"
+                }
+                size="sm"
+              >
+                {plugin.isEnabled === false
+                  ? "Disabled"
+                  : "Enabled"}
+              </Badge>
+            </div>
             <div className="mt-4 flex flex-wrap gap-3">
               <Button
                 appearance="outline"

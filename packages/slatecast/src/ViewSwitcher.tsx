@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "preact/hooks"
+import { ICON_PATHS, Icon } from "./Icon.tsx"
 import { getStagePoint } from "./stagePointer.ts"
 import { activeView, device, sendCommand } from "./state.ts"
 import { cancelViewSwipe } from "./viewSwipe.ts"
@@ -211,7 +212,7 @@ export const ViewSwitcher = () => {
                 aria-label="Close views"
                 onClick={() => setOpenEdge(null)}
               >
-                ×
+                <Icon path={ICON_PATHS.close} size="1em" />
               </button>
             </header>
             <div class="view-drawer-options">

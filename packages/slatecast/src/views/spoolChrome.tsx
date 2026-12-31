@@ -1,5 +1,6 @@
 import type { SpoolsData } from "@castkit/shared/viewData/types"
 import type { ComponentChildren } from "preact"
+import { ICON_PATHS, Icon } from "../Icon.tsx"
 import { formatGrams } from "./spoolFormat.ts"
 
 /**
@@ -51,22 +52,6 @@ export const ScaleStatus = ({
   </div>
 )
 
-/** An AMS box: a lid with three dividers. */
-const AmsIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <rect x="3" y="6" width="18" height="13" rx="2" />
-    <path d="M7 6v13M12 6v13M17 6v13M3 11h18" />
-  </svg>
-)
-
-/** A spool seen end-on: a rim and a hub. */
-const SpoolIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="9" />
-    <circle cx="12" cy="12" r="3" />
-  </svg>
-)
-
 /**
  * The pill that flips the view between the reader's screen and the AMS
  * overview. It names the OTHER side, the one a tap opens.
@@ -79,7 +64,14 @@ export const ViewToggle = ({
   onTap: () => void
 }) => (
   <button type="button" class="fss-toggle" onClick={onTap}>
-    {target === "ams" ? <AmsIcon /> : <SpoolIcon />}
+    <Icon
+      path={
+        target === "ams"
+          ? ICON_PATHS.layers
+          : ICON_PATHS.disc
+      }
+      size="1.125em"
+    />
     {target === "ams" ? "AMS" : "Spool"}
   </button>
 )
