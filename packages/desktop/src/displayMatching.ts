@@ -1,4 +1,4 @@
-import { nameDisplayPositions } from "@charcuterie/logic"
+import { nameDisplayPositions } from "@charcuterie/logic/core"
 
 /** A rectangle in Electron's device-independent pixels. */
 export type Rectangle = {

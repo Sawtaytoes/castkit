@@ -503,6 +503,9 @@ class BrowserTouchTests(unittest.IsolatedAsyncioTestCase):
             while not condition():
                 await asyncio.sleep(0.01)
 
+    # The once-a-second sample of an unchanged page has its own test below; here it
+    # would count as a capture whenever it fell inside the wait.
+    @patch("worker.IDLE_CAPTURE_SECONDS", 60)
     async def test_unchanged_page_is_not_recaptured_until_it_changes(self):
         session, sent = await self.start_capture_session("<p>Points</p>")
         # The document's own navigation event forces one more frame, late on a

@@ -649,11 +649,13 @@ try {
         .find((candidate) =>
           candidate.url().includes("settings/index.html"),
         )
-      await settingsPage
-        .getByRole("button", {
-          name: "Open Test (/screen/test)",
-        })
-        .waitFor()
+      // The windows above opened it, so it is listed first, and in its own
+      // group too.
+      const openTest = settingsPage.getByRole("button", {
+        name: "Open Test (/screen/test)",
+      })
+      await openTest.first().waitFor()
+      assert.equal(await openTest.count(), 2)
       await settingsPage.screenshot({
         path: join(
           screenshotDirectory,
