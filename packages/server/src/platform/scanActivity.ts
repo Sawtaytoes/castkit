@@ -7,6 +7,7 @@ import {
   getScanWindow,
   readScanSeconds,
 } from "@castkit/sdk/kidsPointsScan"
+import { getActiveScoreboard } from "@castkit/sdk/scoreboard"
 import {
   getServerFreshnessDeadlines,
   readServerThresholds,
@@ -103,6 +104,20 @@ export const createScanActivity = ({
       scheduleDeadlines({
         id: snapshot.id,
         deadlines: boundaries,
+      })
+      return
+    }
+    if (snapshot.type === "scoreboard.v1") {
+      clear(snapshot.id)
+      const game = getActiveScoreboard({
+        data: snapshot.data as
+          | ContractData["scoreboard.v1"]
+          | null,
+        now: now(),
+      })
+      scheduleDeadlines({
+        id: snapshot.id,
+        deadlines: game ? [game.expiresAtMs] : [],
       })
       return
     }

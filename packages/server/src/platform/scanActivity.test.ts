@@ -336,3 +336,39 @@ test("servers.v1 ignores overflowing thresholds and re-arms deadlines beyond MAX
   expect(onExpire).toHaveBeenCalledTimes(1)
   activity.dispose()
 })
+
+test("a scoreboard is checked again at its end time, and a later end time replaces the earlier one", () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(1_000_000)
+  const onExpire = vi.fn()
+  const activity = createScanActivity({
+    getViews: () => [],
+    onExpire,
+  })
+  const game = (expiresAtMs: number): ChannelSnapshot => ({
+    id: "game",
+    type: "scoreboard.v1",
+    status: "ready",
+    data: {
+      isActive: true,
+      expiresAtMs,
+      title: "Lantern Derby",
+      players: [],
+    },
+  })
+  activity.observe(game(1_010_000))
+  vi.advanceTimersByTime(5000)
+  activity.observe(game(1_020_000))
+  vi.advanceTimersByTime(14_000)
+  expect(onExpire).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1100)
+  expect(onExpire).toHaveBeenCalledTimes(1)
+  activity.observe(game(1_030_000))
+  activity.observe({
+    ...game(0),
+    data: { isActive: false },
+  })
+  vi.advanceTimersByTime(60_000)
+  expect(onExpire).toHaveBeenCalledTimes(1)
+  activity.dispose()
+})

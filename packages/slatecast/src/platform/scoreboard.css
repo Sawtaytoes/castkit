@@ -1,0 +1,208 @@
+/* Every size is in em: the view sets one text size from its own box. */
+.scoreboard {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  padding: 0.6em;
+  overflow: hidden;
+  line-height: 1.15;
+  color: var(--fg);
+}
+.scoreboard-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6em;
+}
+.scoreboard-header h2 {
+  font-size: 1em;
+  font-weight: 700;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scoreboard-header p {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--color-content-secondary);
+}
+.scoreboard-result {
+  padding: 0.25em 0.5em;
+  border-radius: 0.4em;
+  font-size: 1.4em;
+  font-weight: 700;
+  text-align: center;
+  background: var(--color-intent-success-surface);
+  color: var(--color-intent-success-content);
+}
+.scoreboard-body {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+}
+.scoreboard[data-side-by-side="true"] .scoreboard-body {
+  flex-direction: row;
+}
+.scoreboard-scores {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+}
+.scoreboard-players {
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+  list-style: none;
+}
+.scoreboard-player {
+  min-inline-size: 0;
+  max-block-size: 5em;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding-inline: 0.55em;
+  overflow: hidden;
+  font-weight: 600;
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-inline-start: 0.4em solid var(--scoreboard-color);
+  border-radius: 0.5em;
+}
+.scoreboard-player[data-turn="true"] {
+  border-block-color: var(--accent);
+  border-inline-end-color: var(--accent);
+}
+.scoreboard-player[data-winner="true"] {
+  background: var(--color-intent-success-surface);
+}
+.scoreboard-more {
+  align-self: center;
+  text-align: center;
+  color: var(--color-content-secondary);
+}
+.scoreboard-place {
+  color: var(--color-content-secondary);
+}
+.scoreboard-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.1em;
+}
+.scoreboard-name small {
+  margin-inline-start: 0.6em;
+  font-size: 0.62em;
+  color: var(--color-content-secondary);
+}
+.scoreboard-value {
+  flex-shrink: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+}
+.scoreboard-value strong {
+  font-size: 1.45em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.scoreboard-value strong span {
+  color: var(--color-intent-warning-content);
+}
+.scoreboard-value small {
+  font-size: 0.72em;
+  color: var(--color-content-secondary);
+}
+.scoreboard-race {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(
+      var(--scoreboard-racers-per-row),
+      minmax(0, 1fr)
+    );
+  gap: 0.3em;
+  list-style: none;
+}
+.scoreboard-race li {
+  min-inline-size: 0;
+  padding: 0.3em 0.2em;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  border-radius: 0.4em;
+  background: var(--scoreboard-tint);
+  color: var(--scoreboard-ink);
+}
+.scoreboard-race li[data-out="true"] {
+  opacity: 0.6;
+}
+.scoreboard-race small {
+  display: block;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--color-content-secondary);
+}
+.scoreboard-side {
+  flex: 0.8;
+  min-inline-size: 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+}
+.scoreboard-side .scoreboard-race {
+  flex: 1;
+  min-block-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(
+      var(--scoreboard-racers),
+      minmax(0, 1fr)
+    );
+  gap: 6px;
+}
+.scoreboard-side .scoreboard-race li {
+  max-block-size: 3em;
+  min-block-size: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0 0.7em;
+  text-align: start;
+}
+.scoreboard-side .scoreboard-race small {
+  inline-size: 2.2em;
+}
+.scoreboard-notice {
+  flex-shrink: 0;
+  padding: 0.45em 0.6em;
+  border: 2px solid var(--accent);
+  border-radius: 0.5em;
+  font-weight: 600;
+  background: var(--color-intent-accent-surface);
+}
+.scoreboard-notice small {
+  display: block;
+  margin-block-end: 0.15em;
+  font-size: 0.75em;
+  color: var(--color-intent-accent-content);
+}
+.scoreboard-notice[data-kind="check"] {
+  border-color: var(--color-intent-warning-solid);
+  background: var(--color-intent-warning-surface);
+}
+.scoreboard-notice[data-kind="check"] small {
+  color: var(--color-intent-warning-content);
+}

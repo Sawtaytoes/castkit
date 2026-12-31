@@ -23,6 +23,8 @@ const DEFAULT_STALE_AFTER_SECONDS: Record<string, number> =
     "points-history.v1": 0,
     "announcements.v1": 0,
     "camera-alert.v1": 0,
+    // Every message carries its own end time.
+    "scoreboard.v1": 0,
   }
 
 /** Validates every update and fans out source-independent channel snapshots. */

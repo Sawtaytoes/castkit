@@ -9,6 +9,7 @@ import {
   getRunningKids,
   readScanSeconds,
 } from "@castkit/sdk/kidsPointsScan"
+import { getActiveScoreboard } from "@castkit/sdk/scoreboard"
 import {
   getTemporaryViewSeconds,
   type RepaintGrade,
@@ -75,6 +76,19 @@ const getPanelTimeState = ({
 }): PanelTimeState => {
   if (panel.specId === "recipe")
     return { isTimeDriven: false }
+  // The end time only decides whether the score is there at all.
+  if (panel.specId === "scoreboard")
+    return {
+      isTimeDriven: false,
+      state: Boolean(
+        getActiveScoreboard({
+          data: readPanelData<
+            ContractData["scoreboard.v1"]
+          >({ panel, channels }),
+          now,
+        }),
+      ),
+    }
   if (panel.specId === "kids-points") {
     // The totals list draws names and today's points only: no timer, no
     // scan banner. It is checked after the compact summary in the view.

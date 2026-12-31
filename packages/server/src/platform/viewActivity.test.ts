@@ -593,3 +593,28 @@ test("a servers channel is active only when a host has an attention issue", () =
     }),
   ).toEqual({ servers: true })
 })
+
+test("a scoreboard is active while a game is played, until its end time", () => {
+  const game = {
+    isActive: true,
+    expiresAtMs: Date.now() + 60_000,
+    title: "Lantern Derby",
+    players: [],
+  }
+  expect(
+    isChannelActive(channel("scoreboard.v1", game)),
+  ).toBe(true)
+  expect(
+    isChannelActive(
+      channel("scoreboard.v1", {
+        ...game,
+        expiresAtMs: Date.now() - 1,
+      }),
+    ),
+  ).toBe(false)
+  expect(
+    isChannelActive(
+      channel("scoreboard.v1", { isActive: false }),
+    ),
+  ).toBe(false)
+})

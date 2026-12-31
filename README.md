@@ -81,6 +81,8 @@ server during development.
   waveform seek bar, synced lyrics, and speaker sync
 - [Filament Spool Scale](docs/filament-spool-scale-view.md) — the spool on the
   scale, its one-tap weight save, every AMS slot, and a three-tap assign
+- [Scoreboard](docs/scoreboard-view.md) — the score of a game that people play
+  now, with the order of a race and notices, on a `scoreboard.v1` channel
 
 **Reference**
 

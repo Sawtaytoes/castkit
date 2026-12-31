@@ -8,6 +8,10 @@ import {
   test,
   vi,
 } from "vitest"
+import {
+  type BrowserDeviceConfig,
+  parseDeviceDefinition,
+} from "../config/env.ts"
 import { createDeviceOverrides } from "./deviceOverrides.ts"
 import {
   createPlatform,
@@ -212,6 +216,13 @@ const createFixture = async () => {
       imageDevice({ id: "desk", repaint: "slow" }),
       imageDevice({ id: "quick", repaint: "fast" }),
       imageDevice({ id: "mantle", repaint: "super-slow" }),
+    ],
+    browserDevices: [
+      parseDeviceDefinition({
+        ...imageDevice({ id: "color", repaint: "instant" }),
+        renderer: "browser",
+        color: "full",
+      }) as BrowserDeviceConfig,
     ],
   })
   runtimes.add(platform)
@@ -896,4 +907,97 @@ test("room timers select fast displays, respect manual overrides, and return whe
     data: { entities: [] },
   })
   expect(platform.getDeviceTarget("quick")).toBeUndefined()
+})
+
+test("a game takes every fast color display from its screen, below a temporary view, and gives it back", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] })
+  try {
+    const { platform } = await createFixture()
+    platform.store.update((previous) => ({
+      ...previous,
+      deviceScreens: {
+        ...previous.deviceScreens,
+        color: "desk-screen",
+      },
+      views: [
+        ...previous.views,
+        {
+          ...pointsView,
+          id: "game",
+          panels: [
+            {
+              id: "score",
+              specId: "scoreboard",
+              bindings: { data: "game" },
+              settings: { automaticDeviceIds: "all" },
+            },
+          ],
+        },
+      ],
+    }))
+    platform.hub.configure([
+      {
+        id: "game",
+        name: "Game",
+        type: "scoreboard.v1",
+        sourceId: "test",
+        settings: {},
+      },
+    ])
+    const deskScreen = { kind: "screen", id: "desk-screen" }
+    const gameView = { kind: "view", id: "game" }
+    const expectTarget = (id: string) =>
+      expect(platform.getDeviceTarget(id))
+    const publishGame = () =>
+      platform.hub.publish({
+        channelId: "game",
+        data: {
+          isActive: true,
+          expiresAtMs: Date.now() + 60_000,
+          title: "Lantern Derby",
+          players: [],
+        },
+      })
+    expectTarget("color").toEqual(deskScreen)
+    publishGame()
+    expectTarget("color").toEqual(gameView)
+    // Slow and reduced-ink displays keep what they had.
+    expectTarget("desk").toEqual(deskScreen)
+    expectTarget("quick").toBeUndefined()
+    expectTarget("mantle").toBeUndefined()
+
+    platform.showOnDevice({
+      deviceId: "color",
+      viewId: "points",
+      durationSeconds: 30,
+      priority: 1,
+    })
+    expectTarget("color").toEqual({
+      kind: "view",
+      id: "points",
+    })
+    platform.deviceOverrides.clear({
+      deviceId: "color",
+      viewId: "points",
+    })
+    expectTarget("color").toEqual(gameView)
+
+    platform.viewHolds.touch("color")
+    expectTarget("color").toEqual(deskScreen)
+    platform.viewHolds.release("color")
+    expectTarget("color").toEqual(gameView)
+
+    platform.hub.publish({
+      channelId: "game",
+      data: { isActive: false },
+    })
+    expectTarget("color").toEqual(deskScreen)
+    publishGame()
+    expectTarget("color").toEqual(gameView)
+    // The producer stopped without a last message.
+    vi.setSystemTime(Date.now() + 60_000)
+    expectTarget("color").toEqual(deskScreen)
+  } finally {
+    vi.useRealTimers()
+  }
 })

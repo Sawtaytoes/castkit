@@ -29,6 +29,7 @@ export const CONTRACT_TYPES = [
   "announcements.v1",
   "camera-alert.v1",
   "servers.v1",
+  "scoreboard.v1",
 ] as const
 /** An independently configured provider; secrets never belong in this DTO. */
 export type SourceDefinition = {
@@ -652,6 +653,61 @@ const cameraAlert = z.object({
     .optional(),
   expiresAtMs: finiteNumber.optional(),
 })
+/** One of the ten numbered categorical colors that every theme draws. */
+const categoricalColor = z.number().int().min(1).max(10)
+const scoreboardText = z.string().max(120)
+const scoreboardPlayer = z.object({
+  id: z.string().min(1).max(200),
+  name: scoreboardText,
+  /** 1 for the first. Null when nobody can tell who is ahead. */
+  place: z.number().int().positive().nullable().optional(),
+  /** What the player has, such as "31" or "2". The producer formats it. */
+  value: z.string().max(24),
+  /** What the value is, such as "of 3 goals". Leave it out for points. */
+  label: z.string().max(40).optional(),
+  isUnsure: z.boolean().optional(),
+  isTurn: z.boolean().optional(),
+  isWinner: z.boolean().optional(),
+  color: categoricalColor.optional(),
+})
+const scoreboardRacer = z.object({
+  id: z.string().min(1).max(200),
+  name: scoreboardText,
+  /** The place at the end of a race. Null while it runs. */
+  place: z.number().int().positive().nullable().optional(),
+  isUnsure: z.boolean().optional(),
+  isOut: z.boolean().optional(),
+  color: categoricalColor.optional(),
+})
+const scoreboardNotice = z.object({
+  id: z.string().min(1).max(200),
+  /** `says` holds words for a short time; `check` stays until settled. */
+  kind: z.enum(["says", "check"]),
+  text: z.string().max(600),
+})
+/**
+ * The score of a game that people play now, from any producer. Nothing may
+ * show it after `expiresAtMs`, so a producer that stopped cannot hold a
+ * display; a game that goes on sends its score again before then.
+ */
+const scoreboard = z.discriminatedUnion("isActive", [
+  z.object({
+    isActive: z.literal(false),
+    expiresAtMs: finiteNumber.optional(),
+  }),
+  z.object({
+    isActive: z.literal(true),
+    expiresAtMs: finiteNumber,
+    title: scoreboardText,
+    subtitle: scoreboardText.optional(),
+    players: z.array(scoreboardPlayer).max(24),
+    /** Racers from first to last, for a game with a track. */
+    order: z.array(scoreboardRacer).max(24).optional(),
+    /** Who won, such as "Amber wins". */
+    result: scoreboardText.optional(),
+    notices: z.array(scoreboardNotice).max(8).optional(),
+  }),
+])
 const serverCoreThread = z.object({
   primaryPercent: finiteNumber.min(0).max(100),
   secondaryPercent: finiteNumber
@@ -775,6 +831,7 @@ export const builtinContractSchemas = {
   "music-player.v1": musicPlayer,
   "announcements.v1": announcements,
   "camera-alert.v1": cameraAlert,
+  "scoreboard.v1": scoreboard,
   "now-playing.v1": nowPlaying,
   "queue.v1": z.object({
     items: z.array(

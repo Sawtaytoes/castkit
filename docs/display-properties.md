@@ -103,6 +103,16 @@ it.
   full. On a slower grade each card stays full, as for a timer with no known
   duration, and the Undo card shows only Cancelled and its Undo button, without
   the "Gone in N seconds" countdown or its draining bar.
+- **Which displays a view takes by itself.** Room timers and the Scoreboard
+  take only displays whose effective grade is `instant` or `fast`. The value
+  `all` also asks for `color: full`, so no ePaper panel follows a score. See
+  [a view that shows by itself](display-platform.md#a-view-that-shows-by-itself).
+- **Whether a person can leave a game.** `hasTouch` is what lets a swipe hold
+  a display for 30 seconds. A display without touch leaves a game only through
+  a command or its "View hold" switch.
+- **What the Scoreboard leaves out.** A `slow` panel shows no words of the
+  referee (they last about 20 seconds), and a `super-slow` panel also marks no
+  turn.
 - **How long a temporary view stays, and whether it is allowed.** A view
   sent to a display for a while lasts at least ten repaints: thirty seconds on
   a `slow` panel. A `super-slow` panel refuses one. See
