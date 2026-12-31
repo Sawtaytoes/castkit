@@ -38,7 +38,9 @@ version, tagged `desktop-v<version>`.
 
 The app runs from the notification area (system tray; the menu bar on macOS).
 On Windows and Linux, click its icon to open the settings window, and
-right-click it for the tray menu. On macOS a click opens the menu.
+right-click it for the tray menu. Some Linux trays, such as GNOME's, open the
+menu on a left click instead; choose **Server and settings…** there. On macOS a
+click opens the menu.
 Closing every window does not quit it; use **Quit CastKit** in the tray menu.
 On Linux the tray icon needs a desktop with a system tray: GNOME shows one only
 with the AppIndicator extension, which Ubuntu turns on by default. Without a

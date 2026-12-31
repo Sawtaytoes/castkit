@@ -8,7 +8,7 @@ Superseded by: None
 
 ## Decision
 
-1. **On Windows and Linux, a left click on the tray icon opens the settings window**, the same window as **Server and settings…**. A double click does the same. If the window is already open or minimized, it comes forward.
+1. **On Windows and Linux, a left click on the tray icon opens the settings window**, the same window as **Server and settings…**. A double click does the same. If the window is already open or minimized, it comes forward. A Linux tray that opens the menu on a left click, such as GNOME's AppIndicator, keeps doing so: the app never receives that click.
 2. **The tray menu opens on a right click.**
 3. **macOS keeps the menu on a click.** That is what a menu bar icon does there.
 
