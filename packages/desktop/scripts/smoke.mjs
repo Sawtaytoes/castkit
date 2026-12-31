@@ -767,6 +767,26 @@ try {
         (await readSettingsBounds()).bounds,
         left,
       )
+      // At this small size the page scrolls. The map once covered the
+      // fullscreen choice under it instead.
+      const reopenedPage = app
+        .windows()
+        .find((candidate) =>
+          candidate.url().includes("settings/index.html"),
+        )
+      const isMapClear = await reopenedPage.evaluate(() => {
+        const map = document.querySelector(
+          ".settings-options [role=radiogroup]",
+        )
+        const fullscreen = document.querySelector(
+          ".settings-options input[type=checkbox], .settings-options [role=checkbox]",
+        )
+        return (
+          map.getBoundingClientRect().bottom <=
+          fullscreen.getBoundingClientRect().top
+        )
+      })
+      assert.ok(isMapClear)
     },
   )
 

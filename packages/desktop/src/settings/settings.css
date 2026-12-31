@@ -52,8 +52,15 @@ body,
   font-weight: 600;
 }
 
+/* The map sets this panel's height. It must not shrink, or the map covers
+   the choices under it. */
 .settings-options {
   grid-area: options;
+  min-block-size: auto;
+}
+
+.settings-options > * {
+  flex-shrink: 0;
 }
 
 /* The map follows the monitors' own arrangement, so a tall arrangement in a
@@ -114,7 +121,13 @@ body,
   /* A window too short for every panel scrolls as a page, so no panel
      covers the one under it. */
   .settings-app {
-    block-size: max(100dvh, 48rem);
+    min-block-size: max(100dvh, 48rem);
+  }
+  /* These two take the height that is left and scroll inside. Without
+     size containment their full lists would set the page's height. */
+  .settings-pages,
+  .settings-windows {
+    contain: size;
   }
   .settings-columns {
     flex: 1;
@@ -142,7 +155,7 @@ body,
   .settings-app:has(
     .settings-player [aria-expanded="true"]
   ) {
-    block-size: max(100dvh, 51rem);
+    min-block-size: max(100dvh, 51rem);
   }
   .settings-player {
     max-block-size: max(45dvh, 22.25rem);
