@@ -39,10 +39,12 @@ test.each([
   )
   await document.fonts.ready
   await waitFor(() => {
+    const tiles = Array.from(
+      document.querySelectorAll(".printer-tile"),
+    )
     if (
-      !document.querySelector(
-        ".printer-card[data-orientation]",
-      )
+      tiles.length !== 2 ||
+      tiles.some((tile) => tile.clientHeight === 0)
     )
       throw new Error("Layout not measured")
   })
