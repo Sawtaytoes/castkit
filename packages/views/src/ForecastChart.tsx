@@ -5,6 +5,7 @@ import {
   type ChartPoint,
   type ClockAgendaForecastHour,
   estimateChanceLabelWidth,
+  getCurveTopBetween,
   PRECIPITATION_KIND_MARK,
   RAIN_CHANCE_SHOWN_FROM,
   selectForecastLabelIndices,
@@ -16,6 +17,12 @@ import { WeatherMark } from "./WeatherMark.tsx"
 
 /** Clear space between the curve and the label over it, in px. */
 const TEMPERATURE_LABEL_GAP = 8
+
+/**
+ * Clear space between a label and the line that rises beside its dot, in px:
+ * half of the line's own thickness, and 2 px of paper.
+ */
+const CURVE_CLEARANCE_BESIDE_DOT = 4
 
 /** The part of a chart's height the precipitation bars take. */
 const RAIN_TRACK_SHARE = 0.27
@@ -222,12 +229,12 @@ export const ForecastChart = ({
   // On a steep curve a centered label would sit on the line, so it slides
   // toward the side where the curve falls away. It stops at the chart's edge
   // and before the next label. In a dip the curve rises on both sides, so the
-  // label stays over its dot. A label that cannot slide clear gets a paper box
-  // over the line; the others need none, and it would nick a gentle curve.
+  // label stays over its dot. A label with the line still under it rises until
+  // it is over the highest part of that line, so nothing covers the line.
   const placeTemperatureLabel = (index: number) => {
     const point = chartPoints[index]
     if (!point) {
-      return { center: 0, isOverCurve: false }
+      return { center: 0, bottom: 0 }
     }
     const labelHalfWidth =
       getTemperatureLabelWidth(hours[index]) / 2
@@ -264,11 +271,19 @@ export const ForecastChart = ({
         point.coordinateX + slide,
       ),
     )
+    const curveTop = getCurveTopBetween({
+      points: chartPoints,
+      left: center - labelHalfWidth,
+      right: center + labelHalfWidth,
+      isOvershootLimited: isLabelKeptOffCurve,
+    })
     return {
       center,
-      isOverCurve:
-        isInDip ||
-        center !== point.coordinateX + wantedSlide,
+      bottom: Math.min(
+        point.coordinateY - TEMPERATURE_LABEL_GAP,
+        (curveTop ?? point.coordinateY) -
+          CURVE_CLEARANCE_BESIDE_DOT,
+      ),
     }
   }
 
@@ -404,11 +419,12 @@ export const ForecastChart = ({
         const temperatureLabelWidth = isLabelKeptOffCurve
           ? getTemperatureLabelWidth(hour)
           : labelBoxWidth
-        const { center, isOverCurve } = isLabelKeptOffCurve
+        const { center, bottom } = isLabelKeptOffCurve
           ? placeTemperatureLabel(index)
           : {
               center: point.coordinateX,
-              isOverCurve: false,
+              bottom:
+                point.coordinateY - TEMPERATURE_LABEL_GAP,
             }
         const rainProbability =
           hour.precipitationProbability ?? 0
@@ -432,15 +448,10 @@ export const ForecastChart = ({
                 left: center - temperatureLabelWidth / 2,
                 top: Math.max(
                   0,
-                  point.coordinateY -
-                    temperatureFontSize -
-                    TEMPERATURE_LABEL_GAP,
+                  bottom - temperatureFontSize,
                 ),
                 width: temperatureLabelWidth,
                 justifyContent: "center",
-                ...(isOverCurve
-                  ? { backgroundColor: tones.paper }
-                  : {}),
               }}
             >
               {hour.temperatureText}

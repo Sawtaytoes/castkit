@@ -1,6 +1,9 @@
 import { isValidElement, type ReactNode } from "react"
 import { describe, expect, test } from "vitest"
-import { buildSmoothLinePath } from "./clockAgendaForecast.ts"
+import {
+  buildSmoothLinePath,
+  getCurveTopBetween,
+} from "./clockAgendaForecast.ts"
 import {
   ForecastChart,
   getMinimumForecastChartHeight,
@@ -121,31 +124,90 @@ describe("ForecastChart labels kept off the curve", () => {
     expect(
       (middle.left + middle.right) / 2,
     ).toBeGreaterThan(Number(dots[2]?.props.cx))
-    // It slid clear, so nothing has to cover the line.
-    expect(
-      elements.find(({ props }) => props.children === "40°")
-        ?.props.style?.backgroundColor,
-    ).toBeUndefined()
   })
 
-  test("a label in a dip stays over its dot", () => {
+  test.each([
+    {
+      name: "the dip that cut the line on the glass",
+      temperatures: [
+        43, 43, 42, 42, 41, 42, 44, 48, 51, 53, 55, 56, 56,
+        56, 54,
+      ],
+    },
+    {
+      name: "a deep dip",
+      temperatures: [40, 40, 0, 40, 40],
+    },
+    {
+      name: "a dip in a short chart",
+      temperatures: [40, 40, 0, 40, 40],
+      height: 99,
+    },
+    {
+      name: "a steep curve whose labels have no room to slide",
+      temperatures: [100, 32, 100, 32, 100],
+      width: 200,
+    },
+  ])("$name: no label touches or covers the line", ({
+    temperatures,
+    width = 436,
+    height = 374,
+  }) => {
+    const elements = drawChart({
+      temperatures,
+      width,
+      height,
+    })
+    const labels = elements.filter(
+      ({ props }) =>
+        typeof props.children === "string" &&
+        props.children.endsWith("°"),
+    )
+    // Redraw the line from every hour's point, since only some have a dot.
+    const numbers = (
+      String(
+        elements.find(
+          ({ type, props }) =>
+            type === "path" && props.fill === "none",
+        )?.props.d,
+      ).match(/-?\d+\.\d+/g) ?? []
+    ).map(Number)
+    const points = temperatures.map((_, index) => ({
+      coordinateX: numbers[index * 6] ?? 0,
+      coordinateY: numbers[index * 6 + 1] ?? 0,
+    }))
+    expect(labels.length).toBeGreaterThan(1)
+    labels.forEach(({ props }) => {
+      const left = Number(props.style?.left)
+      const top = Number(props.style?.top)
+      const curveTop = getCurveTopBetween({
+        points,
+        left,
+        right: left + Number(props.style?.width),
+        isOvershootLimited: true,
+      })
+      // The line is 4 px thick, so 2 px of it is over its own path.
+      expect(
+        top + FONT_SIZES.temperatureFontSize,
+      ).toBeLessThanOrEqual((curveTop ?? 0) - 2)
+      expect(top).toBeGreaterThanOrEqual(0)
+      expect(props.style?.backgroundColor).toBeUndefined()
+    })
+  })
+
+  test("a label in a dip stays centered over its dot", () => {
     const elements = drawChart({
       temperatures: [40, 40, 0, 40, 40],
     })
-    const label = elements.find(
+    const style = elements.find(
       ({ props }) => props.children === "0°",
-    )
-    const lowestDot = Math.max(
-      ...elements
-        .filter(({ type }) => type === "circle")
-        .map(({ props }) => Number(props.cy)),
+    )?.props.style
+    const dots = elements.filter(
+      ({ type }) => type === "circle",
     )
     expect(
-      lowestDot - Number(label?.props.style?.top),
-    ).toBeCloseTo(24 + 8)
-    expect(label?.props.style?.backgroundColor).toBe(
-      "#FFFFFF",
-    )
+      Number(style?.left) + Number(style?.width) / 2,
+    ).toBeCloseTo(Number(dots[2]?.props.cx))
   })
 })
 
