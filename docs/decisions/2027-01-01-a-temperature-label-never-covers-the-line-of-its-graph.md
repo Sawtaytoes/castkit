@@ -16,6 +16,8 @@ at least 4 px from the middle of the line on every side.
 - If the label would have to rise more than its own height, and the line does not fall on
   either side of its dot, it goes under the dot instead. The curve gives up a little height
   for it. This is for a deep dip, and for the bottom of a sudden drop.
+- The first and last hours, a label wider than the space for it, and a chart too short to
+  give up the height keep the label over the dot, clear of the line, at any distance.
 
 Landscape graphs are unchanged.
 
