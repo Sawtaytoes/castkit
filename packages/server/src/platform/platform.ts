@@ -28,6 +28,7 @@ import { createPluginRuntime } from "./pluginRuntime.ts"
 import type { createPluginPackageManager } from "./plugins/pluginPackages.ts"
 import { createScanActivity } from "./scanActivity.ts"
 import { createScreenController } from "./screenController.ts"
+import { createServerAcknowledgements } from "./serverAcknowledgements.ts"
 import { createSourceRuntime } from "./sourceRuntime.ts"
 import { validateDeviceViewOverrides } from "./validateDeviceViewOverrides.ts"
 import { createViewHolds } from "./viewHolds.ts"
@@ -57,6 +58,13 @@ export const createPlatform = async ({
   browserDevices?: readonly BrowserDeviceConfig[]
 }) => {
   const store = createPlatformStore({ file })
+  const serverAcknowledgements =
+    createServerAcknowledgements({
+      file: file
+        ? `${file}.server-acknowledgements.json`
+        : undefined,
+      onChanged: () => notify(),
+    })
   const getViewForDevice = ({
     view,
     deviceId,
@@ -64,14 +72,16 @@ export const createPlatform = async ({
     view: ViewDefinition
     deviceId?: string
   }) =>
-    resolveDeviceView({
-      view,
-      overrides: deviceId
-        ? [...devices, ...browserDevices].find(
-            (device) => device.id === deviceId,
-          )?.viewOverrides
-        : undefined,
-    })
+    serverAcknowledgements.apply(
+      resolveDeviceView({
+        view,
+        overrides: deviceId
+          ? [...devices, ...browserDevices].find(
+              (device) => device.id === deviceId,
+            )?.viewOverrides
+          : undefined,
+      }),
+    )
   const getConfiguredViews = () =>
     store.get().views.concat(
       [...devices, ...browserDevices].flatMap((device) =>
@@ -151,6 +161,7 @@ export const createPlatform = async ({
     onExpire: () => notify(),
   })
   hub.subscribe(scanActivity.observe)
+  hub.subscribe(serverAcknowledgements.observe)
   const renderKey = randomBytes(32).toString("hex")
   const access = createPlatformAccess({
     store,
@@ -859,6 +870,7 @@ export const createPlatform = async ({
     catalog,
     hub,
     pausedMusic,
+    serverAcknowledgements,
     access,
     screens,
     runtime,

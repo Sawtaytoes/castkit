@@ -424,3 +424,83 @@ test.each([
     fitHeights(prioritizeUsage).slice(0, printerCount),
   )
 })
+
+const fitted = (
+  key: string,
+  getContentHeight: (width: number) => number,
+): CompositionItem => ({
+  key,
+  priority: 1,
+  isPrinter: false,
+  minimumWidth: 240,
+  minimumHeight: 0,
+  getContentHeight,
+})
+
+test("panels that know their height stack at full width, each with the height it needs", () => {
+  const layout = choose(
+    [
+      fitted("alerts", () => 200),
+      fitted("accounts", () => 100),
+      fitted("gpus", () => 100),
+    ],
+    996,
+    464,
+  )
+  expect(layout?.style.gridTemplateColumns).not.toContain(
+    " minmax",
+  )
+  const [alerts = 0, accounts, gpus] = String(
+    layout?.style.gridTemplateRows,
+  )
+    .matchAll(/([\d.]+)fr/g)
+    .map((match) => Number(match[1]))
+  expect(alerts).toBeCloseTo(220)
+  expect(accounts).toBeCloseTo(110)
+  expect(gpus).toBeCloseTo(110)
+})
+
+test("panels move side by side when full-width rows would not fit", () => {
+  const layout = choose(
+    ["alerts", "accounts", "gpus"].map((key) =>
+      fitted(key, () => 300),
+    ),
+    996,
+    464,
+  )
+  expect(
+    new Set(
+      Object.values(layout?.cells ?? {}).map(
+        ({ gridRow }) => gridRow,
+      ),
+    ).size,
+  ).toBe(1)
+})
+
+test("one panel can stand beside two cameras while the others share the row below", () => {
+  const layout = choose(
+    [
+      printer("one"),
+      printer("two"),
+      fitted("alerts", () => 170),
+      fitted("accounts", () => 150),
+      fitted("gpus", () => 150),
+    ],
+    996,
+    464,
+  )
+  const rowOf = (key: string) => layout?.cells[key]?.gridRow
+  expect(rowOf("one")).toBe(rowOf("two"))
+  const supporting = ["alerts", "accounts", "gpus"]
+  expect(
+    supporting.filter((key) => rowOf(key) === rowOf("one")),
+  ).toHaveLength(1)
+  expect(
+    new Set(
+      Object.values(layout?.cells ?? {}).map(
+        ({ gridRow, gridColumn }) =>
+          `${gridRow}:${gridColumn}`,
+      ),
+    ).size,
+  ).toBe(5)
+})

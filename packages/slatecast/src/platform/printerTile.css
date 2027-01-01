@@ -1,0 +1,140 @@
+.platform
+  .platform-layout
+  .platform-panel:has(.printer-tile) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.platform
+  .platform-layout
+  .platform-panel:has(.printer-tile[data-intent="danger"]) {
+  background: var(--color-intent-danger-surface);
+  border-color: var(--color-intent-danger-border);
+}
+
+.platform
+  .platform-layout
+  .platform-panel:has(
+    .printer-tile[data-intent="warning"]
+  ) {
+  background: var(--color-intent-warning-surface);
+  border-color: var(--color-intent-warning-border);
+}
+
+.platform-printers:has(.printer-tile) {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+}
+
+.printer-tile {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The camera fills the card. Its edges are cropped, never padded with black. */
+.printer-tile > .platform-printer-media {
+  flex: 1;
+  min-block-size: 0;
+  inline-size: 100%;
+  max-block-size: none;
+  margin: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.printer-tile
+  :is(
+    .platform-camera,
+    .platform-printer-image,
+    .platform-printer-media > *
+  ) {
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.printer-tile .platform-printer-image {
+  object-fit: cover;
+}
+
+.printer-tile-progress {
+  flex: none;
+  block-size: 4px;
+  background: var(--bg);
+}
+
+.printer-tile-progress i {
+  display: block;
+  block-size: 100%;
+  background: var(--accent-content);
+}
+
+.printer-tile[data-state="paused"]
+  .printer-tile-progress
+  i {
+  background: var(--color-intent-warning-solid);
+}
+
+.printer-tile-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  block-size: 64px;
+  padding: 0 8px 0 14px;
+}
+
+.printer-tile-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.printer-tile-text p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.printer-tile-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  font-size: 16px;
+  color: var(--fg-dim);
+}
+
+.printer-tile-numbers strong {
+  color: var(--fg);
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.printer-tile-title {
+  color: var(--fg-dim);
+  font-size: 14px;
+}
+
+.printer-tile[data-intent="danger"] .printer-tile-title {
+  color: var(--color-intent-danger-content);
+}
+
+.platform .printer-tile .printer-action {
+  flex: none;
+  inline-size: 48px;
+  block-size: 48px;
+  min-block-size: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}

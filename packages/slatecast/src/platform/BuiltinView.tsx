@@ -2,6 +2,7 @@ import type {
   ContractData,
   ViewPanel,
 } from "@castkit/sdk/contracts"
+import { ACKNOWLEDGE_SERVER_ISSUE } from "@castkit/sdk/serverHealth"
 import type { BrowserClockConfig } from "@castkit/shared/protocol/ws"
 import {
   WEATHER_CONDITION_CODES,
@@ -22,6 +23,7 @@ import { useCompositionVisibility } from "./CompositionVisibility.ts"
 import { DeferredCamerasView } from "./DeferredCamerasView.tsx"
 import { useDisplayProperties } from "./displayProperties.ts"
 import { EntitiesView } from "./EntitiesView.tsx"
+import { GpuWorkView } from "./GpuWorkView.tsx"
 import { IdleDashboard } from "./IdleDashboard.tsx"
 import { KidsPointsView } from "./KidsPointsView.tsx"
 import { PointsHistoryView } from "./PointsHistoryView.tsx"
@@ -387,6 +389,21 @@ export const BuiltinView = ({
         <ServersView
           data={data as ContractData["servers.v1"]}
           settings={panel.settings}
+          now={now}
+          onAcknowledge={
+            isControlEnabled
+              ? (key) =>
+                  void onAction(ACKNOWLEDGE_SERVER_ISSUE, {
+                    key,
+                  })
+              : undefined
+          }
+        />
+      )
+    case "gpu-work":
+      return (
+        <GpuWorkView
+          data={data as ContractData["servers.v1"]}
           now={now}
         />
       )

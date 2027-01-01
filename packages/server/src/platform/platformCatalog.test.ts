@@ -290,6 +290,16 @@ test("the servers view specification binds servers.v1 and exposes editable thres
   )
 })
 
+test("the GPU work view reads the servers channel", () => {
+  expect(
+    createPlatformCatalog().getViewSpec("gpu-work"),
+  ).toMatchObject({
+    name: "GPU work",
+    inputs: [{ key: "data", type: "servers.v1" }],
+    renderers: ["browser"],
+  })
+})
+
 test("the scoreboard view binds scoreboard.v1 and can choose its displays by itself", () => {
   const spec =
     createPlatformCatalog().getViewSpec("scoreboard")

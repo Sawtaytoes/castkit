@@ -3,6 +3,7 @@ import { render, waitFor } from "@testing-library/preact"
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
 import cameraPicture from "../../../../assets/sample-photos/printer-camera-chamber.jpg"
+import { serverActivityFixture } from "./__fixtures__/serverActivity.ts"
 import {
   aiUsageFixture,
   compositionFixture,
@@ -91,13 +92,12 @@ test.each([
   await waitFor(() => {
     const cards = Array.from(
       document.querySelectorAll<HTMLElement>(
-        ".printer-card",
+        ".printer-tile",
       ),
     )
     expect(cards).toHaveLength(3)
     cards.forEach((card) => {
       const bounds = card.getBoundingClientRect()
-      expect(card.dataset.detailLevel).not.toBe("3")
       const media = defined(
         card.querySelector<HTMLElement>(
           ".platform-printer-media",
@@ -108,7 +108,7 @@ test.each([
       ).toBeGreaterThan(50)
       card
         .querySelectorAll<HTMLElement>(
-          ".printer-action, .printer-band",
+          ".printer-action, .printer-tile-progress",
         )
         .forEach((element) => {
           const content = element.getBoundingClientRect()
@@ -136,5 +136,56 @@ test.each([
           panel.clientWidth + 1,
         )
       })
+  })
+})
+
+test("cameras fill their cards to the edge when several printers share the display", async () => {
+  await page.viewport(1024, 600)
+  render(
+    <main class="platform">
+      <DisplayComposition
+        snapshot={serverActivityFixture({
+          nowMs: Date.now(),
+          printerCount: 3,
+        })}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>,
+  )
+  await waitFor(() => {
+    const tiles = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".printer-tile",
+      ),
+    )
+    expect(tiles).toHaveLength(3)
+    tiles.forEach((tile) => {
+      const panel = defined(
+        tile.closest<HTMLElement>(".platform-panel"),
+      ).getBoundingClientRect()
+      const image = defined(
+        tile.querySelector<HTMLElement>(
+          ".platform-printer-image",
+        ),
+      )
+      const bounds = image.getBoundingClientRect()
+      expect(getComputedStyle(image).objectFit).toBe(
+        "cover",
+      )
+      expect(panel.width - bounds.width).toBeLessThan(4)
+      expect(bounds.top - panel.top).toBeLessThan(4)
+    })
+    expect(
+      tiles.map(
+        (tile) =>
+          tile.querySelector(".printer-tile-title")
+            ?.textContent,
+      ),
+    ).toEqual([
+      "Back Cover and Clamps",
+      "Screen Frame",
+      "Stand",
+    ])
   })
 })

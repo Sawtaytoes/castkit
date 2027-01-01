@@ -3,6 +3,7 @@ import type {
   Decorator,
   StoryObj,
 } from "@storybook/preact-vite"
+import { serverActivityFixture } from "./__fixtures__/serverActivity.ts"
 import {
   createServersAttentionFixture,
   createServersHealthyFixture,
@@ -1048,6 +1049,35 @@ export const ServersActivityAlerts: Story = {
             },
           },
         }}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>
+  ),
+}
+/** An overloaded server and its GPU work: one line per task, with linked GPUs joined. */
+export const ServerOverloadAndGpuWork: Story = {
+  render: () => (
+    <main class="platform">
+      <DisplayComposition
+        snapshot={serverActivityFixture({
+          nowMs: Date.now(),
+        })}
+        isConnected
+        onAction={async () => undefined}
+      />
+    </main>
+  ),
+}
+/** Three cameras fill their cards above an overloaded server and its GPU work. */
+export const ServerActivityWithThreePrinters: Story = {
+  render: () => (
+    <main class="platform">
+      <DisplayComposition
+        snapshot={serverActivityFixture({
+          nowMs: Date.now(),
+          printerCount: 3,
+        })}
         isConnected
         onAction={async () => undefined}
       />

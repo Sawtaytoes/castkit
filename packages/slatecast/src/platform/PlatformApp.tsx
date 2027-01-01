@@ -51,6 +51,7 @@ import { useDisplay } from "./useDisplay.ts"
 import "./platform.css"
 import "./idleDashboard.css"
 import { DisplayLoading } from "./DisplayLoading.tsx"
+import { getPrinterTileTitles } from "./PrinterTile.tsx"
 import { ViewTabs } from "./ViewTabs.tsx"
 import { ViewTransition } from "./ViewTransition.tsx"
 
@@ -167,9 +168,15 @@ export const DisplayComposition = ({
       panel.specId === "printer-status" &&
       data
     ) {
-      return (
+      const { printers } =
         data as ContractData["printers.v1"]
-      ).printers.map((printer, index) => ({
+      // Two or more printers share the room, so each camera fills its card.
+      const isTile =
+        printers.length > 1 &&
+        panel.settings.isCompactFacts !== false &&
+        panel.settings.isCameraVisible !== false
+      const jobTitles = getPrinterTileTitles(printers)
+      return printers.map((printer, index) => ({
         key: `${snapshot.view.id}:${panel.id}:${printer.id}`,
         panel: {
           ...panel,
@@ -181,6 +188,8 @@ export const DisplayComposition = ({
             isPrinterSelectionEnabled: true,
             printerIds: [printer.id],
             printerIndex: index,
+            isTile,
+            tileTitle: jobTitles[index],
           },
         },
         data: {

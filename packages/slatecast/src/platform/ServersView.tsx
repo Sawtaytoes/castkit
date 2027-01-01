@@ -4,8 +4,8 @@ import {
   evaluateServers,
   getServiceMemoryPercent,
   hasMemoryServiceSplit,
+  readAcknowledgedServerIssues,
   readServerThresholds,
-  type ServerHealthIssue,
   type ServerHealthLevel,
   type ServerHealthThresholds,
   summarizeCoreThreads,
@@ -20,12 +20,13 @@ import { ICON_PATHS, Icon } from "../Icon.tsx"
 import { CompositionNavigation } from "./CompositionNavigation.ts"
 import { useCompositionVisibility } from "./CompositionVisibility.ts"
 import { useDisplayProperties } from "./displayProperties.ts"
+import { ServerAlertsPanel } from "./ServerAlertsPanel.tsx"
+import { ServerFocusView } from "./ServerFocusView.tsx"
 import "./serversView.css"
 
 type ServersData = ContractData["servers.v1"]
 type ServerHost = ServersData["hosts"][number]
 
-const MAX_COMPACT_ALERT_ROWS = 4
 const PRIMARY_WARM_THRESHOLD = 15
 const SECONDARY_WARM_THRESHOLD = 15
 
@@ -191,7 +192,7 @@ const StatusPill = ({
   )
 }
 
-const AlertLevelPill = ({
+const _AlertLevelPill = ({
   level,
 }: {
   level: "critical" | "warning" | "info"
@@ -342,730 +343,6 @@ const CoreLegend = () => (
     </span>
   </div>
 )
-
-const LoadHistoryChart = ({
-  host,
-  thresholds,
-}: {
-  host: ServerHost
-  thresholds: ServerHealthThresholds
-}) => {
-  const history = host.cpu?.loadHistory
-  if (!history || history.length < 2) {
-    return null
-  }
-  const hasSmt = host.hasSmt === true
-  const watchLine = thresholds.loadWatchPerCore
-  const attentionLine = hasSmt
-    ? thresholds.loadAttentionPerThread * 2
-    : thresholds.loadAttentionPerThread
-  const maxLoad = history.reduce(
-    (highest, point) =>
-      Math.max(highest, point.loadPerCore),
-    attentionLine + 0.5,
-  )
-  const yMaximum = Math.max(
-    attentionLine + 0.5,
-    Math.ceil(maxLoad * 2) / 2,
-  )
-  const width = 900
-  const height = 190
-  const left = 40
-  const right = 26
-  const top = 12
-  const bottom = 24
-  const xFor = (index: number) =>
-    left +
-    (index / (history.length - 1)) * (width - left - right)
-  const yFor = (value: number) =>
-    top + (1 - value / yMaximum) * (height - top - bottom)
-  const polylinePoints = history
-    .map(
-      (point, index) =>
-        `${xFor(index)},${yFor(point.loadPerCore)}`,
-    )
-    .join(" ")
-  const gridTicks = Array.from(
-    { length: Math.floor(yMaximum) + 1 },
-    (_, tick) => tick,
-  )
-  const labelIndices =
-    history.length <= 7
-      ? history.map((_, index) => index)
-      : Array.from(
-          new Set([
-            0,
-            Math.round((history.length - 1) * 0.25),
-            Math.round((history.length - 1) * 0.5),
-            Math.round((history.length - 1) * 0.75),
-            history.length - 1,
-          ]),
-        )
-  const formatThreshold = (value: number) => {
-    const rounded = Number(value.toFixed(2))
-    return Number.isInteger(rounded)
-      ? rounded.toFixed(1)
-      : String(rounded)
-  }
-  const attentionY = yFor(attentionLine)
-  const attentionLabelY = Math.max(top + 11, attentionY - 6)
-  const watchY = yFor(watchLine)
-  const watchLabelY =
-    watchY + 14 > height - bottom - 4
-      ? Math.max(top + 11, watchY - 6)
-      : watchY + 14
-  const isWatchLabelNearAttention =
-    Math.abs(watchLabelY - attentionLabelY) < 14
-  return (
-    <div class="servers-focus-panel">
-      <div class="servers-focus-panel-head">
-        <h4>CPU load per core</h4>
-        {host.cpu?.loadHistoryLabel ? (
-          <span>{host.cpu.loadHistoryLabel}</span>
-        ) : null}
-      </div>
-      <div class="servers-chart">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={`${host.name} CPU load per core history`}
-        >
-          {gridTicks.map((tick) => (
-            <g key={`tick-${tick}`}>
-              <line
-                x1={left}
-                x2={width - right}
-                y1={yFor(tick)}
-                y2={yFor(tick)}
-                stroke="var(--color-border-subtle)"
-              />
-              <text
-                x={left - 8}
-                y={yFor(tick) + 4}
-                fill="var(--fg-dim)"
-                font-size="11"
-                text-anchor="end"
-              >
-                {tick}
-              </text>
-            </g>
-          ))}
-          {watchLine > 0 && watchLine < attentionLine ? (
-            <>
-              <line
-                x1={left}
-                x2={width - right}
-                y1={watchY}
-                y2={watchY}
-                stroke="var(--color-intent-warning-solid)"
-                stroke-dasharray="5 4"
-                stroke-width="1.5"
-              />
-              <text
-                x={
-                  isWatchLabelNearAttention
-                    ? width - right - 8
-                    : left + 8
-                }
-                y={watchLabelY}
-                fill="var(--color-intent-warning-content)"
-                font-size="11"
-                text-anchor={
-                  isWatchLabelNearAttention
-                    ? "end"
-                    : "start"
-                }
-              >
-                {formatThreshold(watchLine)} per core: Watch
-              </text>
-            </>
-          ) : null}
-          <line
-            x1={left}
-            x2={width - right}
-            y1={attentionY}
-            y2={attentionY}
-            stroke="var(--color-intent-danger-solid)"
-            stroke-dasharray="5 4"
-            stroke-width="1.5"
-          />
-          <text
-            x={left + 8}
-            y={attentionLabelY}
-            fill="var(--color-intent-danger-content)"
-            font-size="11"
-          >
-            {hasSmt
-              ? `${formatThreshold(attentionLine)} per core = ${formatThreshold(thresholds.loadAttentionPerThread)} per thread: Attention`
-              : `${formatThreshold(attentionLine)} per core: Attention`}
-          </text>
-          <polyline
-            points={polylinePoints}
-            fill="none"
-            stroke="var(--accent)"
-            stroke-width="2"
-          />
-          {labelIndices.map((index) => (
-            <text
-              key={`time-${index}`}
-              x={xFor(index)}
-              y={height - 6}
-              fill="var(--fg-dim)"
-              font-size="11"
-              text-anchor="middle"
-            >
-              {history[index]?.time}
-            </text>
-          ))}
-        </svg>
-      </div>
-    </div>
-  )
-}
-
-const HostFocusView = ({
-  host,
-  hosts,
-  evaluated,
-  thresholds,
-  now,
-  backLabel,
-  onSelectHost,
-  onBack,
-}: {
-  host: ServerHost
-  hosts: ServerHost[]
-  evaluated: EvaluatedServerHost
-  thresholds: ServerHealthThresholds
-  now: number
-  backLabel: string
-  onSelectHost: (hostId: string) => void
-  onBack: () => void
-}) => {
-  const hasSmt = host.hasSmt === true
-  const cores = host.cores
-  const load15 = host.cpu?.load15
-  const threads =
-    cores !== undefined
-      ? cores * (hasSmt ? 2 : 1)
-      : undefined
-  const cpuIssueLevel = evaluated.issues.find(
-    (issue) => issue.category === "cpu",
-  )?.level
-  const cpuTempAttentionC =
-    host.cpuTempAttentionC ?? thresholds.cpuTempAttentionC
-  const cpuTempWatchC =
-    host.cpuTempWatchC ?? thresholds.cpuTempWatchC
-  const cpuTempIssueLevel =
-    host.isOffline === true ||
-    host.temperatureC === undefined
-      ? undefined
-      : host.temperatureC >= cpuTempAttentionC
-        ? "attention"
-        : host.temperatureC >= cpuTempWatchC
-          ? "watch"
-          : undefined
-  const age = formatAge({
-    ageLabel: host.ageLabel,
-    updatedAt: host.updatedAt,
-    now,
-    staleWatchMinutes: thresholds.staleWatchMinutes,
-  })
-  const powerAge = formatAge({
-    ageLabel: host.power?.ageLabel,
-    updatedAt: host.power?.updatedAt ?? host.updatedAt,
-    now,
-    staleWatchMinutes: thresholds.staleWatchMinutes,
-  })
-  const tempAge = formatAge({
-    ageLabel: host.temperatureAgeLabel,
-    updatedAt: host.updatedAt,
-    now,
-    staleWatchMinutes: thresholds.staleWatchMinutes,
-  })
-  const coreSummary = formatCoreText({
-    host,
-    busyThresholdPercent:
-      thresholds.threadBusyThresholdPercent,
-  })
-  const tabHosts = hosts.filter(
-    (candidate) =>
-      candidate.presentation !== "compact-row" ||
-      candidate.id === host.id,
-  )
-  const memory = host.memory
-  const memoryServicePercent =
-    getServiceMemoryPercent(memory)
-  const hasSplit = hasMemoryServiceSplit(memory)
-  const hasPowerWatts =
-    host.power?.watts !== undefined &&
-    host.power.watts !== null
-  return (
-    <div class="servers-view" data-mode="focus">
-      <div class="servers-focus-head">
-        <button
-          type="button"
-          class="servers-back-button"
-          onClick={onBack}
-        >
-          <Icon path={ICON_PATHS.chevronLeft} size="14px" />
-          {backLabel}
-        </button>
-        <nav class="servers-tabs" aria-label="Switch host">
-          {tabHosts.map((candidate) => (
-            <button
-              key={candidate.id}
-              type="button"
-              class="servers-tab"
-              aria-pressed={candidate.id === host.id}
-              onClick={() => onSelectHost(candidate.id)}
-            >
-              {candidate.name}
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      <div class="servers-host-head">
-        <div>
-          <h3 class="servers-host-name">{host.name}</h3>
-          <p class="servers-host-sub">
-            {[
-              host.os,
-              host.cpuName
-                ? `${host.cpuName}${cores ? `, ${cores} cores${hasSmt ? ` / ${cores * 2} threads` : ""}` : ""}`
-                : undefined,
-              host.uptimeText,
-              host.modeText,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        <StatusPill host={host} level={evaluated.level} />
-      </div>
-
-      {evaluated.issues.length > 0 ? (
-        <div class="servers-attention-strip">
-          {evaluated.issues.map((issue, index) => (
-            <div
-              key={`${issue.category}-${index}`}
-              class="servers-attention-item"
-              data-level={issue.level}
-            >
-              <StatusPill level={issue.level} />
-              <strong>{issue.summary}</strong>
-              <span class="servers-attention-detail">
-                {issue.detail}
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      <div class="servers-focus-hero">
-        {load15 !== undefined &&
-        cores !== undefined &&
-        threads !== undefined ? (
-          <div
-            class="servers-stat-tile"
-            data-level={cpuIssueLevel}
-          >
-            <div class="servers-stat-title">
-              CPU load (15 min)
-            </div>
-            <div class="servers-stat-value">
-              {(load15 / cores).toFixed(2)}
-              <small>per core</small>
-            </div>
-            <div class="servers-stat-sub">
-              {load15.toFixed(2)} total ·{" "}
-              {(load15 / threads).toFixed(2)} per thread
-              {age ? (
-                <>
-                  {" "}
-                  <span
-                    class="servers-age"
-                    data-stale={String(age.isStale)}
-                  >
-                    {age.text}
-                  </span>
-                </>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {host.cpu?.busyPercent !== undefined ? (
-          <div class="servers-stat-tile">
-            <div class="servers-stat-title">CPU busy</div>
-            <div class="servers-stat-value">
-              {host.cpu.busyPercent.toFixed(1)}
-              <small>%</small>
-            </div>
-            <div class="servers-stat-sub">
-              Average of all threads; does not decide
-              attention
-            </div>
-          </div>
-        ) : null}
-
-        {host.power ? (
-          <div class="servers-stat-tile">
-            <div class="servers-stat-title">Power</div>
-            <div class="servers-stat-value">
-              {hasPowerWatts &&
-              host.power.watts !== undefined &&
-              host.power.watts !== null ? (
-                <>
-                  {Math.round(host.power.watts)}
-                  <small>
-                    W
-                    {host.power.isEstimated
-                      ? " est."
-                      : host.power.methodLabel
-                        ? ` ${host.power.methodLabel}`
-                        : ""}
-                  </small>
-                </>
-              ) : (
-                <small>
-                  {host.power.isEstimated
-                    ? "est., planned"
-                    : "not measured"}
-                </small>
-              )}
-            </div>
-            <div class="servers-stat-sub">
-              {host.power.note ??
-                (host.power.isEstimated
-                  ? "Estimated until a power meter replaces it"
-                  : host.power.methodLabel ||
-                    "Measured power draw")}
-              {hasPowerWatts && powerAge ? (
-                <>
-                  {" "}
-                  <span
-                    class="servers-age"
-                    data-stale={String(powerAge.isStale)}
-                  >
-                    {powerAge.text}
-                  </span>
-                </>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {host.temperatureC !== undefined ? (
-          <div
-            class="servers-stat-tile"
-            data-level={cpuTempIssueLevel}
-          >
-            <div class="servers-stat-title">
-              CPU temperature
-            </div>
-            <div class="servers-stat-value">
-              {Math.round(host.temperatureC)}
-              <small>°C</small>
-            </div>
-            <div class="servers-stat-sub">
-              {tempAge ? (
-                <span
-                  class="servers-age"
-                  data-stale={String(tempAge.isStale)}
-                >
-                  {tempAge.text}
-                </span>
-              ) : (
-                "Measured temperature"
-              )}
-            </div>
-          </div>
-        ) : null}
-
-        {host.alerts ? (
-          <div
-            class="servers-stat-tile"
-            data-level={
-              host.alerts.critical > 0
-                ? "attention"
-                : host.alerts.warning > 0
-                  ? "watch"
-                  : undefined
-            }
-          >
-            <div class="servers-stat-title">
-              System alerts
-            </div>
-            <div class="servers-stat-value">
-              {host.alerts.critical + host.alerts.warning}
-              <small>need attention</small>
-            </div>
-            <div class="servers-stat-sub">
-              {host.alerts.info} Info alert
-              {host.alerts.info === 1 ? "" : "s"}
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      {host.cpu?.coreThreads &&
-      host.cpu.coreThreads.length > 0 ? (
-        <div class="servers-focus-panel">
-          <div class="servers-focus-panel-head">
-            <h4>Threads on each physical core</h4>
-            <span>
-              {host.cpu.isCoreMapSimulated
-                ? "simulated map · point at a cell for its busy %"
-                : "point at a cell for its busy %"}
-            </span>
-          </div>
-          {coreSummary ? (
-            <p class="servers-card-note">{coreSummary}</p>
-          ) : null}
-          <CoreThreadStrip
-            host={host}
-            busyThresholdPercent={
-              thresholds.threadBusyThresholdPercent
-            }
-            isLarge
-          />
-          <CoreLegend />
-        </div>
-      ) : null}
-
-      {(host.pools && host.pools.length > 0) || memory ? (
-        <div class="servers-focus-columns">
-          {host.pools && host.pools.length > 0 ? (
-            <div class="servers-focus-panel">
-              <div class="servers-focus-panel-head">
-                <h4>Pools</h4>
-                <span>
-                  tick at{" "}
-                  {thresholds.storageAttentionPercent}% =
-                  attention
-                  {host.poolsAgeLabel
-                    ? ` · ${host.poolsAgeLabel}`
-                    : ""}
-                </span>
-              </div>
-              {host.pools.map((pool) => {
-                const trimmedStatus =
-                  pool.statusText?.trim()
-                const isPoolUnhealthy =
-                  pool.isHealthy === false ||
-                  (trimmedStatus !== undefined &&
-                    trimmedStatus !== "" &&
-                    trimmedStatus.toUpperCase() !==
-                      "ONLINE") ||
-                  (pool.diskErrors ?? 0) > 0
-                const intent =
-                  isPoolUnhealthy ||
-                  pool.usedPercent >=
-                    thresholds.storageAttentionPercent
-                    ? "attention"
-                    : pool.isScrubOverdue === true ||
-                        pool.usedPercent >=
-                          thresholds.storageWatchPercent
-                      ? "watch"
-                      : undefined
-                const healthSuffix = isPoolUnhealthy
-                  ? (pool.diskErrors ?? 0) > 0
-                    ? `${pool.diskErrors} disk errors`
-                    : trimmedStatus || "degraded"
-                  : pool.isScrubOverdue === true
-                    ? "scrub overdue"
-                    : undefined
-                return (
-                  <div
-                    key={pool.name}
-                    class="servers-pool-row"
-                  >
-                    <strong>{pool.name}</strong>
-                    <div class="servers-bar">
-                      <div
-                        class="servers-bar-fill"
-                        data-intent={intent}
-                        style={{
-                          inlineSize: `${Math.min(100, pool.usedPercent)}%`,
-                        }}
-                      />
-                      <span
-                        class="servers-bar-tick"
-                        style={{
-                          insetInlineStart: `${Math.min(100, thresholds.storageAttentionPercent)}%`,
-                        }}
-                      />
-                    </div>
-                    <span class="servers-metric-value">
-                      <strong>
-                        {Math.round(pool.usedPercent)}%
-                      </strong>
-                      {pool.detailText
-                        ? ` · ${pool.detailText}`
-                        : ""}
-                      {healthSuffix
-                        ? ` · ${healthSuffix}`
-                        : ""}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          ) : null}
-
-          {memory ? (
-            <div class="servers-focus-panel">
-              <div class="servers-focus-panel-head">
-                <h4>Memory</h4>
-                <span>
-                  {[
-                    memory.totalGiB !== undefined
-                      ? `${memory.totalGiB} GiB`
-                      : undefined,
-                    memory.label,
-                    memory.ageLabel,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </div>
-              {hasSplit &&
-              memory.totalGiB !== undefined &&
-              memory.servicesGiB !== undefined ? (
-                <>
-                  <div class="servers-memory-stack">
-                    <span
-                      class="servers-memory-stack-segment"
-                      style={{
-                        flexGrow: memory.servicesGiB,
-                        background:
-                          "var(--color-intent-warning-solid)",
-                      }}
-                    />
-                    {(memory.cacheGiB ?? 0) > 0 ? (
-                      <span
-                        class="servers-memory-stack-segment"
-                        style={{
-                          flexGrow: memory.cacheGiB,
-                          background:
-                            "var(--accent-content)",
-                        }}
-                      />
-                    ) : null}
-                    {(memory.freeGiB ?? 0) > 0 ? (
-                      <span
-                        class="servers-memory-stack-segment"
-                        style={{
-                          flexGrow: memory.freeGiB,
-                          background: "var(--accent)",
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                  <div class="servers-legend">
-                    <span class="servers-legend-item">
-                      <i
-                        class="servers-swatch"
-                        data-kind="memory-services"
-                      />
-                      Services {memory.servicesGiB} GiB (
-                      {Math.round(
-                        memoryServicePercent ?? 0,
-                      )}
-                      %)
-                    </span>
-                    {(memory.cacheGiB ?? 0) > 0 ? (
-                      <span class="servers-legend-item">
-                        <i
-                          class="servers-swatch"
-                          data-kind="memory-cache"
-                        />
-                        Cache {memory.cacheGiB} GiB
-                        (reclaimable)
-                      </span>
-                    ) : null}
-                    {memory.freeGiB !== undefined ? (
-                      <span class="servers-legend-item">
-                        <i
-                          class="servers-swatch"
-                          data-kind="memory-free"
-                        />
-                        Free {memory.freeGiB} GiB
-                      </span>
-                    ) : null}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div class="servers-bar">
-                    <div
-                      class="servers-bar-fill"
-                      data-intent={
-                        (memory.swapUsedGiB ?? 0) > 0
-                          ? "attention"
-                          : undefined
-                      }
-                      style={{
-                        inlineSize: `${Math.min(100, memoryServicePercent ?? 0)}%`,
-                      }}
-                    />
-                  </div>
-                  <p class="servers-card-note">
-                    {Math.round(memoryServicePercent ?? 0)}%
-                    used. Service and cache split requires a
-                    live breakdown.
-                  </p>
-                </>
-              )}
-              {(memory.swapUsedGiB ?? 0) > 0 ? (
-                <p class="servers-card-note">
-                  Swap in use:{" "}
-                  {memory.swapUsedGiB?.toFixed(1)} GiB
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      <LoadHistoryChart
-        host={host}
-        thresholds={thresholds}
-      />
-
-      {host.alerts?.items &&
-      host.alerts.items.length > 0 ? (
-        <div class="servers-focus-panel">
-          <div class="servers-focus-panel-head">
-            <h4>Alerts</h4>
-            <span>{host.alerts.items.length} listed</span>
-          </div>
-          <ul class="servers-alert-list">
-            {host.alerts.items.map((item, index) => (
-              <li key={`${item.level}-${index}`}>
-                <AlertLevelPill level={item.level} />
-                <span>{item.message}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {host.notReportingReason ? (
-        <div class="servers-focus-panel">
-          <div class="servers-focus-panel-head">
-            <h4>Reporting notes</h4>
-          </div>
-          <p class="servers-card-note">
-            {host.notReportingReason}
-          </p>
-        </div>
-      ) : null}
-    </div>
-  )
-}
 
 const HostCard = ({
   host,
@@ -1390,107 +667,6 @@ const HostCard = ({
   )
 }
 
-const CompactAlertsPanel = ({
-  issues,
-  isWatchIncluded,
-  isInteractive,
-  onSelectHost,
-}: {
-  issues: ServerHealthIssue[]
-  isWatchIncluded: boolean
-  isInteractive: boolean
-  onSelectHost: (hostId: string) => void
-}) => {
-  const attentionIssues = issues.filter(
-    (issue) => issue.level === "attention",
-  )
-  const visibleIssues = (
-    isWatchIncluded ? issues : attentionIssues
-  ).slice(0, MAX_COMPACT_ALERT_ROWS)
-  const hiddenCount =
-    (isWatchIncluded
-      ? issues.length
-      : attentionIssues.length) - visibleIssues.length
-  if (visibleIssues.length === 0) {
-    return (
-      <div class="servers-all-clear">
-        <Icon path={ICON_PATHS.check} size="14px" />
-        All reporting servers OK
-      </div>
-    )
-  }
-  return (
-    <div class="servers-alerts-card">
-      <div class="servers-alerts-head">
-        <StatusPill
-          level={
-            attentionIssues.length > 0
-              ? "attention"
-              : "watch"
-          }
-        />
-        <Icon path={ICON_PATHS.server} size="15px" />
-        <span>Servers</span>
-      </div>
-      {visibleIssues.map((issue, index) => {
-        const content = (
-          <>
-            <span
-              class="servers-alerts-dot"
-              data-level={issue.level}
-            >
-              <Icon
-                path={
-                  issue.level === "attention"
-                    ? ICON_PATHS.alertCircle
-                    : ICON_PATHS.alertTriangle
-                }
-                size="12px"
-              />
-            </span>
-            <span class="servers-alerts-copy">
-              <span class="servers-alerts-summary">
-                {issue.summary}
-              </span>
-              <span class="servers-alerts-why">
-                {issue.detail}
-              </span>
-            </span>
-            {issue.ageLabel ? (
-              <span class="servers-age">
-                {issue.ageLabel}
-              </span>
-            ) : null}
-          </>
-        )
-        return isInteractive ? (
-          <button
-            key={`${issue.hostId}-${issue.category}-${index}`}
-            type="button"
-            class="servers-alerts-row"
-            onClick={() => onSelectHost(issue.hostId)}
-          >
-            {content}
-          </button>
-        ) : (
-          <div
-            key={`${issue.hostId}-${issue.category}-${index}`}
-            class="servers-alerts-row"
-          >
-            {content}
-          </div>
-        )
-      })}
-      {hiddenCount > 0 ? (
-        <p class="servers-alerts-more">
-          +{hiddenCount} more issue
-          {hiddenCount === 1 ? "" : "s"}
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
 /**
  * Grouped-cards server overview (Option A) with two-row physical/SMT core
  * strips, an in-place host focus view, and a compact Attention alerts mode for
@@ -1500,10 +676,13 @@ export const ServersView = ({
   data,
   settings,
   now,
+  onAcknowledge,
 }: {
   data: ServersData
   settings: Record<string, unknown>
   now: number
+  /** Dismiss an issue until it gets worse. Absent when the display cannot act. */
+  onAcknowledge?: (issueKey: string) => void
 }) => {
   const properties = useDisplayProperties()
   const navigation = useContext(CompositionNavigation)
@@ -1518,6 +697,7 @@ export const ServersView = ({
     data,
     thresholds,
     nowMs: now,
+    acknowledged: readAcknowledgedServerIssues(settings),
   })
   const isAlertsMode = settings.presentation === "alerts"
   const isWatchIncluded =
@@ -1576,13 +756,15 @@ export const ServersView = ({
       issues: [],
     }
     return (
-      <HostFocusView
+      <ServerFocusView
         host={selectedHost}
-        hosts={data.hosts}
+        // Only hosts with a problem are one tap apart; the rest are under "Back".
+        alertingHosts={data.hosts.filter(
+          (host) =>
+            evaluated.byHostId[host.id]?.issues.length,
+        )}
         evaluated={selectedEvaluated}
         thresholds={thresholds}
-        now={now}
-        backLabel={isAlertsMode ? "Alerts" : "All servers"}
         onSelectHost={selectHost}
         onBack={() => selectHost(undefined)}
       />
@@ -1591,11 +773,13 @@ export const ServersView = ({
 
   if (isAlertsMode) {
     return (
-      <CompactAlertsPanel
+      <ServerAlertsPanel
+        hosts={data.hosts}
         issues={evaluated.issues}
         isWatchIncluded={isWatchIncluded}
         isInteractive={properties.isInteractive}
         onSelectHost={selectHost}
+        onAcknowledge={onAcknowledge}
       />
     )
   }

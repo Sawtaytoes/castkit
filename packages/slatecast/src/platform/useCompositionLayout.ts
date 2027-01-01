@@ -5,6 +5,12 @@ import type {
 import { getRunningKids } from "@castkit/sdk/kidsPointsScan"
 import { isRipBayActive } from "@castkit/sdk/ripActivity"
 import {
+  evaluateServers,
+  getActiveGpuHosts,
+  readAcknowledgedServerIssues,
+  readServerThresholds,
+} from "@castkit/sdk/serverHealth"
+import {
   useLayoutEffect,
   useRef,
   useState,
@@ -17,7 +23,84 @@ import {
 import { useCompositionVisibility } from "./CompositionVisibility.ts"
 import { chooseCompositionLayout } from "./compositionLayout.ts"
 import { chooseFocusedCompositionLayout } from "./focusedCompositionLayout.ts"
+import { getGpuWorkHeight } from "./GpuWorkView.tsx"
+import { PRINTER_TILE_FACTS_HEIGHT } from "./PrinterTile.tsx"
 import { measurePrinterFacts } from "./printerContentFit.ts"
+import {
+  getServerAlertsHeight,
+  selectServerAlerts,
+} from "./ServerAlertsPanel.tsx"
+
+/** From this content width a panel uses its `wideContentHeight` setting. */
+const WIDE_CONTENT_WIDTH = 760
+/**
+ * A wide panel reads well slightly smaller than designed, and keeping its full
+ * width matters more: only there do the graph and both CPUs stand side by side.
+ */
+const getReadableScale = (width: number) =>
+  width >= WIDE_CONTENT_WIDTH ? 0.85 : 1
+
+const readPositive = (value: unknown) => {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : undefined
+}
+
+/** Panels that know their own height: server alerts, GPU work, and any panel whose settings name one. */
+const readContentHeight = ({
+  panel,
+  servers,
+}: {
+  panel: ViewPanel
+  servers?: ContractData["servers.v1"]
+}) => {
+  if (servers && panel.specId === "gpu-work") {
+    const taskCount = getActiveGpuHosts({
+      data: servers,
+      nowMs: Date.now(),
+    }).reduce(
+      (total, { gpuWork }) => total + gpuWork.tasks.length,
+      0,
+    )
+    return (width: number) =>
+      getGpuWorkHeight({ taskCount, width }) *
+      getReadableScale(width)
+  }
+  if (servers && panel.settings.presentation === "alerts") {
+    const { overloadedHost, rows } = selectServerAlerts({
+      hosts: servers.hosts,
+      issues: evaluateServers({
+        data: servers,
+        thresholds: readServerThresholds(panel.settings),
+        nowMs: Date.now(),
+        acknowledged: readAcknowledgedServerIssues(
+          panel.settings,
+        ),
+      }).issues,
+      isWatchIncluded:
+        panel.settings.isWatchIncludedInAlerts !== false,
+    })
+    return (width: number) =>
+      getServerAlertsHeight({
+        isPictured: overloadedHost !== undefined,
+        rowCount: rows.length,
+        width,
+      }) * getReadableScale(width)
+  }
+  const contentHeight = readPositive(
+    panel.settings.contentHeight,
+  )
+  const wideContentHeight =
+    readPositive(panel.settings.wideContentHeight) ??
+    contentHeight
+  return contentHeight && wideContentHeight
+    ? (width: number) =>
+        width >= WIDE_CONTENT_WIDTH
+          ? wideContentHeight
+          : contentHeight
+    : undefined
+}
 
 /** Measure actual content, then spend remaining space in priority order. */
 export const useCompositionLayout = ({
@@ -105,14 +188,26 @@ export const useCompositionLayout = ({
                 | ContractData["ai-usage.v1"]
                 | undefined)
             : undefined
-        const usageRows = usage
-          ? selectProviderRows({
-              providers: usage.providers,
-              alertPercent: readAlertPercent(
-                panel.settings,
-              ),
-            })
-          : undefined
+        const servers =
+          panel.specId === "servers" ||
+          panel.specId === "gpu-work"
+            ? (data[key] as
+                | ContractData["servers.v1"]
+                | undefined)
+            : undefined
+        const getContentHeight = readContentHeight({
+          panel,
+          servers,
+        })
+        const usageRows =
+          usage && !getContentHeight
+            ? selectProviderRows({
+                providers: usage.providers,
+                alertPercent: readAlertPercent(
+                  panel.settings,
+                ),
+              })
+            : undefined
         const childStyle = child
           ? getComputedStyle(child)
           : undefined
@@ -177,7 +272,11 @@ export const useCompositionLayout = ({
           focusMinimumWidth:
             panel.specId === "music-player"
               ? 760
-              : undefined,
+              : // One server's details use the whole display.
+                panel.specId === "servers"
+                ? Number.POSITIVE_INFINITY
+                : undefined,
+          getContentHeight,
           summaryHeight:
             panel.settings.isCompactSummary === true
               ? (hasRunningActivity ? 112 : 72) +
@@ -213,12 +312,14 @@ export const useCompositionLayout = ({
           insetHeight: insetHeight + ripHeadingHeight,
           minimumWidth: isPrinter
             ? 180
-            : usage
-              ? 160
-              : panel.specId === "servers" &&
-                  panel.settings.presentation === "alerts"
-                ? 220
-                : 240,
+            : getContentHeight
+              ? 240
+              : usage
+                ? 160
+                : panel.specId === "servers" &&
+                    panel.settings.presentation === "alerts"
+                  ? 220
+                  : 240,
           minimumHeight: isPrinter
             ? 0
             : panel.specId === "ai-usage"
@@ -251,6 +352,9 @@ export const useCompositionLayout = ({
             panelElement?.querySelector<HTMLElement>(
               ".printer-body",
             )
+          // A tile's text row has one height at every width.
+          if (panelElement?.querySelector(".printer-tile"))
+            return PRINTER_TILE_FACTS_HEIGHT
           if (!body || !panelElement) return 220
           const panelStyle = getComputedStyle(panelElement)
           const insetWidth =
