@@ -346,12 +346,13 @@ export const buildSmoothLinePath = ({
     .join(" ")
 }
 
-/** Points read along each segment: closer than 2 px on any hourly graph. */
+/** Short steps read along each segment of the curve. */
 const CURVE_SAMPLES_PER_SEGMENT = 64
 
 /**
  * The y of the highest point (the smallest y) that the curve reaches between
- * two x positions, or undefined when no part of the curve is between them.
+ * two x positions, or undefined when no part of the curve is between them. A
+ * step that crosses an edge counts whole, so a steep curve is never missed.
  */
 export const getCurveTopBetween = ({
   points,
@@ -392,11 +393,13 @@ export const getCurveTopBetween = ({
         },
       ),
     )
-    .filter(
-      ({ coordinateX }) =>
-        coordinateX >= left && coordinateX <= right,
-    )
-    .map(({ coordinateY }) => coordinateY)
+    .flatMap((sample, index, samples) => {
+      const previous = samples[index - 1] ?? sample
+      return previous.coordinateX <= right &&
+        sample.coordinateX >= left
+        ? [previous.coordinateY, sample.coordinateY]
+        : []
+    })
   return heights.length > 0
     ? Math.min(...heights)
     : undefined

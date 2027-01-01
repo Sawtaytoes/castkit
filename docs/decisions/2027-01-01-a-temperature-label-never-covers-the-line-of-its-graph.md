@@ -8,9 +8,14 @@
 
 ## Decision
 
-On a portrait panel's hourly graph, a temperature label has no background. When the
-line is still under a label after it slides, the label moves up until it is 4 px over the
-highest part of that line. In a dip it stays centered over its dot.
+On a portrait panel's hourly graph, a temperature label has no background, and it keeps
+at least 4 px from the middle of the line on every side.
+
+- When the line is still under a label after it slides, the label moves up until it is
+  clear.
+- If the label would have to rise more than its own height, and the line does not fall on
+  either side of its dot, it goes under the dot instead. The curve gives up a little height
+  for it. This is for a deep dip, and for the bottom of a sudden drop.
 
 Landscape graphs are unchanged.
 
