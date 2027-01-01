@@ -375,8 +375,10 @@ jobs:
     needs: [changes]
     if: ${{ needs.changes.outputs.isDocsOnly != 'true' }}
     permissions: { contents: read, statuses: write, pull-requests: write }
-    uses: Sawtaytoes/charcuterie/.github/workflows/shared-vrt.yml@workflows-v1
+    uses: Sawtaytoes/charcuterie/.github/workflows/shared-vrt.yml@58c4210d2ede1846e6b938c76e7b4a4e7e4648db
     with:
+      # Verification only: runs the capture from Charcuterie #525.
+      charcuterieRef: 58c4210d2ede1846e6b938c76e7b4a4e7e4648db
       buildCommand: pnpm build:storybook && pnpm build:storybook:slatecast && node scripts/excludeIframeOverview.mjs
       storybookStaticDirs: |
         web=packages/web/storybook-static
