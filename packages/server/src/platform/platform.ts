@@ -3,7 +3,6 @@ import type {
   ChannelSnapshot,
   ViewDefinition,
 } from "@castkit/sdk/contracts"
-import { selectPanelData } from "@castkit/sdk/panelSelection"
 import type { MqttPublisher } from "@castkit/shared/mqtt/publisher"
 import {
   getEffectiveRepaint,
@@ -16,6 +15,7 @@ import type {
   ConfiguredDevice,
 } from "../config/env.ts"
 import { getRepaintForDevice } from "../views/viewsForDevice.ts"
+import { findAutomaticView } from "./automaticView.ts"
 import { createChannelHub } from "./channelHub.ts"
 import { createCookingSessions } from "./cookingSessions.ts"
 import { createDeviceOverrides } from "./deviceOverrides.ts"
@@ -30,6 +30,7 @@ import { createScanActivity } from "./scanActivity.ts"
 import { createScreenController } from "./screenController.ts"
 import { createSourceRuntime } from "./sourceRuntime.ts"
 import { validateDeviceViewOverrides } from "./validateDeviceViewOverrides.ts"
+import { createViewHolds } from "./viewHolds.ts"
 
 /** Create the common runtime used by management, browser screens, and automation. */
 export const createPlatform = async ({
@@ -170,6 +171,7 @@ export const createPlatform = async ({
   const deviceTests = createDeviceTests({
     onChanged: notify,
   })
+  const viewHolds = createViewHolds({ onChanged: notify })
   const runtime = createSourceRuntime({
     hub,
     catalog,
@@ -503,59 +505,23 @@ export const createPlatform = async ({
       return { kind: "view", id: cooking.targetId(recipe) }
     const display = getDeviceProperties(deviceId)
     const repaint = display && getEffectiveRepaint(display)
-    const timerView =
-      (repaint === "instant" || repaint === "fast") &&
-      store
-        .get()
-        .views.map((view) =>
-          getViewForDevice({ view, deviceId }),
-        )
-        .find((view) =>
-          view.panels.some((panel) => {
-            if (
-              panel.specId !== "timers" ||
-              typeof panel.settings.automaticDeviceIds !==
-                "string" ||
-              !panel.settings.automaticDeviceIds
-                .split(",")
-                .map((id) => id.trim())
-                .includes(deviceId)
-            )
-              return false
-            const channel = panel.bindings.data
-              ? hub.get(panel.bindings.data)
-              : undefined
-            if (
-              channel?.type !== "entities.v1" ||
-              !channel.data
-            )
-              return false
-            const selected = selectPanelData({
-              ...panel,
-              data: channel.data,
-            }) as {
-              entities: {
-                state: string
-                attributes: Record<string, unknown>
-              }[]
-            }
-            // A cancelled timer in its undo window keeps the view up,
-            // so its Undo card stays on screen until the window closes.
-            return selected?.entities?.some(
-              (entity) =>
-                entity.state === "paused" ||
-                (entity.state === "active" &&
-                  Date.parse(
-                    String(entity.attributes.finishes_at),
-                  ) > Date.now()) ||
-                (entity.state === "canceling" &&
-                  Date.parse(
-                    String(entity.attributes.cancels_at),
-                  ) > Date.now()),
-            )
-          }),
-        )
-    if (timerView) return { kind: "view", id: timerView.id }
+    const automaticView =
+      display &&
+      (repaint === "instant" || repaint === "fast")
+        ? findAutomaticView({
+            deviceId,
+            colorMode: display.colorMode,
+            isViewHeld: viewHolds.isHeld(deviceId),
+            views: store
+              .get()
+              .views.map((view) =>
+                getViewForDevice({ view, deviceId }),
+              ),
+            getChannel: hub.get,
+          })
+        : undefined
+    if (automaticView)
+      return { kind: "view", id: automaticView.id }
     const screenId = store.get().deviceScreens[deviceId]
     return screenId
       ? { kind: "screen", id: screenId }
@@ -880,6 +846,7 @@ export const createPlatform = async ({
       notify()
     },
     cooking,
+    viewHolds,
     publisher,
     publicUrl,
     topicPrefix,
@@ -947,6 +914,7 @@ export const createPlatform = async ({
       const saved = runtime.dispose()
       screens.dispose()
       deviceOverrides.dispose()
+      viewHolds.dispose()
       deviceTests.dispose()
       pausedMusic.dispose()
       scanActivity.dispose()

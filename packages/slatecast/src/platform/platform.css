@@ -129,7 +129,8 @@
       [data-spec="ambient"],
       [data-spec="clock"],
       [data-spec="calendar"],
-      [data-spec="queue-picker"]
+      [data-spec="queue-picker"],
+      [data-spec="scoreboard"]
     )
 ) {
   padding: 0;
@@ -140,7 +141,8 @@
     [data-spec="ambient"],
     [data-spec="clock"],
     [data-spec="calendar"],
-    [data-spec="queue-picker"]
+    [data-spec="queue-picker"],
+    [data-spec="scoreboard"]
   ) {
   padding: 0;
   border: 0;

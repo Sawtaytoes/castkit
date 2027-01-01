@@ -289,3 +289,12 @@ test("the servers view specification binds servers.v1 and exposes editable thres
     ]),
   )
 })
+
+test("the scoreboard view binds scoreboard.v1 and can choose its displays by itself", () => {
+  const spec =
+    createPlatformCatalog().getViewSpec("scoreboard")
+  expect(spec?.inputs[0]?.type).toBe("scoreboard.v1")
+  expect(spec?.settings.map(({ key }) => key)).toContain(
+    "automaticDeviceIds",
+  )
+})

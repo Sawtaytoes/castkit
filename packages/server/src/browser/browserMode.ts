@@ -6,6 +6,7 @@ import type {
 import type { SourceAction } from "@castkit/sdk/plugin"
 import type { MqttPublisher } from "@castkit/shared/mqtt/publisher"
 import {
+  type DeviceCommand,
   parseDeviceCommand,
   SPOOL_COMMAND_ACTIONS,
 } from "@castkit/shared/protocol/commands"
@@ -148,6 +149,14 @@ export type BrowserModePlatform = {
     view: import("@castkit/sdk/contracts").ViewDefinition
   } | null
   store?: PlatformStore
+  viewHolds?: {
+    touch: (deviceId: string) => void
+    release: (deviceId: string) => void
+    setSwitch: (options: {
+      deviceId: string
+      isOn: boolean
+    }) => void
+  }
   hub: {
     get: (id: string) => ChannelSnapshot | undefined
     subscribe: (
@@ -701,6 +710,36 @@ export const createBrowserMode = ({
     learnedTargets.set(deviceId, learned)
   }
 
+  /**
+   * Keeps an automatic game away while a person uses the display. A request
+   * for a view that only the house can show holds nothing: the house answers
+   * with a temporary view, which goes before the game anyway.
+   */
+  const holdForPerson = ({
+    deviceId,
+    command,
+  }: {
+    deviceId: string
+    command: DeviceCommand
+  }) => {
+    if (command.action === "view_release") {
+      platform?.viewHolds?.release(deviceId)
+      return
+    }
+    const device = stateStore.deviceById.get(deviceId)
+    if (
+      command.action === "view" &&
+      !(
+        device &&
+        getBrowserViewsForDevice(device).some(
+          (view) => view.clientId === command.value,
+        )
+      )
+    )
+      return
+    platform?.viewHolds?.touch(deviceId)
+  }
+
   const applyView = async ({
     deviceId,
     payload,
@@ -785,6 +824,7 @@ export const createBrowserMode = ({
     | "agendaData"
     | "printersData"
     | "viewHold"
+    | "command"
 
   const routes = new Map<
     string,
@@ -818,6 +858,7 @@ export const createBrowserMode = ({
       [topics.agendaDataCommand, "agendaData"],
       [topics.printersDataCommand, "printersData"],
       [topics.viewHoldCommand, "viewHold"],
+      [topics.command, "command"],
     ]
     // Both native controllers and external agents use the same light command
     // topics. Only the external agent restores retained level/availability.
@@ -989,6 +1030,15 @@ export const createBrowserMode = ({
       })
       return
     }
+    if (kind === "command") {
+      // A spoken view command arrives here only. A touch arrives a second
+      // time, which starts the same hold again.
+      const command = parseDeviceCommand(
+        parseJsonPayload(payload),
+      )
+      if (command) holdForPerson({ deviceId, command })
+      return
+    }
     if (kind === "viewHold") {
       // Runtime, not a knob: no restore, no retained state topic, no entry in
       // `knobSetByDeviceId`. A server that restarts has nothing to hand back.
@@ -999,6 +1049,10 @@ export const createBrowserMode = ({
       stateStore.setSettings({
         deviceId,
         settings: { isViewHeld },
+      })
+      platform?.viewHolds?.setSwitch({
+        deviceId,
+        isOn: isViewHeld,
       })
       broadcastSettings(deviceId)
       return
@@ -1808,6 +1862,8 @@ export const createBrowserMode = ({
                 })
               }
             }
+            // After the view above, so the display goes straight to it.
+            holdForPerson({ deviceId, command })
             if (
               SPOOL_COMMAND_ACTIONS.includes(
                 command.action,

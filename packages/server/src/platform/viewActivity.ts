@@ -11,6 +11,7 @@ import {
   readScanSeconds,
 } from "@castkit/sdk/kidsPointsScan"
 import { selectPanelData } from "@castkit/sdk/panelSelection"
+import { getActiveScoreboard } from "@castkit/sdk/scoreboard"
 import { hasServerAttention } from "@castkit/sdk/serverHealth"
 import {
   getTemporaryViewSeconds,
@@ -110,6 +111,13 @@ export const isChannelActive = (
     case "announcements.v1":
     case "camera-alert.v1":
       return false
+    case "scoreboard.v1":
+      return Boolean(
+        getActiveScoreboard({
+          data: channel.data as ContractData["scoreboard.v1"],
+          now: Date.now(),
+        }),
+      )
     case "queue.v1":
       return (
         (channel.data as ContractData["queue.v1"]).items

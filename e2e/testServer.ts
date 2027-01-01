@@ -179,6 +179,17 @@ export const startTestServer = async ({
         hasTouch: true,
         color: "full",
       },
+      {
+        renderer: "browser",
+        id: "e2e-game",
+        label: "Game test display",
+        mac: "02:00:00:00:00:05",
+        width: 720,
+        height: 720,
+        shape: "square",
+        hasTouch: true,
+        color: "full",
+      },
     ]),
   )
 
@@ -191,16 +202,6 @@ export const startTestServer = async ({
 
   const { publisher, published, handlers } =
     createRecordingPublisher()
-  const browserMode = createBrowserMode({
-    config,
-    publisher,
-    getGlobalClockConfig: () => ({
-      isTwelveHour: true,
-      isNumericDate: false,
-    }),
-  })
-  await browserMode.start()
-
   const platform = await createPlatform({
     // Specs install runtime plugin packages into this server's own directory.
     pluginManager: createPluginPackageManager({
@@ -213,6 +214,16 @@ export const startTestServer = async ({
     browserDevices: config.browserDevices,
     publicUrl: config.publicUrl,
   })
+  const browserMode = createBrowserMode({
+    config,
+    publisher,
+    platform,
+    getGlobalClockConfig: () => ({
+      isTwelveHour: true,
+      isNumericDate: false,
+    }),
+  })
+  await browserMode.start()
   platform.setDeviceNavigationReader(
     browserMode.readSelectedExternalView,
   )
@@ -560,6 +571,37 @@ export const startTestServer = async ({
             isAlertReplacementEnabled: true,
           },
         })),
+      },
+    ]),
+  }))
+  platform.store.update((previous) => ({
+    ...previous,
+    channels: previous.channels.concat([
+      {
+        id: "game/fixture",
+        name: "Game fixture",
+        sourceId: "events",
+        type: "scoreboard.v1",
+        settings: {},
+      },
+    ]),
+    views: previous.views.concat([
+      {
+        id: "game",
+        name: "Game",
+        layout: "single",
+        theme: "dark",
+        access: "public",
+        isControlEnabled: false,
+        panels: [
+          {
+            id: "score",
+            specId: "scoreboard",
+            bindings: { data: "game/fixture" },
+            // One display of its own, so no other spec meets the game.
+            settings: { automaticDeviceIds: "e2e-game" },
+          },
+        ],
       },
     ]),
   }))

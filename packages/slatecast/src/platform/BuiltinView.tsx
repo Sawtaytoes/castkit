@@ -29,6 +29,7 @@ import { safeMediaUrl } from "./protocol.ts"
 import { QueuePicker } from "./QueuePicker.tsx"
 import { RecipeView } from "./RecipeView.tsx"
 import { ReportContent } from "./ReportContent.tsx"
+import { ScoreboardView } from "./ScoreboardView.tsx"
 import { ServersView } from "./ServersView.tsx"
 import { TimersView } from "./TimersView.tsx"
 import { WeatherView } from "./WeatherView.tsx"
@@ -458,6 +459,13 @@ export const BuiltinView = ({
         </div>
       )
     }
+    case "scoreboard":
+      return (
+        <ScoreboardView
+          data={data as ContractData["scoreboard.v1"]}
+          now={now}
+        />
+      )
     case "timers":
       return (
         <TimersView

@@ -292,3 +292,27 @@ describe("readPlatformFrameKey — the key names no device", () => {
     ).not.toBe(read({ platform, deviceId: "watch-two" }))
   })
 })
+
+test("readPlatformFrameKey — a scoreboard is the same frame until the score changes or the game ends", () => {
+  const makeGame = (value: string): ChannelSnapshot => ({
+    id: "game",
+    type: "scoreboard.v1",
+    status: "ready",
+    data: {
+      isActive: true,
+      expiresAtMs: NOW + 10 * MINUTE,
+      title: "Lantern Derby",
+      players: [{ id: "a", name: "Amber", value }],
+    },
+  })
+  const watch = createWatchPlatform({
+    specId: "scoreboard",
+    channel: makeGame("1"),
+  })
+  const firstKey = watch.read(NOW)
+  expect(firstKey).toBeDefined()
+  expect(watch.read(NOW + 9 * MINUTE)).toBe(firstKey)
+  expect(watch.read(NOW + 10 * MINUTE)).not.toBe(firstKey)
+  watch.channels.value = { game: makeGame("2") }
+  expect(watch.read(NOW)).not.toBe(firstKey)
+})

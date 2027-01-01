@@ -240,3 +240,35 @@ test("camera-alert MQTT normalizes active and cleared payloads and clamps durati
     id: "alert-2",
   })
 })
+
+test("a scoreboard arrives from any configured topic unchanged", () => {
+  const context = sourceContext({
+    channels: [
+      {
+        id: "game",
+        name: "Game",
+        sourceId: "source",
+        type: "scoreboard.v1",
+        settings: { topic: "example/table/score" },
+      },
+    ],
+  })
+  const adapter = createMqttSource(context)
+  const data = {
+    isActive: true,
+    expiresAtMs: 1_000_000,
+    title: "Lantern Derby",
+    players: [
+      { id: "a", name: "Amber", place: null, value: "2" },
+    ],
+  }
+  adapter.handleMqttMessage?.({
+    topic: "example/table/score",
+    payload: JSON.stringify(data),
+  })
+  expect(context.publish).toHaveBeenCalledWith({
+    channelId: "game",
+    data,
+  })
+  adapter.dispose()
+})

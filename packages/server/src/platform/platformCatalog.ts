@@ -1260,7 +1260,7 @@ const viewSpecs: ViewSpec[] = [
         label: "Automatic displays",
         type: "text",
         description:
-          "Comma-separated display IDs. Active room timers appear automatically on instant and fast displays, below urgent overrides.",
+          "Comma-separated display IDs, or all for every full-color display. Active room timers appear automatically on instant and fast displays, below urgent overrides.",
       },
       {
         key: "isActiveOnly",
@@ -1278,6 +1278,24 @@ const viewSpecs: ViewSpec[] = [
         key: "announceScriptId",
         label: "Announce timer script",
         type: "text",
+      },
+    ],
+  },
+  {
+    ...view({
+      id: "scoreboard",
+      name: "Scoreboard",
+      type: "scoreboard.v1",
+      description:
+        "The score of the game that people play now, with the order of a race and notices.",
+    }),
+    settings: [
+      {
+        key: "automaticDeviceIds",
+        label: "Automatic displays",
+        type: "text",
+        description:
+          "Comma-separated display IDs, or all for every full-color display. A game that is played appears automatically on instant and fast displays, below room timers, recipes, and temporary views. It never turns a display on.",
       },
     ],
   },
@@ -1755,6 +1773,11 @@ const viewGroups = [
       "map",
       "charts",
     ],
+  },
+  {
+    id: "scoreboard",
+    name: "Scoreboard",
+    specs: ["scoreboard"],
   },
   {
     id: "cameras",
