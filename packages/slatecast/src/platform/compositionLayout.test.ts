@@ -504,3 +504,26 @@ test("one panel can stand beside two cameras while the others share the row belo
     ).size,
   ).toBe(5)
 })
+test.each([
+  { width: 1264, height: 784 },
+  { width: 1008, height: 584 },
+  { width: 700, height: 1100 },
+])("printer tiles are all the same width at $width × $height", ({
+  width,
+  height,
+}) => {
+  const tiles = ["one", "two", "three"].map((key) => ({
+    ...printer(key),
+    isTile: true,
+    minimumWidth: 180,
+    minimumHeight: 0,
+  }))
+  const layout = choose([...tiles, ai], width, height)
+  const spans = tiles.map(
+    ({ key }) =>
+      String(layout?.cells[key]?.gridColumn).split(
+        "span ",
+      )[1],
+  )
+  expect(new Set(spans).size).toBe(1)
+})

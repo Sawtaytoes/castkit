@@ -246,6 +246,9 @@ export const useCompositionLayout = ({
         return {
           key,
           isPrinter,
+          isTile: Boolean(
+            child?.querySelector(".printer-tile"),
+          ),
           ripCount,
           pointsCount:
             panel.settings.isPersistentSummary === true &&

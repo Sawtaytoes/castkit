@@ -18,6 +18,8 @@ tile:
 3. Jobs that start with the same words show only the words that differ. The full
    name stays in the title of the text.
 4. One panel can stand beside the cameras while the others share the row below.
+5. All tiles on a screen have the same width, so their text and buttons are the
+   same size. Three tiles are never two and a wide one.
 
 One printer, a finished or failed print, and a printer without a camera keep the
 full card. A camera stays mounted when a card changes its shape, so its video does

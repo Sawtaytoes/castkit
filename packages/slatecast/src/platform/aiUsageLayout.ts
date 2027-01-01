@@ -41,6 +41,8 @@ const MAX_SCALE = 2
  * on one line, while leaving room for provider names, icons and status notices.
  */
 const MIN_COLUMN_WIDTH = 220
+/** At scale 1, the width of a line such as "$18.60 / $20" and "Resets Mon 12:34p". */
+const SPENDING_ROW_WIDTH = 180
 const MAX_COLUMN_COUNT = 3
 /** How much wider than tall a panel must be per extra column. */
 const COLUMN_ASPECT = 1.1
@@ -294,6 +296,9 @@ export const placeSections = ({
       scale,
       columnCount: getColumnCount({ width, height, scale }),
     })
+  const hasSpendingText = providerRows.some((entry) =>
+    entry.rows.some((row) => row.usageWindow.usedText),
+  )
   const candidates = [1, 2, 3].flatMap((columnCount) =>
     [
       ...new Set(
@@ -335,10 +340,17 @@ export const placeSections = ({
                   (columnCount - 1)) /
               columnCount,
             height: Math.max(0, height),
+            // One column may be narrow, but type must not grow past the width
+            // of a row that shows its spending beside its reset time.
             minimumWidth:
-              columnCount === 1
-                ? Math.min(width, MIN_COLUMN_WIDTH * scale)
-                : MIN_COLUMN_WIDTH * scale,
+              columnCount > 1
+                ? MIN_COLUMN_WIDTH * scale
+                : scale > 1 && hasSpendingText
+                  ? SPENDING_ROW_WIDTH * scale
+                  : Math.min(
+                      width,
+                      MIN_COLUMN_WIDTH * scale,
+                    ),
           },
         ],
       }

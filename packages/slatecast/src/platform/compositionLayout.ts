@@ -25,6 +25,8 @@ export type CompositionItem = {
   key: string
   priority: number
   isPrinter: boolean
+  /** Drawn as one of several equal printer tiles, not as a full printer card. */
+  isTile?: boolean
   isOptional?: boolean
   queueRowCount?: number
   ripCount?: number
@@ -244,6 +246,11 @@ const chooseMainCompositionLayout = ({
 }) => {
   const printers = items.filter((item) => item.isPrinter)
   const supporting = items.filter((item) => !item.isPrinter)
+  // A last tile that spans the empty cells would draw larger text than the others.
+  const hasUnevenTiles = (columnCount: number) =>
+    printers.length > 0 &&
+    printers.every((printer) => printer.isTile) &&
+    printers.length % columnCount !== 0
   const lowestPriority = Math.min(
     0,
     ...items.map((item) => item.priority),
@@ -611,6 +618,7 @@ const chooseMainCompositionLayout = ({
     },
     (_unused, index) => index + 1,
   ).flatMap((columnCount) => {
+    if (hasUnevenTiles(columnCount)) return []
     const printerRows = Math.ceil(
       printers.length / columnCount,
     )
@@ -926,6 +934,7 @@ const chooseMainCompositionLayout = ({
               (_unused, index) => index + 1,
             )
             return columnCounts.flatMap((columnCount) => {
+              if (hasUnevenTiles(columnCount)) return []
               const printerRows = Math.ceil(
                 printers.length / columnCount,
               )

@@ -317,3 +317,34 @@ test("a strip at its fractional minimum height keeps every complete quota", () =
   expect(layout.columnCount).toBe(3)
   expect(layout.scale).toBe(0.65)
 })
+
+test("type stops growing where spending and reset time would not fit side by side", () => {
+  const entry = provider({ id: "grok", rowCount: 1 })
+  const spending = {
+    ...entry,
+    rows: entry.rows.map((row) => ({
+      ...row,
+      usageWindow: {
+        ...row.usageWindow,
+        usedText: "$18.60 / $20",
+      },
+    })),
+  }
+  const getScale = (
+    providerRows: Parameters<
+      typeof placeSections
+    >[0]["providerRows"],
+  ) =>
+    placeSections({
+      providerRows,
+      width: 260,
+      height: 700,
+      isAdaptive: true,
+      minimumScale: 0.65,
+      hasViewHeading: false,
+    }).scale
+  expect(getScale([entry])).toBe(2)
+  expect(getScale([spending])).toBeLessThanOrEqual(
+    260 / 180,
+  )
+})
