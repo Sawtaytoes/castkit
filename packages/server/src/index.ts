@@ -1910,10 +1910,17 @@ const main = async () => {
       retainedState.isRead = true
       // Populate each HA image entity with a first frame. Not awaited: the
       // image topic is retained, so a panel is already showing its last frame
-      // and nothing downstream needs this to finish.
+      // and nothing downstream needs this to finish. For the same reason a
+      // photo display waits for its first photo.
       void Promise.all(
         config.devices.map((device) =>
-          pushController.pushDevice(device.id),
+          photoFrameAdapter &&
+          getIsPhotoView(
+            deviceStore.getActiveView(device.id),
+          ) &&
+          !platform.getDeviceTarget(device.id)
+            ? photoFrameAdapter.showFirstPhoto(device.id)
+            : pushController.pushDevice(device.id),
         ),
       )
 
