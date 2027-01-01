@@ -164,9 +164,10 @@ From four printers, the pending button shows its spinner alone and keeps
 half of Pause and Stop's width in every font.
 
 Pause, Resume and Stop sit at the **foot of an active card**, full width and
-split evenly, sized for a fingertip: 56 px tall on a 1280x720 panel, less on a
-smaller one or in a small tile or row, and never under 48 px or over 56 px
-([decision](decisions/2026-10-01-printer-actions-stop-growing-before-camera-and-facts.md)). The box IS
+split evenly, sized for a fingertip: between 48 and 56 px tall in every layout
+([decision](decisions/2026-10-01-printer-actions-stop-growing-before-camera-and-facts.md)).
+The one exception is a single printer on a small round panel, with 268 px or
+less for the view's content, where they are 44 px. The box IS
 the touch area — no pseudo-element pad — because the remote-display renderer
 binds a touch by the bounding box
 (`printerStatusTouchTargets.test.tsx` measures them).
