@@ -3,9 +3,11 @@ import type { ContractData } from "./contracts.ts"
 import {
   evaluateServerHost,
   evaluateServers,
+  getActiveGpuHosts,
   getServerFreshnessDeadlines,
   getServiceMemoryPercent,
   hasServerAttention,
+  readAcknowledgedServerIssues,
   readServerThresholds,
   summarizeCoreThreads,
 } from "./serverHealth.ts"
@@ -404,4 +406,123 @@ test("computes freshness deadlines only for monitored online reporting hosts", (
       }),
     }),
   ).toEqual([baseMs + Math.ceil(1.00001 * 60_000)])
+})
+
+test("a dismissed storage issue stays away until its whole percent rises", () => {
+  const evaluate = (usedPercent: number) =>
+    evaluateServers({
+      data: {
+        hosts: [
+          createHealthyServer({
+            pools: [{ name: "media", usedPercent }],
+          }),
+        ],
+      },
+      acknowledged: { "nas-primary:pool:media": 90 },
+    }).issues
+  expect(evaluate(90.4)).toEqual([])
+  expect(evaluate(91)[0]).toMatchObject({
+    category: "storage",
+    acknowledgement: {
+      key: "nas-primary:pool:media",
+      value: 91,
+    },
+  })
+})
+
+test("a dismissed full pool does not hide a disk fault or another pool", () => {
+  const { issues } = evaluateServers({
+    data: {
+      hosts: [
+        createHealthyServer({
+          pools: [
+            {
+              name: "media",
+              usedPercent: 96,
+              isHealthy: false,
+              statusText: "DEGRADED",
+            },
+            { name: "backups", usedPercent: 96 },
+          ],
+        }),
+      ],
+    },
+    acknowledged: { "nas-primary:pool:media": 96 },
+  })
+  expect(issues).toHaveLength(2)
+  expect(
+    issues.filter(({ acknowledgement }) => acknowledgement),
+  ).toMatchObject([
+    {
+      acknowledgement: { key: "nas-primary:pool:backups" },
+    },
+  ])
+})
+
+test("a panel whose only attention issue is dismissed is not active", () => {
+  const data = {
+    hosts: [
+      createHealthyServer({
+        pools: [{ name: "media", usedPercent: 96 }],
+      }),
+    ],
+  }
+  const nowMs = Date.parse("2026-12-16T12:01:00Z")
+  expect(hasServerAttention({ data, nowMs })).toBe(true)
+  expect(
+    hasServerAttention({
+      data,
+      nowMs,
+      settings: {
+        acknowledgedServerIssues: {
+          "nas-primary:pool:media": 96,
+        },
+      },
+    }),
+  ).toBe(false)
+})
+
+test("unusable dismissed-issue settings are ignored", () => {
+  expect(readAcknowledgedServerIssues()).toEqual({})
+  expect(
+    readAcknowledgedServerIssues({
+      acknowledgedServerIssues: ["a"],
+    }),
+  ).toEqual({})
+  expect(
+    readAcknowledgedServerIssues({
+      acknowledgedServerIssues: { one: 90, two: "91" },
+    }),
+  ).toEqual({ one: 90 })
+})
+
+test("GPU work counts only while it is recent and has tasks", () => {
+  const nowMs = Date.parse("2026-12-16T12:09:00Z")
+  const gpuWork = {
+    totalCount: 7,
+    tasks: [
+      {
+        name: "Web coding",
+        runs: [{ gpus: [{ name: "GPU 1" }] }],
+      },
+    ],
+  }
+  const count = (overrides: Partial<ServerHost>) =>
+    getActiveGpuHosts({
+      data: { hosts: [createHealthyServer(overrides)] },
+      nowMs,
+    }).length
+  expect(count({ gpuWork })).toBe(1)
+  expect(count({})).toBe(0)
+  expect(
+    count({ gpuWork: { ...gpuWork, tasks: [] } }),
+  ).toBe(0)
+  expect(
+    count({
+      gpuWork: {
+        ...gpuWork,
+        updatedAt: "2026-12-16T11:55:00Z",
+      },
+    }),
+  ).toBe(0)
 })

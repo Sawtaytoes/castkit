@@ -501,6 +501,32 @@ test("AI Usage carries the producer's mark, so CastKit keeps no logos of its own
   ])
 })
 
+test("AI Usage passes on a logo's color, and drops a bad color without losing the mark", () => {
+  const getMark = (color?: unknown) =>
+    normalizeAiUsage({
+      providers: [
+        {
+          provider: "claude",
+          brand: {
+            title: "Claude",
+            color: "#123456",
+            mark: {
+              view_box: "0 0 16 16",
+              paths: [{ d: "M1 1Z" }],
+              ...(color === undefined ? {} : { color }),
+            },
+          },
+          windows: [],
+        },
+      ],
+    }).providers[0]?.mark
+  expect(getMark("#DA7756")?.color).toBe("#DA7756")
+  for (const color of [undefined, "orange", "url(x)", 7]) {
+    expect(getMark(color)?.paths).toEqual([{ d: "M1 1Z" }])
+    expect(getMark(color)?.color).toBeUndefined()
+  }
+})
+
 test("AI Usage drops a mark that does not fit the contract and keeps the usage", () => {
   const snapshot = normalizeAiUsage({
     providers: [

@@ -28,7 +28,7 @@ test.each([
   await waitFor(() => {
     const cards = Array.from(
       document.querySelectorAll<HTMLElement>(
-        ".printer-card",
+        ".printer-tile",
       ),
     )
     expect(cards).toHaveLength(2)
@@ -66,9 +66,7 @@ test.each([
         card.clientWidth * 0.8,
       )
       card
-        .querySelectorAll<HTMLElement>(
-          ".printer-action, .printer-band",
-        )
+        .querySelectorAll<HTMLElement>(".printer-action")
         .forEach((control) => {
           const controlBounds =
             control.getBoundingClientRect()

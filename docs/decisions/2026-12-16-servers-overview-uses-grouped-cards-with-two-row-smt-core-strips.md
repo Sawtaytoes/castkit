@@ -4,7 +4,7 @@
 - **Date:** 2026-12-16
 - **Type:** Product behavior / View layout
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** In part (the focus view and the alerts presentation), [server alerts picture the overload](2026-12-31-server-alerts-picture-the-overload-and-details-fit-one-page.md)
 
 ## Decision
 

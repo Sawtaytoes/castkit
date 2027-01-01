@@ -12,7 +12,10 @@ import {
 } from "@castkit/sdk/kidsPointsScan"
 import { selectPanelData } from "@castkit/sdk/panelSelection"
 import { getActiveScoreboard } from "@castkit/sdk/scoreboard"
-import { hasServerAttention } from "@castkit/sdk/serverHealth"
+import {
+  getActiveGpuHosts,
+  hasServerAttention,
+} from "@castkit/sdk/serverHealth"
 import {
   getTemporaryViewSeconds,
   type RepaintGrade,
@@ -162,6 +165,18 @@ export const isPanelActive = ({
   }
   const channelId =
     panel.bindings.data ?? Object.values(panel.bindings)[0]
+  // The servers channel answers for server alerts; GPU work is its own question.
+  if (panel.specId === "gpu-work") {
+    const data = channels[channelId ?? ""]?.data as
+      | ContractData["servers.v1"]
+      | null
+      | undefined
+    return Boolean(
+      data &&
+        getActiveGpuHosts({ data, nowMs: Date.now() })
+          .length,
+    )
+  }
   return channelId === undefined
     ? undefined
     : isChannelActive(

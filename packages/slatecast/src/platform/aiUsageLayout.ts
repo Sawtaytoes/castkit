@@ -41,6 +41,27 @@ const MAX_SCALE = 2
  * on one line, while leaving room for provider names, icons and status notices.
  */
 const MIN_COLUMN_WIDTH = 220
+/** The longest reset text, "Resets Wed 10:00a", and the gap before it, at scale 1. */
+const RESET_TEXT_WIDTH = 128
+/** The widest average character of a spending text such as "$18.60 / $20", at scale 1. */
+const SPENDING_CHARACTER_WIDTH = 6.5
+
+/** The width, at scale 1, of the longest line with a spending text and a reset time. */
+const getSpendingRowWidth = (
+  providerRows: readonly ProviderRows[],
+) => {
+  const longest = Math.max(
+    0,
+    ...providerRows.flatMap((entry) =>
+      entry.rows.map(
+        (row) => row.usageWindow.usedText?.length ?? 0,
+      ),
+    ),
+  )
+  return longest > 0
+    ? RESET_TEXT_WIDTH + longest * SPENDING_CHARACTER_WIDTH
+    : 0
+}
 const MAX_COLUMN_COUNT = 3
 /** How much wider than tall a panel must be per extra column. */
 const COLUMN_ASPECT = 1.1
@@ -294,6 +315,7 @@ export const placeSections = ({
       scale,
       columnCount: getColumnCount({ width, height, scale }),
     })
+  const spendingRowWidth = getSpendingRowWidth(providerRows)
   const candidates = [1, 2, 3].flatMap((columnCount) =>
     [
       ...new Set(
@@ -335,10 +357,14 @@ export const placeSections = ({
                   (columnCount - 1)) /
               columnCount,
             height: Math.max(0, height),
-            minimumWidth:
-              columnCount === 1
-                ? Math.min(width, MIN_COLUMN_WIDTH * scale)
-                : MIN_COLUMN_WIDTH * scale,
+            // One column may be narrow, but type must not grow past the width
+            // of a row that shows its spending beside its reset time.
+            minimumWidth: Math.max(
+              scale > 1 ? spendingRowWidth * scale : 0,
+              columnCount > 1
+                ? MIN_COLUMN_WIDTH * scale
+                : Math.min(width, MIN_COLUMN_WIDTH * scale),
+            ),
           },
         ],
       }

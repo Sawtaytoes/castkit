@@ -1057,6 +1057,14 @@ const viewSpecs: ViewSpec[] = [
   },
   {
     ...view({
+      id: "gpu-work",
+      name: "GPU work",
+      type: "servers.v1",
+    }),
+    renderers: ["browser"],
+  },
+  {
+    ...view({
       id: "servers",
       name: "Servers",
       type: "servers.v1",
@@ -1761,7 +1769,7 @@ const viewGroups = [
   {
     id: "servers",
     name: "Servers",
-    specs: ["servers"],
+    specs: ["servers", "gpu-work"],
   },
   {
     id: "home-controls",

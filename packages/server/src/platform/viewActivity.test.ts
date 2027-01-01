@@ -594,6 +594,41 @@ test("a servers channel is active only when a host has an attention issue", () =
   ).toEqual({ servers: true })
 })
 
+test("GPU work is active only while a GPU has a task, and apart from server alerts", () => {
+  const gpuView = view([
+    { id: "gpu-work", channelId: "servers/live" },
+    { id: "servers", channelId: "servers/live" },
+  ])
+  const getActivity = (tasks: unknown[]) =>
+    getPanelActivity({
+      view: gpuView,
+      channels: {
+        "servers/live": channel("servers.v1", {
+          hosts: [
+            {
+              id: "nas",
+              name: "NAS",
+              group: "Servers",
+              gpuWork: { totalCount: 2, tasks },
+            },
+          ],
+        }),
+      },
+    })
+  expect(
+    getActivity([
+      {
+        name: "Web coding",
+        runs: [{ gpus: [{ name: "GPU 1" }] }],
+      },
+    ]),
+  ).toEqual({ "gpu-work": true, servers: false })
+  expect(getActivity([])).toEqual({
+    "gpu-work": false,
+    servers: false,
+  })
+})
+
 test("a scoreboard is active while a game is played, until its end time", () => {
   const game = {
     isActive: true,

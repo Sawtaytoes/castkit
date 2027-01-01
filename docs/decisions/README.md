@@ -1,6 +1,11 @@
 # CastKit decision records
 - [2026-12-31: Printer Status tiles put the text under the picture](2026-12-31-printer-status-tiles-put-the-text-under-the-picture.md)
+- [2026-12-31: Server alerts picture the overload, and one server's details fit one page](2026-12-31-server-alerts-picture-the-overload-and-details-fit-one-page.md)
+- [2026-12-31: A person dismisses a full pool until it gets worse](2026-12-31-a-person-dismisses-a-full-pool-until-it-gets-worse.md)
+- [2026-12-31: GPU work draws one line per task](2026-12-31-gpu-work-draws-one-line-per-task.md)
+- [2026-12-31: Cameras fill their cards when printers share a composition](2026-12-31-cameras-fill-their-cards-when-printers-share-a-composition.md)
 - [2026-12-31: A game takes the full-color displays until its end time](2026-12-31-a-game-takes-the-full-color-displays-until-its-end-time.md)
+- [2026-12-31: An AI Usage mark can carry its logo's color](2026-12-31-an-ai-usage-mark-can-carry-its-logo-color.md)
 - [2026-12-30: The desktop settings show the monitor map, and order pages for this computer](2026-12-30-the-desktop-settings-show-the-monitor-map-and-order-pages-for-this-computer.md)
 - [2026-12-30: A click on the tray icon opens the settings window](2026-12-30-a-click-on-the-tray-icon-opens-the-settings-window.md)
 - [2026-12-28: The desktop app is a Sendspin player, through a native program](2026-12-28-the-desktop-app-is-a-sendspin-player-through-a-native-program.md)

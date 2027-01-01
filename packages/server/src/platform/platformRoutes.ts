@@ -5,6 +5,7 @@ import type {
   SourceDefinition,
   ViewDefinition,
 } from "@castkit/sdk/contracts"
+import { ACKNOWLEDGE_SERVER_ISSUE } from "@castkit/sdk/serverHealth"
 import type { Context, Hono } from "hono"
 import { z } from "zod"
 import { resolveSlatecastBuildId } from "../browser/pages.ts"
@@ -1532,6 +1533,25 @@ export const attachPlatformRoutes = ({
           { error: "This panel has no control source" },
           400,
         )
+      // CastKit keeps this answer itself; the source never sees it.
+      if (
+        panel.specId === "servers" &&
+        action === ACKNOWLEDGE_SERVER_ISSUE
+      ) {
+        const channel = platform.hub.get(channelId)
+        return channel &&
+          typeof payload.key === "string" &&
+          platform.serverAcknowledgements.acknowledge({
+            channel,
+            key: payload.key,
+            settings: panel.settings,
+          })
+          ? context.json({ result: {} })
+          : context.json(
+              { error: "This issue is no longer reported" },
+              409,
+            )
+      }
       if (platform.hub.get(channelId)?.status !== "ready")
         return context.json(
           { error: "The source is not ready for controls" },

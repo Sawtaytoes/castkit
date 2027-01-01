@@ -25,6 +25,8 @@ export type CompositionItem = {
   key: string
   priority: number
   isPrinter: boolean
+  /** Drawn as one of several equal printer tiles, not as a full printer card. */
+  isTile?: boolean
   isOptional?: boolean
   queueRowCount?: number
   ripCount?: number
@@ -37,7 +39,15 @@ export type CompositionItem = {
   insetWidth?: number
   insetHeight?: number
   summaryHeight?: number
+  /**
+   * The content height this panel needs at a content width. A panel that
+   * answers is scored by whether it fits, so it never takes room it cannot use.
+   */
+  getContentHeight?: (contentWidth: number) => number
 }
+
+/** The most printers that stand side by side. */
+const MAXIMUM_PRINTER_COLUMNS = 4
 
 /** A panel's default priority when it supports, rather than does, the work. */
 const SUPPORTING_PRIORITY = 1
@@ -111,6 +121,12 @@ const minimumItemHeight = ({
   item: CompositionItem
   width: number
 }) => {
+  if (item.getContentHeight)
+    return (
+      item.getContentHeight(
+        width - (item.insetWidth ?? 0),
+      ) + (item.insetHeight ?? 0)
+    )
   if (item.usageRows) return usageHeight(item, width)
   if (item.ripCount)
     return ripStatusHeight(item, width).minimum
@@ -138,6 +154,79 @@ const minimumItemHeight = ({
   return item.minimumHeight
 }
 
+/**
+ * Put rows with different column widths on one grid. Each cell edge becomes a
+ * grid line, and a cell spans the tracks between its edges.
+ */
+const placeRows = ({
+  rows,
+  gap,
+}: {
+  rows: {
+    height: number
+    cells: { key: string; width: number }[]
+  }[]
+  gap: number
+}) => {
+  // Edges sit in the middle of a gap, so neighbors share one edge.
+  const placed = rows.map((row) =>
+    row.cells.map((cell, index) => {
+      const start = row.cells
+        .slice(0, index)
+        .reduce(
+          (total, item) => total + item.width + gap,
+          0,
+        )
+      return {
+        key: cell.key,
+        start: Math.round(start),
+        end: Math.round(start + cell.width + gap),
+      }
+    }),
+  )
+  // A track narrower than the gap would be negative, so close edges become one.
+  const edges = placed
+    .flat()
+    .flatMap((cell) => [cell.start, cell.end])
+    .toSorted((left, right) => left - right)
+    .reduce<number[]>(
+      (kept, edge) =>
+        kept.length && edge - defined(kept.at(-1)) <= gap
+          ? kept
+          : kept.concat(edge),
+      [],
+    )
+  const nearest = (edge: number) =>
+    edges.reduce(
+      (best, candidate, index) =>
+        Math.abs(candidate - edge) <
+        Math.abs(defined(edges[best]) - edge)
+          ? index
+          : best,
+      0,
+    )
+  return {
+    columns: edges
+      .slice(1)
+      .map(
+        (edge, index) => edge - defined(edges[index]) - gap,
+      ),
+    rows: rows.map((row) => row.height),
+    cells: placed.flatMap((row, rowIndex) =>
+      row.map((cell) => {
+        const column = nearest(cell.start)
+        return {
+          key: cell.key,
+          column,
+          row: rowIndex,
+          columnSpan: nearest(cell.end) - column,
+          rowSpan: 1,
+        }
+      }),
+    ),
+  }
+}
+
 /** Score the composition with the same policy each media card uses internally. */
 const chooseMainCompositionLayout = ({
   width,
@@ -160,6 +249,25 @@ const chooseMainCompositionLayout = ({
 }) => {
   const printers = items.filter((item) => item.isPrinter)
   const supporting = items.filter((item) => !item.isPrinter)
+  // A last tile that spans the empty cells would draw larger text than the
+  // other tiles. A last full card may span them.
+  const hasUnevenTiles = (columnCount: number) =>
+    printers.length % columnCount !== 0 &&
+    printers.at(-1)?.isTile === true &&
+    printers.filter((printer) => printer.isTile).length > 1
+  // A few printers always have a layout without an empty cell. With more
+  // printers than fit in one row, an empty cell is better than one column.
+  const isSkipped = (columnCount: number) =>
+    hasUnevenTiles(columnCount) &&
+    printers.length <= MAXIMUM_PRINTER_COLUMNS
+  const getPrinterSpan = (
+    index: number,
+    columnCount: number,
+  ) =>
+    index === printers.length - 1 &&
+    !hasUnevenTiles(columnCount)
+      ? columnCount - (index % columnCount)
+      : 1
   const lowestPriority = Math.min(
     0,
     ...items.map((item) => item.priority),
@@ -277,28 +385,35 @@ const chooseMainCompositionLayout = ({
               priority: item.priority,
               width: usage
                 ? usage.scale * 100
-                : item.ripCount
-                  ? 1
-                  : contentWidth,
-              height: usage
-                ? 1
-                : item.isOptional
+                : item.getContentHeight
                   ? Math.min(
-                      COMPACT_MUSIC_HEIGHT,
-                      Math.max(
+                      1,
+                      cellHeight /
+                        Math.max(1, minimumHeight),
+                    ) * 100
+                  : item.ripCount
+                    ? 1
+                    : contentWidth,
+              height:
+                usage || item.getContentHeight
+                  ? 1
+                  : item.isOptional
+                    ? Math.min(
+                        COMPACT_MUSIC_HEIGHT,
+                        Math.max(
+                          0,
+                          cellHeight -
+                            (item.insetHeight ?? 0),
+                        ),
+                      )
+                    : Math.max(
                         0,
                         cellHeight -
-                          (item.insetHeight ?? 0),
+                          factsHeight -
+                          (item.isPrinter && detailLevel < 3
+                            ? 12
+                            : 0),
                       ),
-                    )
-                  : Math.max(
-                      0,
-                      cellHeight -
-                        factsHeight -
-                        (item.isPrinter && detailLevel < 3
-                          ? 12
-                          : 0),
-                    ),
               visibilityPriority: item.isPrinter
                 ? 3
                 : item.isOptional
@@ -318,34 +433,37 @@ const chooseMainCompositionLayout = ({
                 : item.aspectRatio,
               // Compact music spends spare height after quotas fit at their
               // established 0.65 readable floor, rather than enlarging labels.
-              idealArea: usage
-                ? hasCompactMusic
-                  ? 65
-                  : item.priority > highestPrinterPriority
+              idealArea: item.getContentHeight
+                ? 100
+                : usage
+                  ? hasCompactMusic
+                    ? 65
+                    : item.priority > highestPrinterPriority
+                      ? undefined
+                      : 100
+                  : item.isPrinter
                     ? undefined
-                    : 100
-                : item.isPrinter
-                  ? undefined
-                  : item.ripCount
-                    ? ripStatusHeight(item, cellWidth)
-                        .preferred
-                    : item.isOptional
-                      ? Math.max(
-                          0,
-                          item.minimumWidth -
-                            (item.insetWidth ?? 0),
-                        ) * COMPACT_MUSIC_HEIGHT
-                      : // With compact music present, a supporting panel
-                        // stops at three times its minimum so music can
-                        // spend the spare room, as quotas stop at 0.65.
-                        // A panel ranked above supporting work keeps its
-                        // larger share.
-                        item.minimumWidth *
-                        item.minimumHeight *
-                        (hasCompactMusic &&
-                        item.priority <= SUPPORTING_PRIORITY
-                          ? 3
-                          : 4),
+                    : item.ripCount
+                      ? ripStatusHeight(item, cellWidth)
+                          .preferred
+                      : item.isOptional
+                        ? Math.max(
+                            0,
+                            item.minimumWidth -
+                              (item.insetWidth ?? 0),
+                          ) * COMPACT_MUSIC_HEIGHT
+                        : // With compact music present, a supporting panel
+                          // stops at three times its minimum so music can
+                          // spend the spare room, as quotas stop at 0.65.
+                          // A panel ranked above supporting work keeps its
+                          // larger share.
+                          item.minimumWidth *
+                          item.minimumHeight *
+                          (hasCompactMusic &&
+                          item.priority <=
+                            SUPPORTING_PRIORITY
+                            ? 3
+                            : 4),
             },
             {
               priority: 0,
@@ -511,12 +629,13 @@ const chooseMainCompositionLayout = ({
   const cardCandidates = Array.from(
     {
       length: Math.min(
-        4,
+        MAXIMUM_PRINTER_COLUMNS,
         Math.max(1, printers.length, supporting.length),
       ),
     },
     (_unused, index) => index + 1,
   ).flatMap((columnCount) => {
+    if (isSkipped(columnCount)) return []
     const printerRows = Math.ceil(
       printers.length / columnCount,
     )
@@ -540,10 +659,7 @@ const chooseMainCompositionLayout = ({
     const fittedPrinterHeight = Math.max(
       0,
       ...printers.map((item, index) => {
-        const span =
-          index === printers.length - 1
-            ? columnCount - (index % columnCount)
-            : 1
+        const span = getPrinterSpan(index, columnCount)
         const cellWidth =
           columnWidth * span + gap * (span - 1)
         return (
@@ -606,10 +722,7 @@ const chooseMainCompositionLayout = ({
           key: item.key,
           column: index % columnCount,
           row: Math.floor(index / columnCount),
-          columnSpan:
-            index === printers.length - 1
-              ? columnCount - (index % columnCount)
-              : 1,
+          columnSpan: getPrinterSpan(index, columnCount),
           rowSpan: 1,
         }))
         .concat(
@@ -640,6 +753,137 @@ const chooseMainCompositionLayout = ({
         : makeCandidate(candidate)
     })
   })
+  // Full-width rows: each panel gets the height it needs, and they share the rest.
+  const fittedRows =
+    printers.length === 0 &&
+    supporting.length > 1 &&
+    supporting.some((item) => item.getContentHeight)
+      ? (() => {
+          const minimums = supporting.map((item) =>
+            minimumItemHeight({ item, width }),
+          )
+          const room =
+            height - gap * (supporting.length - 1)
+          const needed = minimums.reduce(
+            (total, value) => total + value,
+            0,
+          )
+          return makeCandidate({
+            id: "cards",
+            columns: [width],
+            rows: minimums.map(
+              (minimum) =>
+                minimum *
+                Math.max(0, room / Math.max(1, needed)),
+            ),
+            cells: supporting.map((item, index) => ({
+              key: item.key,
+              column: 0,
+              row: index,
+              columnSpan: 1,
+              rowSpan: 1,
+            })),
+          })
+        })()
+      : []
+  // One panel stands beside the cameras, and the others share the row below.
+  const sharedRows =
+    printers.length > 0 &&
+    printers.length <= 3 &&
+    supporting.length > 1 &&
+    supporting.some((item) => item.getContentHeight)
+      ? supporting.flatMap((side) =>
+          [side.minimumWidth, 280, 340].flatMap(
+            (sideWidth) => {
+              const below = supporting.filter(
+                (item) => item !== side,
+              )
+              const printerWidth =
+                (width -
+                  sideWidth -
+                  gap * printers.length) /
+                printers.length
+              if (printerWidth < 180) return []
+              return [undefined, ...below].flatMap(
+                (wider) => {
+                  const totalShare =
+                    below.length + (wider ? 0.25 : 0)
+                  const belowWidths = below.map(
+                    (item) =>
+                      ((width - gap * (below.length - 1)) *
+                        (item === wider ? 1.25 : 1)) /
+                      totalShare,
+                  )
+                  const belowHeight = Math.max(
+                    ...below.map((item, index) =>
+                      minimumItemHeight({
+                        item,
+                        width: defined(belowWidths[index]),
+                      }),
+                    ),
+                  )
+                  const printerHeight = Math.max(
+                    minimumItemHeight({
+                      item: side,
+                      width: sideWidth,
+                    }),
+                    ...printers.map(
+                      (item) =>
+                        measureFacts(
+                          item.key,
+                          printerWidth,
+                        ) +
+                        (printerWidth -
+                          (item.insetWidth ?? 0)) /
+                          (item.aspectRatio ?? 16 / 9),
+                    ),
+                  )
+                  return [
+                    belowHeight,
+                    Math.max(
+                      belowHeight,
+                      height - gap - printerHeight,
+                    ),
+                  ].flatMap((lowerHeight) =>
+                    makeCandidate({
+                      id: "cards",
+                      ...placeRows({
+                        gap,
+                        rows: [
+                          {
+                            height:
+                              height - gap - lowerHeight,
+                            cells: printers
+                              .map((item) => ({
+                                key: item.key,
+                                width: printerWidth,
+                              }))
+                              .concat({
+                                key: side.key,
+                                width: sideWidth,
+                              }),
+                          },
+                          {
+                            height: lowerHeight,
+                            cells: below.map(
+                              (item, index) => ({
+                                key: item.key,
+                                width: defined(
+                                  belowWidths[index],
+                                ),
+                              }),
+                            ),
+                          },
+                        ],
+                      }),
+                    }),
+                  )
+                },
+              )
+            },
+          ),
+        )
+      : []
   // Unequal supporting rows preserve a full points board before music spends spare height.
   const stackedCandidates =
     printers.length === 0 &&
@@ -701,6 +945,7 @@ const chooseMainCompositionLayout = ({
               (_unused, index) => index + 1,
             )
             return columnCounts.flatMap((columnCount) => {
+              if (isSkipped(columnCount)) return []
               const printerRows = Math.ceil(
                 printers.length / columnCount,
               )
@@ -727,10 +972,10 @@ const chooseMainCompositionLayout = ({
                   row:
                     Math.floor(index / columnCount) *
                     supporting.length,
-                  columnSpan:
-                    index === printers.length - 1
-                      ? columnCount - (index % columnCount)
-                      : 1,
+                  columnSpan: getPrinterSpan(
+                    index,
+                    columnCount,
+                  ),
                   rowSpan: supporting.length,
                 }))
                 .concat(
@@ -760,10 +1005,16 @@ const chooseMainCompositionLayout = ({
       : []
   const candidates =
     mode === "cards"
-      ? cardCandidates.concat(stackedCandidates)
+      ? fittedRows.concat(
+          cardCandidates,
+          sharedRows,
+          stackedCandidates,
+        )
       : mode === "rail" && railCandidates.length
         ? railCandidates
-        : cardCandidates.concat(
+        : fittedRows.concat(
+            cardCandidates,
+            sharedRows,
             stackedCandidates,
             railCandidates,
           )

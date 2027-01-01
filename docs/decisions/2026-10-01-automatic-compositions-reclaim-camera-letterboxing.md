@@ -4,7 +4,7 @@ Status: Accepted
 Date: 2026-10-01
 Type: Layout
 Supersedes: None
-Superseded by: None
+Superseded by: In part (two or more printers), [cameras fill their cards](2026-12-31-cameras-fill-their-cards-when-printers-share-a-composition.md)
 
 ## Decision
 
