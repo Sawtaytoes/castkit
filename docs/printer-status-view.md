@@ -303,7 +303,9 @@ The rows and the strip are from 2026-11-22
    strip with the name over the job, the band, and Pause and Stop (or Clear
    plate). The state chip stands on the picture's corner. `printerRowFit.ts`
    picks the grid of two or more columns with the largest pictures; each tile
-   is at least 380 px wide and 204 px tall, so a picture is at least 96 px.
+   is at least 380 px wide and 204 px tall, so a picture is at least 96 px,
+   less the second line of a long fault. In a tile under about 460 px wide the
+   printer's number stands on the other corner, so its name has that room.
    The 1280×720 panel draws four printers in 2×2, five and six in 3×2, and
    seven to nine in 3×3. The strip and its type grow with the tile. A fault,
    in up to two lines, or how a print ended takes the line of facts. In a

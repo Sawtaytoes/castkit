@@ -638,6 +638,72 @@ describe("Printer Status on the 1280x720 workbench panel", () => {
     })
   })
 
+  test.each([
+    { isViewHeld: false },
+    { isViewHeld: true },
+  ])("a narrow tile keeps a long printer name whole and room for the filament name, held $isViewHeld", async ({
+    isViewHeld,
+  }) => {
+    await mountOnPanel({
+      ...WORKBENCH,
+      isViewHeld,
+      printers: [
+        buildPrinterJob({
+          ...buildPrinters(1)[0],
+          name: "Quadrahedron",
+        }),
+        ...buildPrinters(9).slice(1),
+      ],
+    })
+
+    const card = document.querySelector(".printer-card")
+    const name = card?.querySelector(".printer-name")
+    expect(name?.scrollWidth).toBeLessThanOrEqual(
+      name?.clientWidth ?? 0,
+    )
+    // A four-digit layer and a finish on another day take the most room.
+    expect(
+      card
+        ?.querySelector(".printer-filament-name")
+        ?.getBoundingClientRect().width,
+    ).toBeGreaterThanOrEqual(44)
+  })
+
+  test.each([
+    { width: 1280, height: 720, count: 9 },
+    { width: 1920, height: 1080, count: 4 },
+  ])("$count tiles at $width by $height keep controls a fingertip tall, and Pause and Stop at most 56 px", async ({
+    count,
+    height,
+    width,
+  }) => {
+    await mountOnPanel({
+      width,
+      height,
+      printers: buildPrinters(count),
+    })
+
+    const heightsOf = (selector: string) =>
+      Array.from(document.querySelectorAll(selector)).map(
+        (control) => control.getBoundingClientRect().height,
+      )
+    const actionHeights = heightsOf(".printer-action")
+    expect(
+      Math.min(...actionHeights),
+    ).toBeGreaterThanOrEqual(48)
+    expect(Math.max(...actionHeights)).toBeLessThanOrEqual(
+      56,
+    )
+    // A fault stands in for the line of facts, so that card has no button.
+    expect(
+      Math.min(
+        ...heightsOf(
+          ".printer-card:not(:has(.printer-problem)) .printer-filament-button",
+        ),
+      ),
+    ).toBeGreaterThanOrEqual(48)
+  })
+
   test("a pending button in a tile shows its spinner and keeps its words for a screen reader", async () => {
     await mountOnPanel({
       ...WORKBENCH,

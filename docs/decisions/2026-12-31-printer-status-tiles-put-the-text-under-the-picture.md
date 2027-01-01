@@ -14,7 +14,11 @@
 1. **Four or more printers are tiles.** A tile is the picture, with every word and
    control under it: one line of facts (Layer, Finishes, and Filament), then a strip
    with the name over the job, the progress band, and Pause and Stop. Only the state
-   chip stands on the picture's corner, so the printer's name keeps its width.
+   chip stands on the picture's corner, and in a narrow tile the printer's number on
+   the other one, so the printer's name keeps its width. Pause and Stop stay between
+   48 and 56 px tall, as
+   [printer actions stop growing](2026-10-01-printer-actions-stop-growing-before-camera-and-facts.md)
+   says.
 2. **The screen picks the grid.** The view takes the grid of two or more columns that
    draws the largest pictures with every tile at least 380 px wide and 204 px tall. A
    grid with more columns must make the picture over 15% larger to win. The 1280×720

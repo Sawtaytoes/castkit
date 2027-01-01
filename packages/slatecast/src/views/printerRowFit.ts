@@ -76,7 +76,10 @@ export const PRINTER_TILE_MIN_WIDTH = 380
  */
 const PRINTER_TILE_TEXT_HEIGHT = 108
 
-/** The shortest picture a tile may draw, as in a stacked quad card. */
+/**
+ * The shortest picture a tile may draw, as in a stacked quad card. A fault's
+ * second line takes a little of it on its own tile.
+ */
 const PRINTER_TILE_PLATE_MIN_HEIGHT = 96
 
 /** The shortest tile. */

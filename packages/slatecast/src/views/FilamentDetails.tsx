@@ -101,7 +101,10 @@ export const FilamentControl = ({
       <span class="printer-filament-count">
         {count ? (
           <>
-            {countText}
+            {count}
+            <span class="printer-filament-more">
+              {count === 1 ? " filament" : " filaments"}
+            </span>
             <span class="printer-filament-details">
               {" "}
               · Details

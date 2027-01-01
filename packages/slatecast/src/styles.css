@@ -3156,7 +3156,7 @@ html[data-grayscale-text="true"] {
 .printer-status[data-layout="tiles"] .printer-band {
   grid-area: band;
   align-self: center;
-  height: clamp(48px, 14cqh, 72px);
+  height: clamp(48px, 14cqh, 56px);
   margin-top: 0;
 }
 
@@ -3190,10 +3190,11 @@ html[data-grayscale-text="true"] {
   gap: clamp(6px, 1.4cqw, 12px);
 }
 
-/* Narrow sides, so "Resume" keeps its whole word in a wide fallback font. */
+/* Never over 56 px: past that, the space belongs to the picture. Narrow
+   sides, so "Resume" keeps its whole word in a wide fallback font. */
 .printer-status[data-layout="tiles"] .printer-action,
 .printer-status[data-layout="tiles"] .printer-clear {
-  height: clamp(48px, 14cqh, 72px);
+  height: clamp(48px, 14cqh, 56px);
   min-height: 48px;
   max-height: none;
   padding: 4px 2px;
@@ -3253,9 +3254,13 @@ html[data-grayscale-text="true"] {
 
 .printer-status[data-layout="tiles"]
   .printer-filament-button {
+  /* A fingertip tall: it reaches up over the foot of the picture, whose own
+     tap keeps everything above. The words center on the 28 px line. */
+  top: auto;
   align-items: center;
+  height: 48px;
   min-height: 0;
-  padding: 0 8px;
+  padding: 22px 8px 0;
 }
 
 .printer-status[data-layout="tiles"]
@@ -3279,11 +3284,24 @@ html[data-grayscale-text="true"] {
   display: none;
 }
 
-/* In a narrow tile, the filament's name needs the room more than the word. */
+/*
+ * A narrow tile's names need the room. The filament's count keeps its number
+ * and drops its words, which the button's own name still says. The printer's
+ * number moves to the tile's other corner, so a name such as "Quadrahedron"
+ * stays whole.
+ */
 @container (max-width: 440px) {
   .printer-status[data-layout="tiles"]
     .printer-filament-more {
     display: none;
+  }
+
+  .printer-status[data-layout="tiles"] .printer-index {
+    position: absolute;
+    z-index: 1;
+    top: 8px;
+    right: 8px;
+    pointer-events: none;
   }
 }
 
