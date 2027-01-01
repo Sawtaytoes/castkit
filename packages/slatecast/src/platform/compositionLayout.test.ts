@@ -424,3 +424,159 @@ test.each([
     fitHeights(prioritizeUsage).slice(0, printerCount),
   )
 })
+
+const fitted = (
+  key: string,
+  getContentHeight: (width: number) => number,
+): CompositionItem => ({
+  key,
+  priority: 1,
+  isPrinter: false,
+  minimumWidth: 240,
+  minimumHeight: 0,
+  getContentHeight,
+})
+
+test("panels that know their height stack at full width, each with the height it needs", () => {
+  const layout = choose(
+    [
+      fitted("alerts", () => 200),
+      fitted("accounts", () => 100),
+      fitted("gpus", () => 100),
+    ],
+    996,
+    464,
+  )
+  expect(layout?.style.gridTemplateColumns).not.toContain(
+    " minmax",
+  )
+  const [alerts = 0, accounts, gpus] = String(
+    layout?.style.gridTemplateRows,
+  )
+    .matchAll(/([\d.]+)fr/g)
+    .map((match) => Number(match[1]))
+  expect(alerts).toBeCloseTo(220)
+  expect(accounts).toBeCloseTo(110)
+  expect(gpus).toBeCloseTo(110)
+})
+
+test("panels move side by side when full-width rows would not fit", () => {
+  const layout = choose(
+    ["alerts", "accounts", "gpus"].map((key) =>
+      fitted(key, () => 300),
+    ),
+    996,
+    464,
+  )
+  expect(
+    new Set(
+      Object.values(layout?.cells ?? {}).map(
+        ({ gridRow }) => gridRow,
+      ),
+    ).size,
+  ).toBe(1)
+})
+
+test("one panel can stand beside two cameras while the others share the row below", () => {
+  const layout = choose(
+    [
+      printer("one"),
+      printer("two"),
+      fitted("alerts", () => 170),
+      fitted("accounts", () => 150),
+      fitted("gpus", () => 150),
+    ],
+    996,
+    464,
+  )
+  const rowOf = (key: string) => layout?.cells[key]?.gridRow
+  expect(rowOf("one")).toBe(rowOf("two"))
+  const supporting = ["alerts", "accounts", "gpus"]
+  expect(
+    supporting.filter((key) => rowOf(key) === rowOf("one")),
+  ).toHaveLength(1)
+  expect(
+    new Set(
+      Object.values(layout?.cells ?? {}).map(
+        ({ gridRow, gridColumn }) =>
+          `${gridRow}:${gridColumn}`,
+      ),
+    ).size,
+  ).toBe(5)
+})
+const tile = (key: string): CompositionItem => ({
+  ...printer(key),
+  isTile: true,
+  minimumWidth: 180,
+  minimumHeight: 0,
+})
+const spanOf = (gridColumn: unknown) =>
+  String(gridColumn).split("span ")[1]
+test.each(
+  [
+    { width: 1264, height: 784 },
+    { width: 1008, height: 584 },
+    { width: 700, height: 1100 },
+  ].flatMap((size) =>
+    (["cards", "rail", "adaptive"] as const).flatMap(
+      (mode) =>
+        [
+          { name: "3 tiles", fullCards: 0, tiles: 3 },
+          {
+            name: "a full card and 2 tiles",
+            fullCards: 1,
+            tiles: 2,
+          },
+          {
+            name: "2 full cards and 3 tiles",
+            fullCards: 2,
+            tiles: 3,
+          },
+          { name: "5 tiles", fullCards: 0, tiles: 5 },
+          { name: "7 tiles", fullCards: 0, tiles: 7 },
+        ].map((printers) => ({
+          ...size,
+          mode,
+          ...printers,
+        })),
+    ),
+  ),
+)("printer tiles are all the same width: $name, $mode at $width × $height", ({
+  width,
+  height,
+  mode,
+  fullCards,
+  tiles,
+}) => {
+  const tileItems = Array.from(
+    { length: tiles },
+    (_unused, index) => tile(`tile-${index}`),
+  )
+  const layout = choose(
+    [
+      ...Array.from(
+        { length: fullCards },
+        (_unused, index) => printer(`card-${index}`),
+      ),
+      ...tileItems,
+      ai,
+    ],
+    width,
+    height,
+    mode,
+  )
+  const spans = tileItems.map(({ key }) =>
+    spanOf(layout?.cells[key]?.gridColumn),
+  )
+  expect(spans).not.toContain(undefined)
+  expect(new Set(spans).size).toBe(1)
+})
+test("five tiles on a wide display do not stand in one column", () => {
+  const keys = ["one", "two", "three", "four", "five"]
+  const layout = choose(keys.map(tile), 1264, 784)
+  expect(
+    new Set(
+      keys.map((key) => layout?.cells[key]?.gridColumn),
+    ).size,
+  ).toBeGreaterThan(1)
+})

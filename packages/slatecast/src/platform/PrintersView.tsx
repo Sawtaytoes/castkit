@@ -14,6 +14,7 @@ import {
 } from "../views/printerJob.ts"
 import { CameraImage } from "./CameraImage.tsx"
 import { useDisplayProperties } from "./displayProperties.ts"
+import { PrinterTileFacts } from "./PrinterTile.tsx"
 import { safeMediaUrl } from "./protocol.ts"
 import { usePrinterLayout } from "./usePrinterLayout.ts"
 
@@ -79,6 +80,8 @@ const PrinterCard = ({
   )
   const imageUrl = cameraUrl ?? printPreviewUrl
   const isCamera = Boolean(cameraUrl)
+  const isTile =
+    settings.isTile === true && isCamera && !isSettled
   const cardRef = usePrinterLayout({
     isCamera,
     hasImage: Boolean(imageUrl),
@@ -87,12 +90,76 @@ const PrinterCard = ({
       settings.minimumDetailLevel ?? 0,
     ),
     contentKey: JSON.stringify([
+      isTile,
       printer,
       isControlEnabled,
       controlDisabledReason,
       expandedId,
     ]),
   })
+  const intent =
+    printer.state === "finished"
+      ? "success"
+      : printer.state === "failed" || printer.problemText
+        ? "danger"
+        : printer.state === "paused"
+          ? "warning"
+          : "neutral"
+  // Both shapes start with this element, so a camera stays mounted, and its
+  // video keeps playing, when another printer starts or stops.
+  const media = imageUrl ? (
+    <ExpandableMedia
+      className="platform-printer-media"
+      name={`${printer.name} ${isCamera ? "camera" : "print image"}`}
+    >
+      {isCamera ? (
+        <CameraImage
+          url={imageUrl}
+          name={printer.name}
+          isLive={camera?.isLive ?? printer.cameraIsLive}
+          format={camera?.format ?? printer.cameraFormat}
+          className="platform-printer-image"
+        />
+      ) : (
+        <img
+          class="platform-printer-image"
+          src={imageUrl}
+          alt=""
+        />
+      )}
+    </ExpandableMedia>
+  ) : null
+  if (isTile) {
+    return (
+      <article
+        class="printer-tile"
+        aria-label={printer.name}
+        data-state={printer.state}
+        data-intent={intent}
+      >
+        {media}
+        <PrinterTileFacts
+          printer={printer}
+          title={
+            typeof settings.tileTitle === "string"
+              ? settings.tileTitle
+              : getPrinterJobTitle(printer) ||
+                printer.jobName
+          }
+          isControlEnabled={isControlEnabled}
+          controlDisabledReason={controlDisabledReason}
+          onAction={(action) =>
+            setConfirmation({
+              id: printer.id,
+              state: printer.state,
+              jobName: printer.jobName,
+              action,
+            })
+          }
+        />
+      </article>
+    )
+  }
   return (
     <article
       ref={cardRef}
@@ -102,44 +169,10 @@ const PrinterCard = ({
       data-compact-facts={String(
         settings.isCompactFacts === true,
       )}
-      data-intent={
-        printer.state === "finished"
-          ? "success"
-          : printer.state === "failed" ||
-              printer.problemText
-            ? "danger"
-            : printer.state === "paused"
-              ? "warning"
-              : "neutral"
-      }
+      data-intent={intent}
       data-expanded={String(expandedId === printer.id)}
     >
-      {imageUrl ? (
-        <ExpandableMedia
-          className="platform-printer-media"
-          name={`${printer.name} ${isCamera ? "camera" : "print image"}`}
-        >
-          {isCamera ? (
-            <CameraImage
-              url={imageUrl}
-              name={printer.name}
-              isLive={
-                camera?.isLive ?? printer.cameraIsLive
-              }
-              format={
-                camera?.format ?? printer.cameraFormat
-              }
-              className="platform-printer-image"
-            />
-          ) : (
-            <img
-              class="platform-printer-image"
-              src={imageUrl}
-              alt=""
-            />
-          )}
-        </ExpandableMedia>
-      ) : null}
+      {media}
       <div class="printer-body">
         <div class="printer-head">
           {/* The same badge and name block as the device view: the

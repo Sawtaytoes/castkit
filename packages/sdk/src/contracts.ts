@@ -744,6 +744,46 @@ const serverLoadHistoryPoint = z.object({
   time: z.string(),
   loadPerCore: finiteNumber.min(0),
 })
+const serverCpuPackage = z.object({
+  name: z.string().min(1).max(60),
+  /** How many `coreThreads` entries belong to this chip, in the same order. */
+  coreCount: finiteNumber.int().positive().max(256),
+  busyPercent: finiteNumber.min(0).max(100).optional(),
+  temperatureC: finiteNumber.optional(),
+  /** Memory attached to this chip. */
+  memoryTotalGiB: finiteNumber.positive().optional(),
+  memoryFreeGiB: finiteNumber.min(0).optional(),
+})
+const serverGpu = z.object({
+  name: z.string().min(1).max(60),
+  busyPercent: finiteNumber.min(0).max(100).optional(),
+  temperatureC: finiteNumber.optional(),
+  memoryUsedGiB: finiteNumber.min(0).optional(),
+  memoryTotalGiB: finiteNumber.positive().optional(),
+})
+const serverGpuWork = z.object({
+  title: z.string().max(60).optional(),
+  totalCount: finiteNumber.int().positive().max(64),
+  tasks: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(120),
+        detail: z.string().max(160).optional(),
+        /** GPUs in one run work together. Separate runs are separate jobs. */
+        runs: z
+          .array(
+            z.object({
+              gpus: z.array(serverGpu).min(1).max(64),
+            }),
+          )
+          .min(1)
+          .max(64),
+      }),
+    )
+    .max(16),
+  updatedAt: z.string().optional(),
+  ageLabel: z.string().max(80).optional(),
+})
 const serverHost = z.object({
   id: z.string().min(1).max(120),
   name: z.string().min(1).max(120),
@@ -777,6 +817,10 @@ const serverHost = z.object({
         .max(256)
         .optional(),
       isCoreMapSimulated: z.boolean().optional(),
+      packages: z
+        .array(serverCpuPackage)
+        .max(16)
+        .optional(),
       loadHistory: z
         .array(serverLoadHistoryPoint)
         .max(168)
@@ -827,6 +871,7 @@ const serverHost = z.object({
       ageLabel: z.string().max(80).optional(),
     })
     .optional(),
+  gpuWork: serverGpuWork.optional(),
   hasUnderVoltage: z.boolean().optional(),
   hasRecentThrottle: z.boolean().optional(),
   isOnBattery: z.boolean().optional(),

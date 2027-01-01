@@ -36,6 +36,35 @@ export type ServerHealthIssue = {
   detail: string
   ageLabel?: string
   actionUrl?: string
+  /** Set when a person can dismiss the issue until its value rises. */
+  acknowledgement?: { key: string; value: number }
+}
+
+/** Dismissed issues: the whole percent each one had when a person dismissed it. */
+export type AcknowledgedServerIssues = Record<
+  string,
+  number
+>
+
+/** The action a Servers panel sends when a person dismisses an issue. */
+export const ACKNOWLEDGE_SERVER_ISSUE =
+  "acknowledge_server_issue"
+
+/** Read the dismissed issues that the server adds to a panel's settings. */
+export const readAcknowledgedServerIssues = (
+  settings?: Record<string, unknown>,
+): AcknowledgedServerIssues => {
+  const value = settings?.acknowledgedServerIssues
+  return value &&
+    typeof value === "object" &&
+    !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (entry): entry is [string, number] =>
+            typeof entry[1] === "number",
+        ),
+      )
+    : {}
 }
 
 /** Editable attention and watch thresholds for a Servers panel. */
@@ -316,6 +345,10 @@ const evaluateStorageIssues = ({
   thresholds: ServerHealthThresholds
 }) => {
   const poolIssues = (host.pools ?? []).flatMap((pool) => {
+    const acknowledgement = {
+      key: `${host.id}:pool:${pool.name}`,
+      value: Math.round(pool.usedPercent),
+    }
     const capacityIssue: ServerHealthIssue[] =
       pool.usedPercent >= thresholds.storageAttentionPercent
         ? [
@@ -328,6 +361,7 @@ const evaluateStorageIssues = ({
               detail: "Free space before writes slow down",
               ageLabel: host.poolsAgeLabel ?? host.ageLabel,
               actionUrl: host.actionUrl,
+              acknowledgement,
             },
           ]
         : pool.usedPercent >= thresholds.storageWatchPercent
@@ -342,6 +376,7 @@ const evaluateStorageIssues = ({
                 ageLabel:
                   host.poolsAgeLabel ?? host.ageLabel,
                 actionUrl: host.actionUrl,
+                acknowledgement,
               },
             ]
           : []
@@ -384,6 +419,10 @@ const evaluateStorageIssues = ({
         : []
     return capacityIssue.concat(healthIssue)
   })
+  const diskAcknowledgement = {
+    key: `${host.id}:disk`,
+    value: Math.round(host.diskPercent ?? 0),
+  }
   const diskIssues: ServerHealthIssue[] =
     host.diskPercent === undefined
       ? []
@@ -399,6 +438,7 @@ const evaluateStorageIssues = ({
               detail: "Free disk space soon",
               ageLabel: host.ageLabel,
               actionUrl: host.actionUrl,
+              acknowledgement: diskAcknowledgement,
             },
           ]
         : host.diskPercent >= thresholds.storageWatchPercent
@@ -412,6 +452,7 @@ const evaluateStorageIssues = ({
                 detail: `Approaching ${thresholds.storageAttentionPercent}%`,
                 ageLabel: host.ageLabel,
                 actionUrl: host.actionUrl,
+                acknowledgement: diskAcknowledgement,
               },
             ]
           : []
@@ -697,10 +738,12 @@ export const evaluateServerHost = ({
   host,
   thresholds = DEFAULT_SERVER_THRESHOLDS,
   nowMs,
+  acknowledged = {},
 }: {
   host: ServerHost
   thresholds?: ServerHealthThresholds
   nowMs?: number
+  acknowledged?: AcknowledgedServerIssues
 }) => {
   if (host.isOffline === true) {
     return {
@@ -716,6 +759,12 @@ export const evaluateServerHost = ({
     .concat(evaluateAlertAndPowerIssues(host))
     .concat(
       evaluateFreshnessIssues({ host, thresholds, nowMs }),
+    )
+    .filter(
+      ({ acknowledgement }) =>
+        !acknowledgement ||
+        acknowledgement.value >
+          (acknowledged[acknowledgement.key] ?? -1),
     )
     .toSorted(
       (first, second) =>
@@ -752,13 +801,20 @@ export const evaluateServers = ({
   data,
   thresholds = DEFAULT_SERVER_THRESHOLDS,
   nowMs,
+  acknowledged,
 }: {
   data: ContractData["servers.v1"]
   thresholds?: ServerHealthThresholds
   nowMs?: number
+  acknowledged?: AcknowledgedServerIssues
 }) => {
   const evaluatedHosts = data.hosts.map((host) =>
-    evaluateServerHost({ host, thresholds, nowMs }),
+    evaluateServerHost({
+      host,
+      thresholds,
+      nowMs,
+      acknowledged,
+    }),
   )
   const byHostId = Object.fromEntries(
     evaluatedHosts.map((evaluated) => [
@@ -810,7 +866,31 @@ export const hasServerAttention = ({
     data,
     thresholds: readServerThresholds(settings),
     nowMs,
+    acknowledged: readAcknowledgedServerIssues(settings),
   }).attentionCount > 0
+
+/** A GPU reading older than this says nothing about what runs now. */
+const GPU_WORK_STALE_MS = 10 * 60_000
+
+/** The hosts whose GPUs have work now. Idle and old readings are left out. */
+export const getActiveGpuHosts = ({
+  data,
+  nowMs,
+}: {
+  data: ContractData["servers.v1"]
+  nowMs: number
+}) =>
+  data.hosts.flatMap((host) => {
+    const gpuWork = host.gpuWork
+    if (!gpuWork?.tasks.length) return []
+    const updatedAt = Date.parse(
+      gpuWork.updatedAt ?? host.updatedAt ?? "",
+    )
+    return Number.isNaN(updatedAt) ||
+      nowMs - updatedAt < GPU_WORK_STALE_MS
+      ? [{ host, gpuWork }]
+      : []
+  })
 
 /** Epoch ms timestamps when monitored hosts cross Watch or Attention staleness thresholds. */
 export const getServerFreshnessDeadlines = ({

@@ -6,6 +6,8 @@ import {
 import userEvent from "@testing-library/user-event"
 import type { JSX } from "preact"
 import { expect, test, vi } from "vitest"
+import { page } from "vitest/browser"
+import { createServerActivityData } from "./__fixtures__/serverActivity.ts"
 import {
   createServersAttentionFixture,
   createServersHealthyFixture,
@@ -77,7 +79,7 @@ test("renders Option A grouped cards, two-row SMT strips, compact rows, and all-
   ).toBeVisible()
 })
 
-test("opens a host focus view from an attention item, labels info alerts as Info, switches tabs, and returns", async () => {
+test("opens one server's details from an attention item and returns", async () => {
   const user = userEvent.setup()
   renderInsidePanel(
     <ServersView
@@ -86,69 +88,197 @@ test("opens a host focus view from an attention item, labels info alerts as Info
       now={now}
     />,
   )
-
-  const cpuAlertButton = screen.getByRole("button", {
-    name: /Primary NAS CPU overloaded/i,
-  })
-  expect(cpuAlertButton).toBeVisible()
-  expect(
+  await user.click(
     screen.getByRole("button", {
-      name: /Primary NAS pool media is 96% full/i,
+      name: /Primary NAS CPU overloaded/i,
+    }),
+  )
+  expect(
+    screen.getByRole("heading", {
+      name: "Primary NAS has more work than it can run",
     }),
   ).toBeVisible()
-
-  await user.click(cpuAlertButton)
-
+  expect(screen.getByText("75")).toBeVisible()
+  expect(screen.getByText("Room for 64")).toBeVisible()
+  expect(screen.getByText("11 too many")).toBeVisible()
+  expect(screen.getByText(/Second thread/)).toBeVisible()
   expect(
-    screen.getByText("Threads on each physical core"),
-  ).toBeVisible()
-  expect(screen.getByText("Thread A")).toBeVisible()
-  expect(screen.getByText("Thread B")).toBeVisible()
+    screen.getByText("App updates are available."),
+  ).toBeInTheDocument()
+  // No other server has a problem, so there is nothing to switch to.
   expect(
-    screen.getByRole("img", {
-      name: "Primary NAS CPU load per core history",
+    screen.queryByRole("navigation", {
+      name: "Servers that need attention",
     }),
-  ).toBeVisible()
-  const infoAlertRow = screen
-    .getByText("App updates are available.")
-    .closest("li")
-  expect(infoAlertRow).not.toBeNull()
-  expect(
-    within(infoAlertRow as HTMLElement).getByText("Info"),
-  ).toBeVisible()
-  expect(
-    within(infoAlertRow as HTMLElement).queryByText(
-      "Not reporting yet",
-    ),
   ).toBeNull()
 
   await user.click(
-    screen.getByRole("button", { name: "Backup NAS" }),
-  )
-  expect(
-    screen.getByText("3 of 8 cores · no SMT"),
-  ).toBeVisible()
-  expect(screen.queryByText("Thread B")).toBeNull()
-
-  await user.click(
-    screen.getByRole("button", { name: "All servers" }),
+    screen.getByRole("button", { name: "Back" }),
   )
   expect(
     screen.getByRole("region", { name: "Servers" }),
   ).toBeVisible()
 })
 
-test("compact attention alerts notify CompositionNavigation when drilling in and out", async () => {
+test("details switch only between servers that have a problem", async () => {
+  const user = userEvent.setup()
+  const fixture = createServersAttentionFixture(now)
+  renderInsidePanel(
+    <ServersView
+      data={{
+        hosts: fixture.hosts.map((host) =>
+          host.id === fixture.hosts[1]?.id
+            ? {
+                ...host,
+                pools: [{ name: "vault", usedPercent: 97 }],
+              }
+            : host,
+        ),
+      }}
+      settings={{ presentation: "alerts" }}
+      now={now}
+    />,
+  )
+  await user.click(
+    screen.getByRole("button", {
+      name: "Show Primary NAS details",
+    }),
+  )
+  const tabs = within(
+    screen.getByRole("navigation", {
+      name: "Servers that need attention",
+    }),
+  )
+  expect(
+    tabs
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Primary NAS", "Backup NAS"])
+  await user.click(
+    tabs.getByRole("button", { name: "Backup NAS" }),
+  )
+  expect(
+    screen.getByRole("heading", {
+      name: "Backup NAS pool vault is 97% full",
+    }),
+  ).toBeVisible()
+  expect(screen.queryByText(/Second thread/)).toBeNull()
+})
+
+test("details name both CPUs with their own load, temperature, and memory", async () => {
+  const user = userEvent.setup()
+  renderInsidePanel(
+    <ServersView
+      data={createServerActivityData({ nowMs: now })}
+      settings={{ presentation: "alerts" }}
+      now={now}
+    />,
+  )
+  await user.click(
+    screen.getByRole("button", {
+      name: "Show Primary NAS details",
+    }),
+  )
+  const first = screen
+    .getByRole("img", {
+      name: "CPU 1: how busy each core is",
+    })
+    .closest("section") as HTMLElement
+  expect(within(first).getByText(/62%/)).toBeVisible()
+  expect(within(first).getByText("56°C")).toBeVisible()
+  expect(
+    within(first).getByText("45 of 252 GiB free"),
+  ).toBeVisible()
+  expect(
+    first.querySelectorAll(".server-core"),
+  ).toHaveLength(32)
+  // A block is filled as far as its thread is busy.
+  const [primary] = Array.from(
+    first.querySelectorAll<HTMLElement>(
+      '[data-thread="primary"]',
+    ),
+  )
+  expect(primary?.style.blockSize).toBe("72%")
+  const second = screen
+    .getByRole("img", {
+      name: "CPU 2: how busy each core is",
+    })
+    .closest("section") as HTMLElement
+  expect(within(second).getByText("59°C")).toBeVisible()
+})
+
+test("a full pool can be dismissed, and a dismissed pool is not shown", async () => {
+  const user = userEvent.setup()
+  const onAcknowledge = vi.fn()
+  const data = createServerActivityData({ nowMs: now })
+  const settings = { presentation: "alerts" }
+  const { rerender } = render(
+    <ServersView
+      data={data}
+      settings={settings}
+      now={now}
+      onAcknowledge={onAcknowledge}
+    />,
+  )
+  await user.click(
+    screen.getByRole("button", {
+      name: "Got it: Primary NAS pool media is 90% full",
+    }),
+  )
+  expect(onAcknowledge).toHaveBeenCalledWith(
+    "nas-primary:pool:media",
+  )
+  // The button answers the tap itself; the row behind it opens nothing.
+  expect(
+    screen.queryByRole("button", { name: "Back" }),
+  ).toBeNull()
+  rerender(
+    <ServersView
+      data={data}
+      settings={{
+        ...settings,
+        acknowledgedServerIssues: {
+          "nas-primary:pool:media": 90,
+        },
+      }}
+      now={now}
+      onAcknowledge={onAcknowledge}
+    />,
+  )
+  expect(screen.queryByText(/pool media/)).toBeNull()
+  expect(
+    screen.getByRole("button", {
+      name: "Show Primary NAS details",
+    }),
+  ).toBeVisible()
+})
+
+test("a display that cannot act offers no dismiss button", () => {
+  renderInsidePanel(
+    <ServersView
+      data={createServerActivityData({ nowMs: now })}
+      settings={{ presentation: "alerts" }}
+      now={now}
+    />,
+  )
+  expect(
+    screen.getByText("Primary NAS pool media is 90% full"),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole("button", { name: /Got it/ }),
+  ).toBeNull()
+})
+
+test("alerts notify CompositionNavigation when details open and close", async () => {
   const user = userEvent.setup()
   const navigate = vi.fn(
     (update: () => void, _isDetail: boolean) => update(),
   )
-  const release = vi.fn()
   renderInsidePanel(
     <CompositionNavigation.Provider
       value={{
         navigate,
-        release,
+        release: vi.fn(),
         isDetailFocused: true,
       }}
     >
@@ -159,26 +289,19 @@ test("compact attention alerts notify CompositionNavigation when drilling in and
       />
     </CompositionNavigation.Provider>,
   )
-
-  expect(screen.getByText("Servers")).toBeVisible()
-  const alertRow = screen.getByRole("button", {
-    name: /Primary NAS CPU overloaded/i,
-  })
-  expect(alertRow).toBeVisible()
-
-  await user.click(alertRow)
-  expect(navigate).toHaveBeenCalledWith(
+  await user.click(
+    screen.getByRole("button", {
+      name: "Show Primary NAS details",
+    }),
+  )
+  expect(navigate).toHaveBeenLastCalledWith(
     expect.any(Function),
     true,
   )
-  expect(
-    screen.getByRole("button", { name: "Alerts" }),
-  ).toBeVisible()
-
   await user.click(
-    screen.getByRole("button", { name: "Alerts" }),
+    screen.getByRole("button", { name: "Back" }),
   )
-  expect(navigate).toHaveBeenCalledWith(
+  expect(navigate).toHaveBeenLastCalledWith(
     expect.any(Function),
     false,
   )
@@ -249,7 +372,7 @@ test("overrides stale live ageLabel, avoids tinting usedPercentOnly memory bars,
   expect(cells[6]?.textContent).toBe("—")
 })
 
-test("opens focus when clicking a metric bar, keeps CPU temp tile neutral during disk temp alerts, uses phrasing inside alert buttons, and marks label-only sub-reading age stale", async () => {
+test("opens focus when clicking a metric bar, names the worst issue, and keeps alert buttons free of block elements", async () => {
   const user = userEvent.setup()
   const fixture = createServersHealthyFixture(now)
   const diskHotHost = {
@@ -314,31 +437,20 @@ test("opens focus when clicking a metric bar, keeps CPU temp tile neutral during
   await user.click(hitTarget as HTMLElement)
 
   expect(
-    screen.getByText("Threads on each physical core"),
+    screen.getByRole("heading", {
+      name: /Primary NAS pool media unhealthy/,
+    }),
   ).toBeVisible()
-  const cpuTempTile = screen
-    .getByText("CPU temperature")
-    .closest(".servers-stat-tile")
-  expect(cpuTempTile).not.toBeNull()
-  expect(cpuTempTile?.getAttribute("data-level")).toBeNull()
-
-  const staleTempAge = screen.getByText("45m ago")
-  expect(staleTempAge.getAttribute("data-stale")).toBe(
-    "true",
-  )
-  expect(
-    screen.getByText(/Pool status degraded/),
-  ).toBeVisible()
-  const poolRow = screen
+  const pool = screen
     .getByText("media")
-    .closest(".servers-pool-row")
-  expect(poolRow).not.toBeNull()
+    .closest<HTMLElement>(".server-storage-row")
+  expect(pool).not.toBeNull()
   expect(
-    within(poolRow as HTMLElement).getByText(/degraded/),
-  ).toBeVisible()
+    within(pool as HTMLElement).getByText("degraded"),
+  ).toBeInTheDocument()
 })
 
-test("overrides stale host updatedAt on focus sub-readings, overrides shorter baked stale labels, keeps fresh relative labels non-stale, ignores blank labels, and keeps offline CPU temperature tiles neutral", async () => {
+test("keeps fresh relative labels non-stale, ignores blank labels, and says in the details that a quiet server's readings are old", async () => {
   const user = userEvent.setup()
   const fourHoursAgo = now - 4 * 60 * 60 * 1000
   const fixture = createServersHealthyFixture(now)
@@ -403,49 +515,16 @@ test("overrides stale host updatedAt on focus sub-readings, overrides shorter ba
       name: "Inspect Primary NAS",
     }),
   )
-  const loadTile = screen
-    .getByText("CPU load (15 min)")
-    .closest(".servers-stat-tile")
-  expect(loadTile).not.toBeNull()
+  // A server that went quiet says so first, whatever its last readings were.
   expect(
-    within(loadTile as HTMLElement).getByText("4h ago"),
-  ).toHaveAttribute("data-stale", "true")
-
-  const powerTile = screen
-    .getByText("Power")
-    .closest(".servers-stat-tile")
-  expect(powerTile).not.toBeNull()
+    screen.getByRole("heading", { name: /Primary NAS/ }),
+  ).toBeVisible()
   expect(
-    within(powerTile as HTMLElement).getByText("4h ago"),
-  ).toHaveAttribute("data-stale", "true")
-
-  const tempTile = screen
-    .getByText("CPU temperature")
-    .closest(".servers-stat-tile")
-  expect(tempTile).not.toBeNull()
-  expect(
-    within(tempTile as HTMLElement).getByText("4h ago"),
-  ).toHaveAttribute("data-stale", "true")
-
-  await user.click(
-    screen.getByRole("button", { name: "Backup NAS" }),
-  )
-  const offlineTempTile = screen
-    .getByText("CPU temperature")
-    .closest(".servers-stat-tile")
-  expect(offlineTempTile).not.toBeNull()
-  expect(
-    offlineTempTile?.getAttribute("data-level"),
-  ).toBeNull()
-  expect(
-    within(offlineTempTile as HTMLElement).getByText(
-      "2m ago",
-    ),
-  ).toHaveAttribute("data-stale", "false")
+    screen.getByText("No new reading for 240 min"),
+  ).toBeInTheDocument()
 })
 
-test("renders custom CPU Watch state, focus chart line, and boundary handling on non-SMT hosts", async () => {
-  const user = userEvent.setup()
+test("renders custom CPU Watch state and boundary handling on non-SMT hosts", () => {
   const fixture = createServersHealthyFixture(now)
   const nonSmtBusyHost = {
     ...fixture.hosts[1],
@@ -493,18 +572,6 @@ test("renders custom CPU Watch state, focus chart line, and boundary handling on
     loadBar?.querySelector(".servers-bar-tick"),
   ).not.toBeNull()
 
-  await user.click(
-    screen.getByRole("button", {
-      name: "Inspect Backup NAS",
-    }),
-  )
-  const loadTile = screen
-    .getByText("CPU load (15 min)")
-    .closest(".servers-stat-tile")
-  expect(loadTile?.getAttribute("data-level")).toBe("watch")
-  expect(
-    screen.getByText("0.75 per core: Watch"),
-  ).toBeVisible()
   unmount()
 
   renderInsidePanel(
@@ -527,14 +594,131 @@ test("renders custom CPU Watch state, focus chart line, and boundary handling on
       .querySelector(".servers-bar")
       ?.querySelector(".servers-bar-tick"),
   ).toBeNull()
+})
 
+test("an alert that arrives after an all-clear start still uses a wide panel", async () => {
+  const healthy = createServersHealthyFixture(now)
+  const view = (
+    data:
+      | typeof healthy
+      | ReturnType<typeof createServerActivityData>,
+  ) => (
+    <main
+      class="platform"
+      style={{
+        display: "flex",
+        width: "964px",
+        height: "200px",
+      }}
+    >
+      <ServersView
+        data={data}
+        settings={{ presentation: "alerts" }}
+        now={now}
+      />
+    </main>
+  )
+  await page.viewport(1024, 600)
+  const { rerender } = render(view(healthy))
+  expect(
+    screen.getByText("All reporting servers OK"),
+  ).toBeVisible()
+  rerender(view(createServerActivityData({ nowMs: now })))
+  expect(
+    await screen.findByText(
+      "Primary NAS has more work than it can run",
+    ),
+  ).toBeVisible()
+})
+
+test("each CPU keeps its readings when the server sends no core map", async () => {
+  const user = userEvent.setup()
+  const data = createServerActivityData({ nowMs: now })
+  renderInsidePanel(
+    <ServersView
+      data={{
+        hosts: data.hosts.map((host, index) =>
+          index === 0
+            ? {
+                ...host,
+                cpu: {
+                  ...host.cpu,
+                  coreThreads: undefined,
+                },
+              }
+            : host,
+        ),
+      }}
+      settings={{ presentation: "alerts" }}
+      now={now}
+    />,
+  )
   await user.click(
     screen.getByRole("button", {
-      name: "Inspect Backup NAS",
+      name: "Show Primary NAS details",
     }),
   )
-  expect(screen.queryByText(/per core: Watch/)).toBeNull()
+  expect(screen.getByText("56°C")).toBeInTheDocument()
+  expect(screen.getByText("59°C")).toBeInTheDocument()
   expect(
-    screen.getByText("1.0 per core: Attention"),
-  ).toBeVisible()
+    screen.getByText("45 of 252 GiB free"),
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/Second thread/)).toBeNull()
+})
+
+test("every server with a problem can be reached when there are many", async () => {
+  await page.viewport(1024, 600)
+  const user = userEvent.setup()
+  const names = Array.from(
+    { length: 12 },
+    (_, index) => `Compute server ${index + 1}`,
+  )
+  render(
+    <main
+      class="platform"
+      style={{
+        display: "flex",
+        width: "996px",
+        height: "572px",
+      }}
+    >
+      <ServersView
+        data={{
+          hosts: names.map((name) => ({
+            id: name,
+            name,
+            group: "Servers",
+            pools: [{ name: "vault", usedPercent: 97 }],
+          })),
+        }}
+        settings={{ presentation: "overview" }}
+        now={now}
+      />
+    </main>,
+  )
+  await user.click(
+    screen.getByRole("button", {
+      name: /Compute server 1 pool/,
+    }),
+  )
+  const readTabs = () =>
+    within(
+      screen.getByRole("navigation", {
+        name: "Servers that need attention",
+      }),
+    ).getAllByRole("button")
+  const seen = new Set<string | null>()
+  for (const _page of [1, 2, 3]) {
+    const tabs = readTabs()
+    for (const tab of tabs) {
+      expect(
+        tab.getBoundingClientRect().right,
+      ).toBeLessThanOrEqual(996)
+      seen.add(tab.textContent)
+    }
+    await user.click(tabs.at(-1) as HTMLElement)
+  }
+  expect(names.filter((name) => !seen.has(name))).toEqual(
+    [],
+  )
 })

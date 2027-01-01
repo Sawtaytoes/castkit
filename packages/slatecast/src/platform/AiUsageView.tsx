@@ -181,7 +181,9 @@ const UsageRow = ({
       ) : null}
       <div class="ai-usage-window-foot">
         {usageWindow.usedText ? (
-          <span>{usageWindow.usedText}</span>
+          <span class="ai-usage-window-used">
+            {usageWindow.usedText}
+          </span>
         ) : null}
         {usageWindow.resetsAtMs === undefined ? (
           hasResetFallback ? (

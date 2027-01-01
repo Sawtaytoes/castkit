@@ -1489,3 +1489,76 @@ test("tags survive management saves and a store reload for every collection", as
     ).status,
   ).toBe(400)
 })
+
+test("dismissing a server issue is kept by CastKit and never reaches the source", async () => {
+  const fixture = await createFixture()
+  await fixture.save("channels", {
+    id: "servers/live",
+    name: "Servers",
+    sourceId: "events",
+    type: "servers.v1",
+    settings: {},
+  })
+  await fixture.save("views", {
+    ...fixture.view,
+    id: "desk",
+    name: "Desk",
+    isControlEnabled: true,
+    panels: [
+      {
+        id: "alerts",
+        specId: "servers",
+        bindings: { data: "servers/live" },
+        settings: { presentation: "alerts" },
+      },
+    ],
+  })
+  fixture.platform.hub.publish({
+    channelId: "servers/live",
+    data: {
+      hosts: [
+        {
+          id: "nas",
+          name: "NAS",
+          group: "Servers",
+          pools: [{ name: "media", usedPercent: 96 }],
+        },
+      ],
+    },
+  })
+  // CastKit publishes its own state while it starts.
+  fixture.publisher.publish.mockClear()
+  const act = (key: unknown, cookie = fixture.cookie) =>
+    fixture.request(
+      "/api/display/view/desk/actions",
+      "POST",
+      {
+        panelId: "alerts",
+        action: "acknowledge_server_issue",
+        payload: { key },
+      },
+      cookie,
+    )
+  expect((await act("nas:pool:other")).status).toBe(409)
+  expect((await act(12)).status).toBe(409)
+  expect((await act("nas:pool:media")).status).toBe(200)
+  expect(fixture.publisher.publish).not.toHaveBeenCalled()
+  const shown = await (
+    await fixture.request(
+      "/api/display/view/desk",
+      "GET",
+      undefined,
+      fixture.cookie,
+    )
+  ).json()
+  expect(
+    shown.view.panels[0].settings.acknowledgedServerIssues,
+  ).toEqual({ "nas:pool:media": 96 })
+  // What a person saved for the view itself stays as it was.
+  expect(
+    fixture.platform.store
+      .get()
+      .views.find(({ id }) => id === "desk")?.panels[0]
+      ?.settings,
+  ).toEqual({ presentation: "alerts" })
+})
