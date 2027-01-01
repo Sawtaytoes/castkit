@@ -222,6 +222,12 @@ export const createPhotoFrameAdapter = ({
     await pushDevice(device.id)
   }
 
+  const getHasConfiguredSource = (deviceId: string) =>
+    Boolean(
+      deviceConfigStore.getPhotoPeople(deviceId) ||
+        deviceConfigStore.getPhotoQuery(deviceId).trim(),
+    )
+
   /**
    * Resolve the device's people + query config. Returns null when the device
    * has no photo source configured at all (nothing to show).
@@ -232,7 +238,7 @@ export const createPhotoFrameAdapter = ({
     const queryText = deviceConfigStore
       .getPhotoQuery(deviceId)
       .trim()
-    if (!peopleText && !queryText) {
+    if (!getHasConfiguredSource(deviceId)) {
       return null
     }
 
@@ -473,6 +479,26 @@ export const createPhotoFrameAdapter = ({
   }
 
   /**
+   * The first frame after a server start. The panel still holds the last photo
+   * it was sent, and this server has none yet, so nothing is pushed until the
+   * first photo is here. When that fetch fails, the minute tick tries again.
+   * Only a device without people and query gets the placeholder.
+   *
+   * A paused device fetches its photo too: its push is dropped, but the switch
+   * that resumes it pushes whatever is stored.
+   */
+  const showFirstPhoto = async (deviceId: string) => {
+    if (
+      viewDataStore.getPhotoFrame(deviceId) ||
+      !getHasConfiguredSource(deviceId)
+    ) {
+      await pushDevice(deviceId)
+      return
+    }
+    await refreshDevice(deviceId)
+  }
+
+  /**
    * Step through the per-device history; `next` past the end = new random.
    * Step 0 re-composes the photo already on screen, which is what a framing
    * knob wants: the owner nudges Crop and watches THAT picture re-cut, rather
@@ -586,6 +612,7 @@ export const createPhotoFrameAdapter = ({
   return {
     recomposeCurrentPhoto,
     refreshDevice,
+    showFirstPhoto,
     showPhotoFrame,
     showNextPhoto,
     showPreviousPhoto,
