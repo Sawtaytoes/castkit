@@ -100,8 +100,8 @@ The **Filament** row is always drawn. A print always runs from a tray, but
 Home Assistant reports `active_tray` only once the print starts, so a preparing
 job has none. Dropping the row made that card shorter than its neighbors; it
 shows a dashed empty swatch and `Chosen when the print starts` instead. The
-2×2 grid's and a compact row's tiles are too narrow for that sentence in some
-fonts, so they say `Not yet`, and a row's tile is always wide enough for it.
+Layouts for four or more printers are too narrow for that sentence in some
+fonts, so they say `Not yet`, and a row's block is always wide enough for it.
 
 When the source provides `filaments`, the row opens a list of the filament names,
 colors and AMS slots used by the print. The HA publisher reads the positive
@@ -159,9 +159,9 @@ The actions are `printer_pause`, `printer_resume`, `printer_stop` and
 entity. CastKit does NOT predict the result the way the media controls do: a
 pause takes seconds to take effect on the machine in the room, so the button
 shows its own pending label and the card waits for the printer's own state.
-In the 2×2 grid and a compact row the pending button shows its spinner alone and keeps
+From four printers, the pending button shows its spinner alone and keeps
 `Resuming…` or `Stopping…` for assistive tech, because those words do not fit
-half of Pause and Stop's 196 px in every font.
+half of Pause and Stop's width in every font.
 
 Pause, Resume and Stop sit at the **foot of an active card**, full width and
 split evenly, sized for a fingertip: 64 px tall on the 1280x720 workbench panel,
@@ -219,8 +219,8 @@ column width.
 | 1 | The picture on the left, the facts in a column on the right. Type grows to fill the panel, because there is room and the panel is read a step back from the bench. |
 | 2 | Two columns. The picture sits above the facts and takes the slack height. |
 | 3 | Three columns, same shape as two. |
-| 4 | A 2×2 grid when the panel can hold two cards of facts; otherwise rows, as for five. On a wide panel each card puts the picture beside the facts. |
-| 5 or more | One compact row per printer, and only the rows that finish on the glass. See below. |
+| 4 or more, where every printer fits | A grid of tiles: the picture, with every word and control under it. See below. |
+| 4 or more, on a smaller screen | One compact row per printer, and only the rows that finish on the glass. Four printers use a 2×2 grid of stacked cards where that fits. |
 
 The plate picture has no box around it. The cover is square and carries its own
 dark background, so a surrounding panel letterboxes the square inside a
@@ -292,23 +292,30 @@ to close it. Hover or keyboard focus shows the file name the printer reported.
 
 ### Four or more printers
 
-Approved by the owner on 2026-09-28 and built on 2026-11-22
+Tiles are the owner's choice of 2026-12-31
+([decision](decisions/2026-12-31-printer-status-tiles-put-the-text-under-the-picture.md)).
+The rows and the strip are from 2026-11-22
 ([layouts](decisions/2026-09-28-printer-status-adds-layouts-from-four.md),
 [what landed](decisions/2026-11-22-printer-status-four-plus-layouts-land-and-name-the-printers-they-hide.md)).
 
-1. **Four is a quad: two rows, two columns.** On a wide panel each card puts
-   the picture on the left at 38% and the facts on the right. On a narrower
-   panel the card keeps the column shape, the picture above the facts. Filament
-   keeps its full-width box, because at a third of the facts' width its
-   `2 filaments · Details ›` ran out of the box. Its name and its tray take a
-   line each; a longer name ends in an ellipsis rather than wrapping over the
-   label, and the filament list gives it whole.
-2. **Five or more are compact rows.** A row reads left to right: the picture,
+1. **Tiles, where every printer fits as one.** The picture takes the tile, and
+   the text sits under it: a line with Layer, Finishes and Filament, then a
+   strip with the name over the job, the band, and Pause and Stop (or Clear
+   plate). The state chip stands on the picture's corner. `printerRowFit.ts`
+   picks the grid of two or more columns with the largest pictures; each tile
+   is at least 380 px wide and 204 px tall, so a picture is at least 96 px.
+   The 1280×720 panel draws four printers in 2×2, five and six in 3×2, and
+   seven to nine in 3×3. The strip and its type grow with the tile. A fault,
+   in up to two lines, or how a print ended takes the line of facts. In a
+   narrow tile the filament's name ends in an ellipsis, and a tap lists it in
+   full. Tiles never hide a printer: when one does not fit, the view uses the
+   layouts below. So the 1280×720 panel shows ten printers as rows.
+2. **Otherwise, compact rows.** A row reads left to right: the picture,
    the name with its state chip over the job name, the Layer, Finishes and
    Filament blocks, the band, and then Pause and Stop (or Clear plate). Each part
    has its own column, so nothing sits on another. A row is at least 64 px, and
-   rows share the height left over, so five rows are 132 px each and nine are 71
-   px each on the 1280×720 panel. The picture is as tall as its row, and the
+   rows share the height left over, so nine rows are 71 px each on the 1280×720
+   panel. The picture is as tall as its row, and the
    name, band and buttons grow with it within fixed floors and caps.
 3. **Only the rows that finish are drawn.** The view measures its card area and
    divides it by the row (`printerRowFit.ts`). When a printer does not fit, a
@@ -321,7 +328,7 @@ Approved by the owner on 2026-09-28 and built on 2026-11-22
    state, job name and fault. A view of 300 px or less draws only the count,
    because no chip fits beside it.
    The printers keep the order Home Assistant sends.
-4. **A tap on a job name opens the details.** The 2×2 grid and the rows have
+4. **A tap on a job name opens the details.** Four printers and up have
    no room to open a name in place, so the tap lists that printer's whole job
    name, its exact file name, its whole fault, its nozzle, its layer, the
    time left and the finish time (or, once it has stopped, when it ended),
@@ -339,12 +346,11 @@ Approved by the owner on 2026-09-28 and built on 2026-11-22
    lines, never a third cut through its padding, and the Layer and
    Finishes blocks give it their room. A grid card's `Ended` time wraps or
    gives way whole, as in a row, rather than end in an ellipsis.
-5. **The count picks the arrangement; the panel only folds it.** Four printers
-   use rows instead of the quad when the view is under 652 px wide, or when the
-   card area is too short for two cards. A quad card puts its picture beside
-   the facts from a 1184 px view, and then needs a 624 px card area; a narrower
-   grid stacks the picture above the facts and needs 836 px, so the picture is
-   never squeezed away. Every cutoff measures the view's **content box**:
+5. **The screen picks the arrangement.** When no grid of tiles holds every
+   printer, four printers use the 2×2 grid of stacked cards if the view is at
+   least 652 px wide and the card area at least 836 px tall, so the picture is
+   never squeezed away. Otherwise every printer is a row, and the panel only
+   folds it. Every cutoff measures the view's **content box**:
    its width less its own padding, the box its container queries see. On a
    square panel the padding is 52 px across and 36 px down, so the view
    widths in brackets below are the same cutoffs. On a square touch panel,
@@ -361,8 +367,7 @@ Approved by the owner on 2026-09-28 and built on 2026-11-22
    the view behind it is inert, so no key reaches a control the drawer
    covers. A round panel pads four printers and up, the dialogs, and the
    drawer to the square inside the circle. The quad needs 600 px of content
-   (652 px view), and puts its picture beside the facts from 1132 px
-   (1184 px view). A turned panel folds for the width it has.
+   (652 px view). A turned panel folds for the width it has.
    A row with 1048 px of content or less (1100 px view) drops the three fact
    blocks. At 760 px or less (812 px view) it drops the number badge, so a
    long state word such as `Preparing` stays whole beside a name at its

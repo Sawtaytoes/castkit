@@ -1,4 +1,5 @@
 # CastKit decision records
+- [2026-12-31: Printer Status tiles put the text under the picture](2026-12-31-printer-status-tiles-put-the-text-under-the-picture.md)
 - [2026-12-31: A game takes the full-color displays until its end time](2026-12-31-a-game-takes-the-full-color-displays-until-its-end-time.md)
 - [2026-12-30: The desktop settings show the monitor map, and order pages for this computer](2026-12-30-the-desktop-settings-show-the-monitor-map-and-order-pages-for-this-computer.md)
 - [2026-12-30: A click on the tray icon opens the settings window](2026-12-30-a-click-on-the-tray-icon-opens-the-settings-window.md)

@@ -109,7 +109,12 @@ export const FilamentControl = ({
             ›
           </>
         ) : (
-          "Details ›"
+          <>
+            <span class="printer-filament-more">
+              Details{" "}
+            </span>
+            ›
+          </>
         )}
       </span>
     </button>
