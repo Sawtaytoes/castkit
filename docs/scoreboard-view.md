@@ -95,6 +95,8 @@ selects without the switch does not hold the display.
 
 - **Every active message has an end time.** A producer that stops cannot hold
   a display. Send the score again before `expiresAtMs` while the game goes on.
+  No message shows for longer than 15 minutes after it came, also when the
+  clock of the producer or of a display is wrong.
 - **`says`** holds words that the referee has just said. The producer takes
   them out after about 20 seconds.
 - **`check`** holds a problem that a person must settle. It stays until the

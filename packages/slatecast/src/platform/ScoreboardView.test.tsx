@@ -1,4 +1,7 @@
-import type { ActiveScoreboard } from "@castkit/sdk/scoreboard"
+import {
+  type ActiveScoreboard,
+  SCOREBOARD_LIFETIME_MS,
+} from "@castkit/sdk/scoreboard"
 import {
   render,
   screen,
@@ -190,4 +193,30 @@ test("a game past its end time is not drawn", () => {
   renderGame({ data, now: data.expiresAtMs })
   expect(screen.getByText("No game right now")).toBeTruthy()
   expect(screen.queryByText("Amber")).toBeNull()
+})
+
+test("a display whose clock is behind lets go of an old score, and shows the next one", () => {
+  const displayNow = 1_000_000
+  const draw = (
+    minutes: number,
+    data: ActiveScoreboard,
+  ) => (
+    <ScoreboardView
+      data={data}
+      now={displayNow + minutes * 60_000}
+    />
+  )
+  const old = makeScoreboard()
+  const { rerender } = render(draw(0, old))
+  expect(screen.getByText("Lantern Derby")).toBeVisible()
+  rerender(draw(SCOREBOARD_LIFETIME_MS / 60_000 - 1, old))
+  expect(screen.getByText("Lantern Derby")).toBeVisible()
+  rerender(draw(SCOREBOARD_LIFETIME_MS / 60_000, old))
+  expect(
+    screen.getByText("No game right now"),
+  ).toBeVisible()
+  rerender(
+    draw(16, { ...old, expiresAtMs: old.expiresAtMs + 1 }),
+  )
+  expect(screen.getByText("Lantern Derby")).toBeVisible()
 })

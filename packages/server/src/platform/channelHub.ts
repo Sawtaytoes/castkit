@@ -2,7 +2,9 @@ import {
   builtinContractSchemas,
   type ChannelDefinition,
   type ChannelSnapshot,
+  type ContractData,
 } from "@castkit/sdk/contracts"
+import { getScoreboardEndMs } from "@castkit/sdk/scoreboard"
 
 type ContractParser = { parse: (data: unknown) => unknown }
 /**
@@ -26,6 +28,28 @@ const DEFAULT_STALE_AFTER_SECONDS: Record<string, number> =
     // Every message carries its own end time.
     "scoreboard.v1": 0,
   }
+
+/** What a message means by the server's own clock, at the moment it came. */
+const receive = ({
+  type,
+  data,
+  receivedAtMs,
+}: {
+  type: string
+  data: unknown
+  receivedAtMs: number
+}) => {
+  const board = data as ContractData["scoreboard.v1"]
+  return type === "scoreboard.v1" && board.isActive
+    ? {
+        ...board,
+        expiresAtMs: getScoreboardEndMs({
+          expiresAtMs: board.expiresAtMs,
+          receivedAtMs,
+        }),
+      }
+    : data
+}
 
 /** Validates every update and fans out source-independent channel snapshots. */
 export const createChannelHub = ({
@@ -119,13 +143,17 @@ export const createChannelHub = ({
       const contract = contracts.get(channel.type)
       if (!contract)
         throw new Error("Channel plugin is unavailable")
-      const parsed = contract.parse(data)
+      const receivedAtMs = now()
       emit({
         id: channelId,
         type: channel.type,
-        data: parsed,
+        data: receive({
+          type: channel.type,
+          data: contract.parse(data),
+          receivedAtMs,
+        }),
         status: "ready",
-        updatedAt: new Date(now()).toISOString(),
+        updatedAt: new Date(receivedAtMs).toISOString(),
       })
     } catch {
       setStatus({

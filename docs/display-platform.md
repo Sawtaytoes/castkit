@@ -85,7 +85,8 @@ Room timers and the [Scoreboard](scoreboard-view.md) have the setting
 **Automatic displays** (`automaticDeviceIds`). While such a view has something
 to show, it takes the displays listed there, without a command. The setting
 holds display IDs with commas between them, or `all` for every registered
-display with full color. Only `instant` and `fast` displays take part.
+display with full color. This is so for room timers too: with `all`, a timer
+shows on every such display. Only `instant` and `fast` displays take part.
 
 Temporary views and recipes go first, then room timers, then the game, and
 then what the display normally shows. The game steps back while somebody uses

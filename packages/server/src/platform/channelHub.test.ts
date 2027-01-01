@@ -1,3 +1,4 @@
+import { SCOREBOARD_LIFETIME_MS } from "@castkit/sdk/scoreboard"
 import { afterEach, expect, test, vi } from "vitest"
 import { createChannelHub } from "./channelHub.ts"
 import { normalizeMqttPayload } from "./sources/mqtt.ts"
@@ -234,4 +235,36 @@ test("a malformed AI usage mark is dropped and the usage beside it is kept, by M
       { id: "claude", mark: undefined, percentUsed: 54 },
     ])
   })
+})
+
+test("a game whose sender has a wrong clock ends by the server's clock", () => {
+  const now = 1_000_000
+  const hub = createChannelHub({ now: () => now })
+  hub.configure([
+    {
+      ...channel,
+      id: "score",
+      type: "scoreboard.v1",
+      settings: {},
+    },
+  ])
+  const getEnd = (expiresAtMs: number) => {
+    hub.publish({
+      channelId: "score",
+      data: {
+        isActive: true,
+        expiresAtMs,
+        title: "Lantern Derby",
+        players: [],
+      },
+    })
+    return hub.get("score")?.data
+  }
+  expect(getEnd(now + 600_000)).toMatchObject({
+    expiresAtMs: now + 600_000,
+  })
+  expect(getEnd(now + 86_400_000)).toMatchObject({
+    expiresAtMs: now + SCOREBOARD_LIFETIME_MS,
+  })
+  hub.dispose()
 })

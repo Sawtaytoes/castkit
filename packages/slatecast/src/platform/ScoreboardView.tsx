@@ -2,6 +2,7 @@ import type { ContractData } from "@castkit/sdk/contracts"
 import {
   type ActiveScoreboard,
   getActiveScoreboard,
+  getScoreboardEndMs,
 } from "@castkit/sdk/scoreboard"
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
@@ -75,6 +76,30 @@ const useBoxSize = () => {
     }
   }, [])
   return { element, size }
+}
+
+/**
+ * The game to show, by the display's own clock. That clock may be wrong, so the
+ * time since the message came counts too.
+ */
+const useActiveScoreboard = ({
+  data,
+  now,
+}: {
+  data: ContractData["scoreboard.v1"] | undefined
+  now: number
+}) => {
+  const expiresAtMs = data?.isActive ? data.expiresAtMs : 0
+  const received = useRef({ expiresAtMs, atMs: now })
+  if (received.current.expiresAtMs !== expiresAtMs)
+    received.current = { expiresAtMs, atMs: now }
+  const endMs = getScoreboardEndMs({
+    expiresAtMs,
+    receivedAtMs: received.current.atMs,
+  })
+  return now < endMs
+    ? getActiveScoreboard({ data, now })
+    : undefined
 }
 
 const Players = ({
@@ -204,7 +229,7 @@ export const ScoreboardView = ({
 }) => {
   const { isValueFresh } = useDisplayProperties()
   const { element, size } = useBoxSize()
-  const game = getActiveScoreboard({ data, now })
+  const game = useActiveScoreboard({ data, now })
   const isSideBySide = getIsSideBySide(size)
   const fontSize = getScoreboardFontSize(size)
   const notices = (game?.notices ?? []).filter(
