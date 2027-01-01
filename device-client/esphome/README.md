@@ -135,7 +135,7 @@ broken by an upstream bug (below). Flash with esptool instead:
   gitignored `inkcast.config.json` (copy from `inkcast.config.example.json`). If
   you mount it landscape, flip **both** the CastKit entry (`width`/`height`) and
   the display `rotation` together.
-- **Validated on:** ESPHome 2026.6.5 — `esphome compile m5paper.yaml` →
+- **Validated on:** ESPHome 2026.12.3 — `esphome compile m5paper.yaml` →
   "Successfully created ESP32 image / SUCCESS" (display + image + buttons; touch
   commented).
 
