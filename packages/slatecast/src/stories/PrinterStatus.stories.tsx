@@ -445,11 +445,11 @@ export const ClearingPiTouchPortrait: Story = stateVariant({
 
 /*
  * Four printers and up, on the 1280x720 workbench panel the layouts were drawn
- * for. Four is a 2×2 grid; five and more are rows, and nine rows fit. From ten
- * the rows that do not fit are named in a "+N more" strip under the last one.
+ * for. Four to nine are tiles. Ten do not fit as tiles, so they are rows: nine
+ * fit, and the rest are named in a "+N more" strip under the last one.
  *
  * Every printer here is named "Printer N", including the first three. Each
- * printer from the fourth on has a different state, so the rows show every shape a row can
+ * printer from the fourth on has a different state, so the stories show every shape a printer can
  * take: running, paused, finished, preparing, a problem, and failed. The
  * plates cycle through the three slicer-style renders above.
  */

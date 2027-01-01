@@ -40,7 +40,7 @@ import {
 } from "./printerJob.ts"
 import {
   choosePrinterLayout,
-  chooseQuadCardShape,
+  choosePrinterTileGrid,
   fitPrinterRows,
   type PrinterLayout,
 } from "./printerRowFit.ts"
@@ -82,11 +82,13 @@ import { useDialogFocus } from "./useDialogFocus.ts"
  * inside a 60 KB budget. See
  * docs/decisions/2026-09-23-printer-status-is-a-castkit-view-fed-by-home-assistant.md.
  *
- * FOUR printers use a 2×2 grid with the plate beside the facts. FIVE OR MORE
- * use one compact row each, with the plate, the facts, the band and the
- * controls, and the view draws only the rows that finish on the glass. A
+ * FOUR OR MORE printers are tiles: the plate, with every word and control in
+ * a strip under it. A screen too small to hold every printer as a tile shows
+ * one compact row each instead (or, for four, a 2×2 grid of stacked cards
+ * where that fits), and draws only the rows that finish on the glass. A
  * printer that does not fit is named in a "+N more" strip under the last row;
  * `printerRowFit.ts` does the arithmetic. See
+ * docs/decisions/2026-12-31-printer-status-tiles-put-the-text-under-the-picture.md,
  * docs/decisions/2026-09-28-printer-status-adds-layouts-from-four.md and
  * docs/decisions/2026-11-22-printer-status-four-plus-layouts-land-and-name-the-printers-they-hide.md.
  */
@@ -484,6 +486,17 @@ const PrinterCard = ({
    */
   const isProblemOnJobLine =
     layout === "list" && job.problemText !== undefined
+  /*
+   * A tile's band is too narrow for how a print ended beside its percentage,
+   * so a tile says it on the line its running neighbors use for their facts.
+   */
+  const isTile = layout === "tiles"
+  const endedLines = isSettled ? (
+    <span class="printer-band-ended">
+      <span>{settledText}</span>
+      {endedText === null ? null : <span>{endedText}</span>}
+    </span>
+  ) : null
 
   return (
     <article
@@ -555,6 +568,7 @@ const PrinterCard = ({
             </span>
           </p>
         ) : null}
+        {isTile && !job.problemText ? endedLines : null}
         <div class="printer-band">
           <div
             class="printer-band-fill"
@@ -574,14 +588,7 @@ const PrinterCard = ({
             {/* A settled card says how it ended where the time left was. Two
                 lines, because "Stopped at layer 32" and its time do not fit
                 one line beside the percentage at three columns. */}
-            {isSettled ? (
-              <span class="printer-band-ended">
-                <span>{settledText}</span>
-                {endedText === null ? null : (
-                  <span>{endedText}</span>
-                )}
-              </span>
-            ) : null}
+            {isTile ? null : endedLines}
             <span class="printer-percent">
               {formatPercent(
                 isFinished ? 100 : job.percent,
@@ -679,8 +686,8 @@ const PrinterCard = ({
                   ) : (
                     <>
                       <span class="printer-swatch is-pending" />
-                      {/* A 2×2 card's or a row's tile is too narrow
-                          for the full sentence, so they say it short. */}
+                      {/* From four printers, the space is too narrow for
+                          the full sentence, so they say it short. */}
                       <span class="printer-pending-long">
                         Chosen when the print starts
                       </span>
@@ -995,6 +1002,14 @@ export const PrinterStatus = () => {
     availableWidth: cardArea.width,
     printerCount: jobs.length,
   })
+  const tileGrid =
+    layout === "tiles"
+      ? choosePrinterTileGrid({
+          availableHeight,
+          availableWidth: cardArea.width,
+          printerCount: jobs.length,
+        })
+      : null
   const { visibleCount } =
     layout !== "list"
       ? { visibleCount: jobs.length }
@@ -1096,13 +1111,19 @@ export const PrinterStatus = () => {
       data-count={String(jobs.length)}
       data-layout={layout}
       data-is-folded={isFolded ? "true" : undefined}
-      data-quad-shape={
-        layout === "quad"
-          ? chooseQuadCardShape(cardArea.width)
-          : undefined
-      }
     >
-      <div class="printer-cards" ref={cardsRef}>
+      <div
+        class="printer-cards"
+        ref={cardsRef}
+        style={
+          tileGrid
+            ? {
+                gridTemplateColumns: `repeat(${tileGrid.columnCount}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${tileGrid.rowCount}, minmax(0, 1fr))`,
+              }
+            : undefined
+        }
+      >
         {visibleJobs.map((job, index) => (
           <PrinterCard
             key={job.id}

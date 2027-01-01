@@ -2409,10 +2409,11 @@ html[data-grayscale-text="true"] {
 }
 
 /*
- * A 2×2 card's or a row's filament tile cannot hold the whole sentence in
- * every font, so they say it short.
+ * From four printers, the filament's space cannot hold the whole sentence in
+ * every font, so it says it short.
  */
 .printer-status:is(
+  [data-layout="tiles"],
   [data-layout="quad"],
   [data-layout="list"]
 )
@@ -2421,6 +2422,7 @@ html[data-grayscale-text="true"] {
 }
 
 .printer-status:is(
+    [data-layout="tiles"],
     [data-layout="quad"],
     [data-layout="list"]
   )
@@ -3039,11 +3041,319 @@ html[data-grayscale-text="true"] {
 }
 
 /*
- * FOUR printers: a 2×2 grid. On a wide panel each card puts the plate beside
- * the facts, so a quarter of the glass still carries a readable picture and
- * the full set of facts. On a narrower one the card keeps the column shape,
- * the plate above the facts. Filament keeps its full-width row: at a
- * third of the facts' width its "2 filaments · Details ›" ran out of its box.
+ * FOUR OR MORE printers, where every one fits: a grid of tiles. The plate
+ * takes the tile, and every word and control sits under it: one line of facts,
+ * then a strip with the name over the job, the band, and Pause and Stop. Only
+ * the state chip stands on the plate's corner, so the name keeps its width.
+ * `printerRowFit.ts` picks the columns and the rows, and sizes the shortest
+ * tile from the heights below.
+ *
+ * The card is a size container: the strip and its type grow with the tile,
+ * between floors that hold on nine tiles and caps for a large screen.
+ */
+.printer-status[data-layout="tiles"] .printer-cards {
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  gap: 8px;
+}
+
+.printer-status[data-layout="tiles"] .printer-card {
+  position: relative;
+  container-type: size;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+}
+
+.printer-status[data-layout="tiles"] .printer-body {
+  display: grid;
+  grid-template:
+    "facts facts facts" auto
+    "head band actions" auto
+    "job band actions" auto
+    / minmax(0, 1fr) clamp(112px, 26cqw, 240px) auto;
+  align-content: end;
+  gap: 0 clamp(6px, 1.4cqw, 12px);
+  /* Without a picture, the strip still stands at the foot of the tile. */
+  margin-top: auto;
+}
+
+.printer-status[data-layout="tiles"] .printer-head {
+  grid-area: head;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-self: end;
+}
+
+.printer-status[data-layout="tiles"] .printer-index {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+
+.printer-status[data-layout="tiles"] .printer-names {
+  flex: 1 1 0;
+}
+
+.printer-status[data-layout="tiles"] .printer-name {
+  font-size: clamp(15px, min(3cqw, 5.5cqh), 26px);
+}
+
+/* The details a tap on the job name opens give the nozzle. */
+.printer-status[data-layout="tiles"] .printer-meta {
+  display: none;
+}
+
+/*
+ * The chip stands on the tile's corner, over whatever the plate's picture
+ * shows there, so its tint is mixed into a solid color. It takes no tap: the
+ * picture under it opens.
+ */
+.printer-status[data-layout="tiles"] .printer-state {
+  --printer-chip-tint: var(--accent);
+
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 8px;
+  gap: 6px;
+  padding: 3px 9px;
+  background: color-mix(
+    in oklab,
+    var(--printer-chip-tint) 40%,
+    var(--color-surface-sunken)
+  );
+  font-size: clamp(12px, 2.4cqw, 16px);
+  pointer-events: none;
+}
+
+.printer-status[data-layout="tiles"]
+  .printer-card[data-intent="warning"]
+  .printer-state {
+  --printer-chip-tint: var(--color-intent-warning-solid);
+}
+
+.printer-status[data-layout="tiles"]
+  .printer-card[data-intent="danger"]
+  .printer-state {
+  --printer-chip-tint: var(--color-intent-danger-solid);
+}
+
+.printer-status[data-layout="tiles"]
+  .printer-card[data-intent="success"]
+  .printer-state {
+  --printer-chip-tint: var(--color-intent-success-solid);
+}
+
+.printer-status[data-layout="tiles"] .printer-job {
+  grid-area: job;
+  align-self: start;
+  margin-top: 2px;
+  font-size: clamp(12px, min(2.4cqw, 4.2cqh), 18px);
+}
+
+.printer-status[data-layout="tiles"] .printer-band {
+  grid-area: band;
+  align-self: center;
+  height: clamp(48px, 14cqh, 56px);
+  margin-top: 0;
+}
+
+.printer-status[data-layout="tiles"] .printer-band-text {
+  gap: 6px;
+  padding: 0 clamp(8px, 2cqw, 16px);
+}
+
+/* A long time left wraps onto a second line rather than losing its end. */
+.printer-status[data-layout="tiles"]
+.printer-band-remaining {
+  overflow: visible;
+  font-size: clamp(11px, min(2.4cqw, 4.2cqh), 18px);
+  line-height: 1.1;
+  white-space: normal;
+}
+
+.printer-status[data-layout="tiles"] .printer-percent {
+  font-size: clamp(24px, min(5.2cqw, 9cqh), 44px);
+}
+
+.printer-status[data-layout="tiles"] .printer-actions,
+.printer-status[data-layout="tiles"] .printer-clear {
+  grid-area: actions;
+  align-self: center;
+  width: clamp(130px, 28cqw, 260px);
+  margin-top: 0;
+}
+
+.printer-status[data-layout="tiles"] .printer-actions {
+  gap: clamp(6px, 1.4cqw, 12px);
+}
+
+/* Never over 56 px: past that, the space belongs to the picture. Narrow
+   sides, so "Resume" keeps its whole word in a wide fallback font. */
+.printer-status[data-layout="tiles"] .printer-action,
+.printer-status[data-layout="tiles"] .printer-clear {
+  height: clamp(48px, 14cqh, 56px);
+  min-height: 48px;
+  max-height: none;
+  padding: 4px 2px;
+  border-radius: 11px;
+  font-size: clamp(14px, min(2.7cqw, 4.8cqh), 22px);
+}
+
+/*
+ * The line of facts: Layer, Finishes and Filament, each label beside its value.
+ * Layer and Finishes keep their whole width; the filament's name gives way,
+ * and its tap lists it in full.
+ */
+.printer-status[data-layout="tiles"] .printer-metrics {
+  display: flex;
+  grid-area: facts;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.printer-status[data-layout="tiles"] .printer-metric {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+.printer-status[data-layout="tiles"] .printer-metric dt {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.printer-status[data-layout="tiles"] .printer-metric dd {
+  margin: 0;
+  font-size: clamp(12px, 2.5cqw, 16px);
+}
+
+.printer-status[data-layout="tiles"]
+  .printer-metric.is-filament {
+  flex: 1 1 0;
+}
+
+/* The swatch and the name say it is the filament; the words stay for a
+   screen reader. */
+.printer-status[data-layout="tiles"] .printer-metric.is-filament
+  dt {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.printer-status[data-layout="tiles"]
+  .printer-filament-button {
+  /* A fingertip tall: it reaches up over the foot of the picture, whose own
+     tap keeps everything above. The words center on the 28 px line. */
+  top: auto;
+  align-items: center;
+  height: 48px;
+  min-height: 0;
+  padding: 22px 8px 0;
+}
+
+.printer-status[data-layout="tiles"]
+  .printer-metric
+  dd
+  .printer-filament-text
+  > span {
+  overflow: hidden;
+  font-size: clamp(12px, 2.5cqw, 16px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.printer-status[data-layout="tiles"]
+  .printer-filament-details,
+.printer-status[data-layout="tiles"]
+  .printer-metric
+  dd
+  .printer-filament-text
+  > .printer-filament-location {
+  display: none;
+}
+
+/*
+ * A narrow tile's names need the room. The filament's count keeps its number
+ * and drops its words, which the button's own name still says. The printer's
+ * number moves to the tile's other corner, so a name such as "Quadrahedron"
+ * stays whole.
+ */
+@container (max-width: 440px) {
+  .printer-status[data-layout="tiles"]
+    .printer-filament-more {
+    display: none;
+  }
+
+  .printer-status[data-layout="tiles"] .printer-index {
+    position: absolute;
+    z-index: 1;
+    top: 8px;
+    right: 8px;
+    pointer-events: none;
+  }
+}
+
+.printer-status[data-layout="tiles"] .printer-swatch {
+  width: 13px;
+  height: 13px;
+}
+
+/*
+ * How a print ended takes the line of facts, so every strip and picture in
+ * the grid stays level with its neighbors.
+ */
+.printer-status[data-layout="tiles"] .printer-band-ended {
+  flex-direction: row;
+  grid-area: facts;
+  gap: 12px;
+  align-items: center;
+  height: 28px;
+  margin: 0 0 6px;
+  padding: 0 2px;
+  font-size: clamp(13px, 2.5cqw, 17px);
+}
+
+/*
+ * A fault takes the same line, and a second one when it is long. The tap on
+ * the job name opens the whole fault, and the facts it stands in for.
+ */
+.printer-status[data-layout="tiles"] .printer-problem {
+  grid-area: facts;
+  margin: 0 0 6px;
+  padding: 4px 9px;
+  font-size: clamp(13px, 2.4cqw, 17px);
+}
+
+.printer-status[data-layout="tiles"] .printer-problem-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.printer-status[data-layout="tiles"]
+  .printer-card:has(.printer-problem)
+  .printer-metrics {
+  display: none;
+}
+
+/*
+ * FOUR printers on a screen too narrow for tiles but tall enough for cards: a
+ * 2×2 grid where each card keeps the column shape, the plate above the facts.
+ * Filament keeps its full-width row: at a third of the facts' width its
+ * "2 filaments · Details ›" ran out of its box.
  */
 .printer-status[data-layout="quad"] .printer-cards {
   grid-auto-flow: row;
@@ -3055,18 +3365,6 @@ html[data-grayscale-text="true"] {
 .printer-status[data-layout="quad"] .printer-card {
   gap: 10px;
   padding: 12px;
-}
-
-/* The view picks the shape from its own width; see printerRowFit.ts. */
-.printer-status[data-quad-shape="beside"] .printer-card {
-  display: grid;
-  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
-  gap: 14px;
-}
-
-.printer-status[data-quad-shape="beside"]
-  .printer-card[data-has-thumbnail="false"] {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 /* `safe`: a card whose facts outgrow it loses the bottom, never the name. */
@@ -3236,7 +3534,7 @@ html[data-grayscale-text="true"] {
 }
 
 /*
- * FIVE OR MORE printers: one compact row each, as tall as the space allows and
+ * More printers than the screen can show as tiles: one compact row each, as tall as the space allows and
  * never under the 64 px in `printerRowFit.ts`. A row reads left to right:
  * plate, name and job, the three facts, the band, then Pause and Stop. Every
  * part has its own column, so nothing sits on top of anything else; the first
@@ -3763,11 +4061,12 @@ html[data-grayscale-text="true"] {
 }
 
 /*
- * A pending button in a 2×2 card or a row shows its spinner alone, with its
+ * A pending button in a tile, a 2×2 card or a row shows its spinner alone, with its
  * words kept for assistive tech: "Resuming…" is wider than half of Pause
  * and Stop in some fonts, and the wait is a few seconds.
  */
 .printer-status:is(
+  [data-layout="tiles"],
   [data-layout="quad"],
   [data-layout="list"]
 )
@@ -3778,6 +4077,7 @@ html[data-grayscale-text="true"] {
 }
 
 .printer-status:is(
+    [data-layout="tiles"],
     [data-layout="quad"],
     [data-layout="list"]
   )
@@ -3787,6 +4087,7 @@ html[data-grayscale-text="true"] {
 }
 
 .printer-status:is(
+    [data-layout="tiles"],
     [data-layout="quad"],
     [data-layout="list"]
   )
@@ -3903,10 +4204,11 @@ html[data-grayscale-text="true"] {
 }
 
 /*
- * A round panel's bezel cuts the corners of a full-width row, and of a quad
- * card. Four printers and up keep to the square inside the circle, so no
+ * A round panel's bezel cuts the corners of a full-width row, of a tile, and
+ * of a quad card. Four printers and up keep to the square inside the circle, so no
  * button sits where the glass is not.
  */
+.stage.shape-round .printer-status[data-layout="tiles"],
 .stage.shape-round .printer-status[data-layout="list"],
 .stage.shape-round .printer-status[data-layout="quad"] {
   inset: 14.7%;

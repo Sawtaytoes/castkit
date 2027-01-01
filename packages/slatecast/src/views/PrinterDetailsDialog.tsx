@@ -47,8 +47,8 @@ export type PrinterDetailsEntry = {
  * ended), and each filament slot with its swatch, and, from the "+N more"
  * strip, every printer the panel did not draw.
  *
- * The 2×2 grid and the compact rows have no room to open a job name in place,
- * so a tap opens this instead. It reuses the filament dialog's frame, so the
+ * Tiles, the 2×2 grid and the compact rows have no room to open a job name in
+ * place, so a tap opens this instead. It reuses the filament dialog's frame, so the
  * two dialogs on this view look and close the same way.
  */
 export const PrinterDetailsDialog = ({

@@ -21,7 +21,7 @@ import { __setPrinterPendingForStories } from "./PrinterStatus.tsx"
 import "../styles.css"
 
 /**
- * Printer Status with four printers and up: the 2×2 grid, the compact rows,
+ * Printer Status with four printers and up: the tiles, the 2×2 grid, the compact rows,
  * the "+N more" strip, details dialogs, keyboard/focus handling, and touch
  * edge clearance across real panels and the four test windows.
  */
@@ -119,7 +119,7 @@ afterEach(() => {
   __setPrinterPendingForStories({})
 })
 
-const COUNTS = [4, 5, 9, 10, 12] as const
+const COUNTS = [4, 5, 6, 7, 8, 9, 10, 12] as const
 
 const buildPrinters = (count: number): PrinterJob[] =>
   Array.from({ length: count }, (_, index) => {
@@ -294,6 +294,7 @@ const SECTION_SELECTOR = [
   ".printer-job",
   ".printer-problem",
   ".printer-metrics",
+  ".printer-band-ended",
   ".printer-band",
   ".printer-actions",
   ".printer-clear",
@@ -562,29 +563,183 @@ describe.each(
 describe("Printer Status on the 1280x720 workbench panel", () => {
   const WORKBENCH = { width: 1280, height: 720 }
 
-  test("four printers make a 2×2 grid with the plate beside the facts", async () => {
+  test.each([
+    { count: 4, columnCount: 2, plateFloor: 219 },
+    { count: 6, columnCount: 3, plateFloor: 219 },
+    { count: 9, columnCount: 3, plateFloor: 100 },
+  ])("$count printers are tiles with every word under a picture at least $plateFloor px tall", async ({
+    count,
+    columnCount,
+    plateFloor,
+  }) => {
     await mountOnPanel({
       ...WORKBENCH,
-      printers: buildPrinters(4),
+      printers: buildPrinters(count),
     })
-
-    const firstCard =
-      document.querySelector(".printer-card")
-    const plate = firstCard
-      ?.querySelector(".printer-plate")
-      ?.getBoundingClientRect()
-    const body = firstCard
-      ?.querySelector(".printer-body")
-      ?.getBoundingClientRect()
 
     expect(
       document
         .querySelector(".printer-status")
         ?.getAttribute("data-layout"),
-    ).toBe("quad")
-    expect(plate?.right).toBeLessThanOrEqual(
-      body?.left ?? 0,
+    ).toBe("tiles")
+    const cards = Array.from(
+      document.querySelectorAll(".printer-card"),
     )
+    expect(cards).toHaveLength(count)
+    expect(
+      new Set(
+        cards.map(
+          (card) => card.getBoundingClientRect().left,
+        ),
+      ).size,
+    ).toBe(columnCount)
+    cards.forEach((card) => {
+      const plate = card
+        .querySelector(".printer-plate")
+        ?.getBoundingClientRect()
+      const body = card
+        .querySelector(".printer-body")
+        ?.getBoundingClientRect()
+      expect(plate?.height).toBeGreaterThanOrEqual(
+        card.querySelector(".printer-problem")
+          ? plateFloor - 24
+          : plateFloor,
+      )
+      expect(plate?.bottom).toBeLessThanOrEqual(
+        body?.top ?? 0,
+      )
+    })
+  })
+
+  test("a tile keeps the layer, the finish time and the filament on the card", async () => {
+    await mountOnPanel({
+      ...WORKBENCH,
+      printers: buildPrinters(9),
+    })
+
+    const metrics = Array.from(
+      document
+        .querySelector(".printer-card")
+        ?.querySelectorAll<HTMLElement>(
+          ".printer-metric",
+        ) ?? [],
+    )
+    expect(metrics).toHaveLength(3)
+    metrics.forEach((metric) => {
+      expect(metric).toBeVisible()
+    })
+    expect(metrics[0]).toHaveTextContent("2236 / 3360")
+    // Layer and Finishes are never cut; the filament name may be.
+    metrics.slice(0, 2).forEach((metric) => {
+      const value = metric.querySelector("dd span")
+      expect(value?.scrollWidth).toBeLessThanOrEqual(
+        (value?.clientWidth ?? 0) + 1,
+      )
+    })
+  })
+
+  test.each([
+    { isViewHeld: false },
+    { isViewHeld: true },
+  ])("a narrow tile keeps a long printer name whole and room for the filament name, held $isViewHeld", async ({
+    isViewHeld,
+  }) => {
+    await mountOnPanel({
+      ...WORKBENCH,
+      isViewHeld,
+      printers: [
+        buildPrinterJob({
+          ...buildPrinters(1)[0],
+          name: "Quadrahedron",
+        }),
+        ...buildPrinters(9).slice(1),
+      ],
+    })
+
+    const card = document.querySelector(".printer-card")
+    const name = card?.querySelector(".printer-name")
+    expect(name?.scrollWidth).toBeLessThanOrEqual(
+      name?.clientWidth ?? 0,
+    )
+    // A four-digit layer and a finish on another day take the most room.
+    expect(
+      card
+        ?.querySelector(".printer-filament-name")
+        ?.getBoundingClientRect().width,
+    ).toBeGreaterThanOrEqual(44)
+  })
+
+  test.each([
+    { width: 1280, height: 720, count: 9 },
+    { width: 1920, height: 1080, count: 4 },
+  ])("$count tiles at $width by $height keep controls a fingertip tall, and Pause and Stop at most 56 px", async ({
+    count,
+    height,
+    width,
+  }) => {
+    await mountOnPanel({
+      width,
+      height,
+      printers: buildPrinters(count),
+    })
+
+    const heightsOf = (selector: string) =>
+      Array.from(document.querySelectorAll(selector)).map(
+        (control) => control.getBoundingClientRect().height,
+      )
+    const actionHeights = heightsOf(".printer-action")
+    expect(
+      Math.min(...actionHeights),
+    ).toBeGreaterThanOrEqual(48)
+    expect(Math.max(...actionHeights)).toBeLessThanOrEqual(
+      56,
+    )
+    // A fault stands in for the line of facts, so that card has no button.
+    expect(
+      Math.min(
+        ...heightsOf(
+          ".printer-card:not(:has(.printer-problem)) .printer-filament-button",
+        ),
+      ),
+    ).toBeGreaterThanOrEqual(48)
+  })
+
+  test("a pending button in a tile shows its spinner and keeps its words for a screen reader", async () => {
+    await mountOnPanel({
+      ...WORKBENCH,
+      printers: buildPrinters(9),
+    })
+
+    // `mountOnPanel` starts printer 2 resuming.
+    const pending = document.querySelector(
+      '.printer-action[data-is-pending="true"]',
+    )
+    expect(pending).toHaveAccessibleName("Resuming…")
+    expect(
+      pending?.querySelector(".printer-action-icon"),
+    ).toBeVisible()
+    expect(
+      pending
+        ?.querySelector(".printer-action-label")
+        ?.getBoundingClientRect().width,
+    ).toBeLessThanOrEqual(1)
+  })
+
+  test("a tile says how a print ended on the line of facts", async () => {
+    await mountOnPanel({
+      ...WORKBENCH,
+      printers: buildPrinters(7),
+    })
+
+    const failedCard = document.querySelector(
+      '.printer-card[data-state="failed"]',
+    )
+    const ended = failedCard?.querySelector(
+      ".printer-band-ended",
+    )
+    expect(ended).toBeVisible()
+    expect(ended).toHaveTextContent("Stopped at layer 2236")
+    expect(ended?.closest(".printer-band")).toBeNull()
   })
 
   test("ten printers draw nine rows, name the tenth, and keep buttons a fingertip tall", async () => {

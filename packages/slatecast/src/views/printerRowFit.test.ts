@@ -1,13 +1,14 @@
 import { describe, expect, test } from "vitest"
 import {
   choosePrinterLayout,
-  chooseQuadCardShape,
+  choosePrinterTileGrid,
   fitPrinterRows,
-  PRINTER_QUAD_BESIDE_MIN_WIDTH,
-  PRINTER_QUAD_MIN_HEIGHT,
   PRINTER_QUAD_STACKED_MIN_HEIGHT,
   PRINTER_ROW_MIN_WIDTH,
   PRINTER_ROW_TINY_MAX_WIDTH,
+  PRINTER_TILE_GAP,
+  PRINTER_TILE_MIN_HEIGHT,
+  PRINTER_TILE_MIN_WIDTH,
 } from "./printerRowFit.ts"
 
 /** The 1280x720 workbench panel's card area: 720 less 18 px top and bottom. */
@@ -32,14 +33,16 @@ describe("choosePrinterLayout", () => {
     ).toEqual(["columns", "columns", "columns"])
   })
 
-  test("four printers make a 2×2 grid on a tall enough panel", () => {
+  test("the workbench panel draws up to nine printers as tiles, and ten as rows", () => {
     expect(
-      choosePrinterLayout({
-        availableHeight: WORKBENCH_HEIGHT,
-        availableWidth: WORKBENCH_WIDTH,
-        printerCount: 4,
-      }),
-    ).toBe("quad")
+      [4, 5, 6, 9, 10].map((printerCount) =>
+        choosePrinterLayout({
+          availableHeight: WORKBENCH_HEIGHT,
+          availableWidth: WORKBENCH_WIDTH,
+          printerCount,
+        }),
+      ),
+    ).toEqual(["tiles", "tiles", "tiles", "tiles", "list"])
   })
 
   test("four printers use rows where two cards would not stack", () => {
@@ -50,21 +53,6 @@ describe("choosePrinterLayout", () => {
         printerCount: 4,
       }),
     ).toBe("list")
-  })
-
-  test("four printers use rows one pixel under the grid's height", () => {
-    expect(
-      [
-        PRINTER_QUAD_MIN_HEIGHT - 1,
-        PRINTER_QUAD_MIN_HEIGHT,
-      ].map((availableHeight) =>
-        choosePrinterLayout({
-          availableHeight,
-          availableWidth: WORKBENCH_WIDTH,
-          printerCount: 4,
-        }),
-      ),
-    ).toEqual(["list", "quad"])
   })
 
   test("a stacked grid needs room for its pictures too", () => {
@@ -92,16 +80,104 @@ describe("choosePrinterLayout", () => {
     ).toBe("list")
   })
 
-  test("five printers and up use rows", () => {
+  test("five printers never use the stacked grid", () => {
     expect(
-      [5, 9, 10].map((printerCount) =>
-        choosePrinterLayout({
+      choosePrinterLayout({
+        availableHeight: PRINTER_QUAD_STACKED_MIN_HEIGHT,
+        availableWidth: 668,
+        printerCount: 5,
+      }),
+    ).toBe("list")
+  })
+})
+
+describe("choosePrinterTileGrid", () => {
+  const TWO_TILES_WIDE =
+    2 * PRINTER_TILE_MIN_WIDTH + PRINTER_TILE_GAP
+  const TWO_TILES_HIGH =
+    2 * PRINTER_TILE_MIN_HEIGHT + PRINTER_TILE_GAP
+
+  test("the workbench panel's grid follows the count", () => {
+    expect(
+      [4, 5, 6, 7, 9].map((printerCount) =>
+        choosePrinterTileGrid({
           availableHeight: WORKBENCH_HEIGHT,
           availableWidth: WORKBENCH_WIDTH,
           printerCount,
         }),
       ),
-    ).toEqual(["list", "list", "list"])
+    ).toEqual([
+      { columnCount: 2, rowCount: 2 },
+      { columnCount: 3, rowCount: 2 },
+      { columnCount: 3, rowCount: 2 },
+      { columnCount: 3, rowCount: 3 },
+      { columnCount: 3, rowCount: 3 },
+    ])
+  })
+
+  test("holding the workbench view does not change its grid", () => {
+    expect(
+      [4, 6, 9].map(
+        (printerCount) =>
+          choosePrinterTileGrid({
+            availableHeight: 720 - 2 * 24,
+            availableWidth: 1280 - 2 * 56,
+            printerCount,
+          })?.columnCount,
+      ),
+    ).toEqual([2, 3, 3])
+  })
+
+  test("four printers on a 1080p screen stay two by two", () => {
+    expect(
+      choosePrinterTileGrid({
+        availableHeight: 1044,
+        availableWidth: 1868,
+        printerCount: 4,
+      }),
+    ).toEqual({ columnCount: 2, rowCount: 2 })
+  })
+
+  test("a wide, short screen puts four printers in one line", () => {
+    expect(
+      choosePrinterTileGrid({
+        availableHeight: 392,
+        availableWidth: 1868,
+        printerCount: 4,
+      }),
+    ).toEqual({ columnCount: 4, rowCount: 1 })
+  })
+
+  test("two tiles need their whole width and height", () => {
+    expect(
+      [
+        { width: TWO_TILES_WIDE, height: TWO_TILES_HIGH },
+        {
+          width: TWO_TILES_WIDE - 1,
+          height: TWO_TILES_HIGH,
+        },
+        {
+          width: TWO_TILES_WIDE,
+          height: TWO_TILES_HIGH - 1,
+        },
+      ].map(({ height, width }) =>
+        choosePrinterTileGrid({
+          availableHeight: height,
+          availableWidth: width,
+          printerCount: 4,
+        }),
+      ),
+    ).toEqual([{ columnCount: 2, rowCount: 2 }, null, null])
+  })
+
+  test("a screen that cannot hold every tile draws none", () => {
+    expect(
+      choosePrinterTileGrid({
+        availableHeight: WORKBENCH_HEIGHT,
+        availableWidth: WORKBENCH_WIDTH,
+        printerCount: 10,
+      }),
+    ).toBeNull()
   })
 })
 
@@ -161,23 +237,6 @@ describe("fitPrinterRows", () => {
         printerCount: 5,
       }),
     ).toEqual({ visibleCount: 0, hiddenCount: 5 })
-  })
-})
-
-describe("chooseQuadCardShape", () => {
-  test("the workbench panel puts the picture beside the facts", () => {
-    expect(chooseQuadCardShape(WORKBENCH_WIDTH)).toBe(
-      "beside",
-    )
-  })
-
-  test("a narrower grid stacks the picture above the facts", () => {
-    expect(
-      [
-        PRINTER_QUAD_BESIDE_MIN_WIDTH - 1,
-        PRINTER_QUAD_BESIDE_MIN_WIDTH,
-      ].map(chooseQuadCardShape),
-    ).toEqual(["stacked", "beside"])
   })
 })
 
