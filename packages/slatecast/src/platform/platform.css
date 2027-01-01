@@ -1070,7 +1070,14 @@
   color: var(--fg-dim);
   white-space: nowrap;
 }
+/* A long spending text is shortened, so the reset time is always whole. */
+.ai-usage-window-used {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ai-usage-window-reset {
+  flex: none;
   margin-inline-start: auto;
 }
 .ai-usage-compact {
@@ -4243,6 +4250,7 @@ html[data-repaint="instant"]
   overflow-wrap: anywhere;
 }
 .ai-usage-details .ai-usage-window-reset {
+  flex: 0 1 auto;
   min-inline-size: 0;
   text-align: end;
 }

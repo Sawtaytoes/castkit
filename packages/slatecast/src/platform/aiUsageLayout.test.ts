@@ -345,6 +345,6 @@ test("type stops growing where spending and reset time would not fit side by sid
     }).scale
   expect(getScale([entry])).toBe(2)
   expect(getScale([spending])).toBeLessThanOrEqual(
-    260 / 180,
+    260 / 206,
   )
 })

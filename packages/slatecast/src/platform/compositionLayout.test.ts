@@ -504,26 +504,79 @@ test("one panel can stand beside two cameras while the others share the row belo
     ).size,
   ).toBe(5)
 })
-test.each([
-  { width: 1264, height: 784 },
-  { width: 1008, height: 584 },
-  { width: 700, height: 1100 },
-])("printer tiles are all the same width at $width × $height", ({
+const tile = (key: string): CompositionItem => ({
+  ...printer(key),
+  isTile: true,
+  minimumWidth: 180,
+  minimumHeight: 0,
+})
+const spanOf = (gridColumn: unknown) =>
+  String(gridColumn).split("span ")[1]
+test.each(
+  [
+    { width: 1264, height: 784 },
+    { width: 1008, height: 584 },
+    { width: 700, height: 1100 },
+  ].flatMap((size) =>
+    (["cards", "rail", "adaptive"] as const).flatMap(
+      (mode) =>
+        [
+          { name: "3 tiles", fullCards: 0, tiles: 3 },
+          {
+            name: "a full card and 2 tiles",
+            fullCards: 1,
+            tiles: 2,
+          },
+          {
+            name: "2 full cards and 3 tiles",
+            fullCards: 2,
+            tiles: 3,
+          },
+          { name: "5 tiles", fullCards: 0, tiles: 5 },
+          { name: "7 tiles", fullCards: 0, tiles: 7 },
+        ].map((printers) => ({
+          ...size,
+          mode,
+          ...printers,
+        })),
+    ),
+  ),
+)("printer tiles are all the same width: $name, $mode at $width × $height", ({
   width,
   height,
+  mode,
+  fullCards,
+  tiles,
 }) => {
-  const tiles = ["one", "two", "three"].map((key) => ({
-    ...printer(key),
-    isTile: true,
-    minimumWidth: 180,
-    minimumHeight: 0,
-  }))
-  const layout = choose([...tiles, ai], width, height)
-  const spans = tiles.map(
-    ({ key }) =>
-      String(layout?.cells[key]?.gridColumn).split(
-        "span ",
-      )[1],
+  const tileItems = Array.from(
+    { length: tiles },
+    (_unused, index) => tile(`tile-${index}`),
   )
+  const layout = choose(
+    [
+      ...Array.from(
+        { length: fullCards },
+        (_unused, index) => printer(`card-${index}`),
+      ),
+      ...tileItems,
+      ai,
+    ],
+    width,
+    height,
+    mode,
+  )
+  const spans = tileItems.map(({ key }) =>
+    spanOf(layout?.cells[key]?.gridColumn),
+  )
+  expect(spans).not.toContain(undefined)
   expect(new Set(spans).size).toBe(1)
+})
+test("five tiles on a wide display do not stand in one column", () => {
+  const keys = ["one", "two", "three", "four", "five"]
+  const layout = choose(keys.map(tile), 1264, 784)
+  expect(
+    new Set(
+      keys.map((key) => layout?.cells[key]?.gridColumn),
+    ).size,
+  ).toBeGreaterThan(1)
 })

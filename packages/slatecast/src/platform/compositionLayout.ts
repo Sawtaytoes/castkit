@@ -46,6 +46,9 @@ export type CompositionItem = {
   getContentHeight?: (contentWidth: number) => number
 }
 
+/** The most printers that stand side by side. */
+const MAXIMUM_PRINTER_COLUMNS = 4
+
 /** A panel's default priority when it supports, rather than does, the work. */
 const SUPPORTING_PRIORITY = 1
 
@@ -246,11 +249,25 @@ const chooseMainCompositionLayout = ({
 }) => {
   const printers = items.filter((item) => item.isPrinter)
   const supporting = items.filter((item) => !item.isPrinter)
-  // A last tile that spans the empty cells would draw larger text than the others.
+  // A last tile that spans the empty cells would draw larger text than the
+  // other tiles. A last full card may span them.
   const hasUnevenTiles = (columnCount: number) =>
-    printers.length > 0 &&
-    printers.every((printer) => printer.isTile) &&
-    printers.length % columnCount !== 0
+    printers.length % columnCount !== 0 &&
+    printers.at(-1)?.isTile === true &&
+    printers.filter((printer) => printer.isTile).length > 1
+  // A few printers always have a layout without an empty cell. With more
+  // printers than fit in one row, an empty cell is better than one column.
+  const isSkipped = (columnCount: number) =>
+    hasUnevenTiles(columnCount) &&
+    printers.length <= MAXIMUM_PRINTER_COLUMNS
+  const getPrinterSpan = (
+    index: number,
+    columnCount: number,
+  ) =>
+    index === printers.length - 1 &&
+    !hasUnevenTiles(columnCount)
+      ? columnCount - (index % columnCount)
+      : 1
   const lowestPriority = Math.min(
     0,
     ...items.map((item) => item.priority),
@@ -612,13 +629,13 @@ const chooseMainCompositionLayout = ({
   const cardCandidates = Array.from(
     {
       length: Math.min(
-        4,
+        MAXIMUM_PRINTER_COLUMNS,
         Math.max(1, printers.length, supporting.length),
       ),
     },
     (_unused, index) => index + 1,
   ).flatMap((columnCount) => {
-    if (hasUnevenTiles(columnCount)) return []
+    if (isSkipped(columnCount)) return []
     const printerRows = Math.ceil(
       printers.length / columnCount,
     )
@@ -642,10 +659,7 @@ const chooseMainCompositionLayout = ({
     const fittedPrinterHeight = Math.max(
       0,
       ...printers.map((item, index) => {
-        const span =
-          index === printers.length - 1
-            ? columnCount - (index % columnCount)
-            : 1
+        const span = getPrinterSpan(index, columnCount)
         const cellWidth =
           columnWidth * span + gap * (span - 1)
         return (
@@ -708,10 +722,7 @@ const chooseMainCompositionLayout = ({
           key: item.key,
           column: index % columnCount,
           row: Math.floor(index / columnCount),
-          columnSpan:
-            index === printers.length - 1
-              ? columnCount - (index % columnCount)
-              : 1,
+          columnSpan: getPrinterSpan(index, columnCount),
           rowSpan: 1,
         }))
         .concat(
@@ -934,7 +945,7 @@ const chooseMainCompositionLayout = ({
               (_unused, index) => index + 1,
             )
             return columnCounts.flatMap((columnCount) => {
-              if (hasUnevenTiles(columnCount)) return []
+              if (isSkipped(columnCount)) return []
               const printerRows = Math.ceil(
                 printers.length / columnCount,
               )
@@ -961,10 +972,10 @@ const chooseMainCompositionLayout = ({
                   row:
                     Math.floor(index / columnCount) *
                     supporting.length,
-                  columnSpan:
-                    index === printers.length - 1
-                      ? columnCount - (index % columnCount)
-                      : 1,
+                  columnSpan: getPrinterSpan(
+                    index,
+                    columnCount,
+                  ),
                   rowSpan: supporting.length,
                 }))
                 .concat(
