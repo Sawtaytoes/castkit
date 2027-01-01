@@ -87,11 +87,12 @@ const Players = ({
   hasTurn: boolean
 }) => {
   const { element, size } = useBoxSize()
-  const { columns, scale, visibleCount } = chooseScoreRows({
-    ...size,
-    players,
-    fontSize,
-  })
+  const { columns, largeValueSize, scale, visibleCount } =
+    chooseScoreRows({
+      ...size,
+      players,
+      fontSize,
+    })
   return (
     <div ref={element} class="scoreboard-scores">
       <ol
@@ -122,8 +123,17 @@ const Players = ({
                 <small>Turn</small>
               ) : null}
             </span>
-            <span class="scoreboard-value">
-              <strong>
+            <span
+              class="scoreboard-value"
+              data-large={String(largeValueSize !== null)}
+            >
+              <strong
+                style={
+                  largeValueSize === null
+                    ? undefined
+                    : { fontSize: `${largeValueSize}em` }
+                }
+              >
                 {player.value}
                 {player.isUnsure ? (
                   <span title="Not sure">?</span>

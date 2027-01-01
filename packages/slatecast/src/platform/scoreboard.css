@@ -111,6 +111,11 @@
   align-items: baseline;
   gap: 0.3em;
 }
+.scoreboard-value[data-large="true"] {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+}
 .scoreboard-value strong {
   font-size: 1.45em;
   font-weight: 700;

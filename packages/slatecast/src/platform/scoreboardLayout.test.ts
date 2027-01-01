@@ -69,6 +69,33 @@ describe("chooseScoreRows", () => {
     )
   })
 
+  test("a number grows above its label when the row has room, and the name stays whole", () => {
+    const box = { fontSize: 24, width: 452, height: 380 }
+    const getSize = (player: {
+      name: string
+      value: number | string
+    }) =>
+      chooseScoreRows({
+        ...box,
+        players: [
+          { ...player, label: "of 3 lit" },
+          { ...player, label: "of 3 lit" },
+        ],
+      }).largeValueSize
+    expect(
+      getSize({ name: "Amber", value: 2 }),
+    ).toBeGreaterThan(2.5)
+    expect(
+      getSize({ name: "Amber", value: "1,234,567" }),
+    ).toBeNull()
+    expect(
+      chooseScoreRows({
+        ...box,
+        players: makePlayers(8),
+      }).largeValueSize,
+    ).toBeNull()
+  })
+
   test("a box too small for everyone keeps a place for the count of the rest", () => {
     const { visibleCount, scale } = chooseScoreRows({
       players: makePlayers(12),

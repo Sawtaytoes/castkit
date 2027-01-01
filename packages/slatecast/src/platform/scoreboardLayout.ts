@@ -35,7 +35,17 @@ export const getIsSideBySide = ({
   height,
 }: BoxSize) => width >= 720 && width / height > 1.4
 
-type RowPlayer = { name: string; label?: string }
+type RowPlayer = {
+  name: string
+  label?: string
+  value?: number | string
+}
+
+/** The tallest row in text sizes. Above this it is only an empty box. */
+const MAXIMUM_ROW_HEIGHT = 5
+/** A number this much larger than the name is worth a line of its own. */
+const MINIMUM_LARGE_VALUE = 1.8
+const MAXIMUM_LARGE_VALUE = 2.8
 
 /** The widest row in text sizes: a place, the name, a turn, and the value. */
 const getRowWidth = (players: RowPlayer[]) =>
@@ -47,7 +57,38 @@ const getRowWidth = (players: RowPlayer[]) =>
   )
 
 /**
- * Columns, the size of a row's text, and the number of players that finish
+ * The size of a number that stands above its label, in text sizes, or null
+ * when the row has no room for that. The name is never cut for it.
+ */
+const getLargeValueSize = ({
+  players,
+  rowHeight,
+  rowWidth,
+}: {
+  players: RowPlayer[]
+  rowHeight: number
+  rowWidth: number
+}) => {
+  const labelHeight = players.some(({ label }) => label)
+    ? 0.95
+    : 0
+  const size = Math.min(
+    MAXIMUM_LARGE_VALUE,
+    (Math.min(MAXIMUM_ROW_HEIGHT, rowHeight) -
+      0.5 -
+      labelHeight) /
+      1.15,
+    ...players.map(
+      ({ name, value = "" }) =>
+        (rowWidth - 5 - name.length * 0.65) /
+        (Math.max(1, String(value).length) * 0.65),
+    ),
+  )
+  return size >= MINIMUM_LARGE_VALUE ? size : null
+}
+
+/**
+ * Columns, the size of a row's text, the size of a number above its label, and the number of players that finish
  * on the panel. Everyone is shown in the largest text that holds them all.
  * Only when that text is too small to read do the last ones become a count.
  */
@@ -62,7 +103,12 @@ export const chooseScoreRows = ({
 }) => {
   const count = players.length
   if (count === 0 || width === 0 || height === 0)
-    return { columns: 1, scale: 1, visibleCount: 0 }
+    return {
+      columns: 1,
+      largeValueSize: null,
+      scale: 1,
+      visibleCount: 0,
+    }
   const rowWidth = getRowWidth(players)
   const getColumnWidth = (columns: number) =>
     (width - (columns - 1) * ROW_GAP) / columns
@@ -89,8 +135,20 @@ export const chooseScoreRows = ({
       ? candidate
       : chosen,
   )
-  if (best.scale >= MINIMUM_SCALE)
-    return { ...best, visibleCount: count }
+  if (best.scale >= MINIMUM_SCALE) {
+    const rows = Math.ceil(count / best.columns)
+    const textSize = best.scale * fontSize
+    return {
+      ...best,
+      largeValueSize: getLargeValueSize({
+        players,
+        rowHeight:
+          (height - (rows - 1) * ROW_GAP) / rows / textSize,
+        rowWidth: getColumnWidth(best.columns) / textSize,
+      }),
+      visibleCount: count,
+    }
+  }
   const rowHeight = MINIMUM_SCALE * ROW_HEIGHT * fontSize
   const rows = Math.floor(
     (height + ROW_GAP) / (rowHeight + ROW_GAP),
@@ -105,6 +163,7 @@ export const chooseScoreRows = ({
   )
   return {
     columns,
+    largeValueSize: null,
     scale: MINIMUM_SCALE,
     // The last place says how many are left out.
     visibleCount: Math.max(
