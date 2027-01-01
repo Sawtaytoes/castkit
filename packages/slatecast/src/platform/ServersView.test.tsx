@@ -6,6 +6,7 @@ import {
 import userEvent from "@testing-library/user-event"
 import type { JSX } from "preact"
 import { expect, test, vi } from "vitest"
+import { page } from "vitest/browser"
 import { createServerActivityData } from "./__fixtures__/serverActivity.ts"
 import {
   createServersAttentionFixture,
@@ -593,4 +594,131 @@ test("renders custom CPU Watch state and boundary handling on non-SMT hosts", ()
       .querySelector(".servers-bar")
       ?.querySelector(".servers-bar-tick"),
   ).toBeNull()
+})
+
+test("an alert that arrives after an all-clear start still uses a wide panel", async () => {
+  const healthy = createServersHealthyFixture(now)
+  const view = (
+    data:
+      | typeof healthy
+      | ReturnType<typeof createServerActivityData>,
+  ) => (
+    <main
+      class="platform"
+      style={{
+        display: "flex",
+        width: "964px",
+        height: "200px",
+      }}
+    >
+      <ServersView
+        data={data}
+        settings={{ presentation: "alerts" }}
+        now={now}
+      />
+    </main>
+  )
+  await page.viewport(1024, 600)
+  const { rerender } = render(view(healthy))
+  expect(
+    screen.getByText("All reporting servers OK"),
+  ).toBeVisible()
+  rerender(view(createServerActivityData({ nowMs: now })))
+  expect(
+    await screen.findByText(
+      "Primary NAS has more work than it can run",
+    ),
+  ).toBeVisible()
+})
+
+test("each CPU keeps its readings when the server sends no core map", async () => {
+  const user = userEvent.setup()
+  const data = createServerActivityData({ nowMs: now })
+  renderInsidePanel(
+    <ServersView
+      data={{
+        hosts: data.hosts.map((host, index) =>
+          index === 0
+            ? {
+                ...host,
+                cpu: {
+                  ...host.cpu,
+                  coreThreads: undefined,
+                },
+              }
+            : host,
+        ),
+      }}
+      settings={{ presentation: "alerts" }}
+      now={now}
+    />,
+  )
+  await user.click(
+    screen.getByRole("button", {
+      name: "Show Primary NAS details",
+    }),
+  )
+  expect(screen.getByText("56°C")).toBeInTheDocument()
+  expect(screen.getByText("59°C")).toBeInTheDocument()
+  expect(
+    screen.getByText("45 of 252 GiB free"),
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/Second thread/)).toBeNull()
+})
+
+test("every server with a problem can be reached when there are many", async () => {
+  await page.viewport(1024, 600)
+  const user = userEvent.setup()
+  const names = Array.from(
+    { length: 12 },
+    (_, index) => `Compute server ${index + 1}`,
+  )
+  render(
+    <main
+      class="platform"
+      style={{
+        display: "flex",
+        width: "996px",
+        height: "572px",
+      }}
+    >
+      <ServersView
+        data={{
+          hosts: names.map((name) => ({
+            id: name,
+            name,
+            group: "Servers",
+            pools: [{ name: "vault", usedPercent: 97 }],
+          })),
+        }}
+        settings={{ presentation: "overview" }}
+        now={now}
+      />
+    </main>,
+  )
+  await user.click(
+    screen.getByRole("button", {
+      name: /Compute server 1 pool/,
+    }),
+  )
+  const readTabs = () =>
+    within(
+      screen.getByRole("navigation", {
+        name: "Servers that need attention",
+      }),
+    ).getAllByRole("button")
+  const seen = new Set<string | null>()
+  for (const _page of [1, 2, 3]) {
+    const tabs = readTabs()
+    for (const tab of tabs) {
+      expect(
+        tab.getBoundingClientRect().right,
+      ).toBeLessThanOrEqual(996)
+      seen.add(tab.textContent)
+    }
+    await user.click(tabs.at(-1) as HTMLElement)
+  }
+  expect(names.filter((name) => !seen.has(name))).toEqual(
+    [],
+  )
 })

@@ -9,6 +9,7 @@ import {
   CpuCard,
   getServerCpus,
   getServerLoad,
+  hasThreadBlocks,
   LoadChart,
   LoadCount,
   Meter,
@@ -24,6 +25,8 @@ const PAGE_WIDTH = 700
 const ULTRAWIDE_RATIO = 2.1
 const MAX_STORAGE_ROWS = 5
 const MAX_NOTES = 3
+/** As many names as stay readable in one row. */
+const TABS_PER_PAGE = 5
 
 const getHeading = ({
   host,
@@ -309,6 +312,19 @@ export const ServerFocusView = ({
     alertingHosts.some((item) => item.id !== host.id)
       ? alertingHosts
       : []
+  // Nothing scrolls, so more servers than fit are reached page by page.
+  const tabPage = Math.floor(
+    Math.max(
+      0,
+      tabHosts.findIndex((item) => item.id === host.id),
+    ) / TABS_PER_PAGE,
+  )
+  const visibleTabs = tabHosts.slice(
+    tabPage * TABS_PER_PAGE,
+    (tabPage + 1) * TABS_PER_PAGE,
+  )
+  const nextPageHost =
+    tabHosts[(tabPage + 1) * TABS_PER_PAGE] ?? tabHosts[0]
   return (
     <div
       ref={element}
@@ -344,16 +360,14 @@ export const ServerFocusView = ({
             {heading.detail}
           </span>
         ) : null}
-        {cpus.length && host.hasSmt ? (
-          <ThreadLegend />
-        ) : null}
+        {hasThreadBlocks(host) ? <ThreadLegend /> : null}
       </header>
       {tabHosts.length ? (
         <nav
           class="server-tabs"
           aria-label="Servers that need attention"
         >
-          {tabHosts.map((item) => (
+          {visibleTabs.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -361,9 +375,26 @@ export const ServerFocusView = ({
               aria-pressed={item.id === host.id}
               onClick={() => onSelectHost(item.id)}
             >
-              {item.name}
+              <span class="server-tab-name">
+                {item.name}
+              </span>
             </button>
           ))}
+          {nextPageHost &&
+          tabHosts.length > visibleTabs.length ? (
+            <button
+              type="button"
+              class="server-button server-more-tabs"
+              aria-label={`Show other servers that need attention, starting with ${nextPageHost.name}`}
+              onClick={() => onSelectHost(nextPageHost.id)}
+            >
+              {tabHosts.length - visibleTabs.length} more
+              <Icon
+                path={ICON_PATHS.chevronRight}
+                size="1.1em"
+              />
+            </button>
+          ) : null}
         </nav>
       ) : null}
       <div class="server-focus-body">

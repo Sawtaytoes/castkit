@@ -28,28 +28,74 @@ const getShape = (width: number) =>
 
 /** Three boxes fill the width; only a larger group makes them narrower. */
 const MINIMUM_COLUMNS = 3
+/** More separate jobs than this continue on a second row of boxes. */
+const MAXIMUM_COLUMNS = 6
 const MAX_TASKS = 4
-
-/** The height the lines need at a width, both in design pixels. */
-export const getGpuWorkHeight = ({
-  taskCount,
-  width,
-}: {
-  taskCount: number
-  width: number
-}) => {
-  const count = Math.min(taskCount, MAX_TASKS)
-  const shape = getShape(width)
-  return shape === "strip"
-    ? count * 36 + (count - 1) * 6
-    : 24 + count * (shape === "wide" ? 42 : 52)
-}
 
 const countGpus = (task: Task) =>
   task.runs.reduce(
     (total, run) => total + run.gpus.length,
     0,
   )
+
+/** The tasks that get a line, largest first, and how their boxes are placed. */
+export const selectGpuLines = (
+  active: readonly { gpuWork: GpuWork }[],
+) => {
+  const allTasks = active
+    .flatMap(({ gpuWork }) => gpuWork.tasks)
+    .toSorted(
+      (left, right) => countGpus(right) - countGpus(left),
+    )
+  const tasks = allTasks.slice(0, MAX_TASKS)
+  const columns = Math.max(
+    MINIMUM_COLUMNS,
+    ...tasks.map((task) =>
+      Math.max(
+        Math.min(MAXIMUM_COLUMNS, countGpus(task)),
+        // Linked GPUs always stay on one row.
+        ...task.runs.map((run) => run.gpus.length),
+      ),
+    ),
+  )
+  return {
+    allTasks,
+    columns,
+    lines: tasks.map((task) => ({
+      task,
+      // The same placement as the grid: a run that does not fit starts a row.
+      rowCount: task.runs.reduce(
+        ({ rows, used }, { gpus }) =>
+          used + gpus.length > columns
+            ? { rows: rows + 1, used: gpus.length }
+            : { rows, used: used + gpus.length },
+        { rows: 1, used: 0 },
+      ).rows,
+    })),
+  }
+}
+
+/** The height the lines need at a width, both in design pixels. */
+export const getGpuWorkHeight = ({
+  rowCounts,
+  width,
+}: {
+  /** How many rows of boxes each task has. */
+  rowCounts: readonly number[]
+  width: number
+}) => {
+  const count = rowCounts.length
+  const extraRows = rowCounts.reduce(
+    (total, rowCount) => total + rowCount - 1,
+    0,
+  )
+  const shape = getShape(width)
+  return shape === "strip"
+    ? count * 36 + (count - 1) * 6 + extraRows * 36
+    : 24 +
+        count * (shape === "wide" ? 42 : 52) +
+        extraRows * 32
+}
 
 const GpuBox = ({ gpu }: { gpu: Gpu }) => (
   <div class="gpu-box">
@@ -133,12 +179,8 @@ export const GpuWorkView = ({
   now: number
 }) => {
   const active = getActiveGpuHosts({ data, nowMs: now })
-  const allTasks = active
-    .flatMap(({ gpuWork }) => gpuWork.tasks)
-    .toSorted(
-      (left, right) => countGpus(right) - countGpus(left),
-    )
-  const tasks = allTasks.slice(0, MAX_TASKS)
+  const { allTasks, columns, lines } =
+    selectGpuLines(active)
   const displayScale = getDisplayScale()
   const { element, width, unit } = useFittedUnit({
     getDesign: (size) => {
@@ -146,7 +188,7 @@ export const GpuWorkView = ({
       return {
         width: DESIGN_WIDTHS[shape],
         height: getGpuWorkHeight({
-          taskCount: tasks.length,
+          rowCounts: lines.map(({ rowCount }) => rowCount),
           width: size.width / displayScale,
         }),
       }
@@ -154,15 +196,6 @@ export const GpuWorkView = ({
     maximum: 2.4,
   })
   const shape = getShape(width / displayScale)
-  const columns = Math.max(
-    MINIMUM_COLUMNS,
-    ...tasks.map((task) =>
-      Math.max(
-        Math.min(6, countGpus(task)),
-        ...task.runs.map((run) => run.gpus.length),
-      ),
-    ),
-  )
   const totalCount = active.reduce(
     (total, { gpuWork }) => total + gpuWork.totalCount,
     0,
@@ -182,16 +215,17 @@ export const GpuWorkView = ({
             0,
           )}{" "}
           of {totalCount} in use
-          {allTasks.length > tasks.length
-            ? ` · +${allTasks.length - tasks.length} more`
+          {allTasks.length > lines.length
+            ? ` · +${allTasks.length - lines.length} more`
             : ""}
         </span>
       </header>
       <div class="gpu-lines">
-        {tasks.map((task) => (
+        {lines.map(({ task, rowCount }) => (
           <section
             key={`${task.name}:${task.detail ?? ""}`}
             class="gpu-line"
+            style={{ "--gpu-rows": rowCount }}
           >
             <div class="gpu-task">
               <div>

@@ -28,46 +28,52 @@ export const getServerLoad = (host: ServerHost) => {
   }
 }
 
-/** Each CPU chip with its own cores. A host that names no chips is one CPU. */
+/**
+ * Each CPU chip with its own cores. A host that names no chips is one CPU. When
+ * the cores do not match the chips, each chip still shows its own readings.
+ */
 export const getServerCpus = (host: ServerHost) => {
   const coreThreads = host.cpu?.coreThreads ?? []
-  const packages = host.cpu?.packages
-  const isSplit =
-    packages &&
+  const packages = host.cpu?.packages ?? []
+  const hasMatchingCores =
     packages.reduce(
       (total, item) => total + item.coreCount,
       0,
     ) === coreThreads.length
-  return isSplit
-    ? packages.map((item, index) => {
-        const start = packages
-          .slice(0, index)
-          .reduce(
-            (total, earlier) => total + earlier.coreCount,
-            0,
-          )
-        return {
-          ...item,
-          threads: coreThreads.slice(
-            start,
-            start + item.coreCount,
-          ),
-        }
-      })
-    : coreThreads.length
-      ? [
-          {
-            name: "CPU",
-            coreCount: coreThreads.length,
-            busyPercent: host.cpu?.busyPercent,
-            temperatureC: host.temperatureC,
-            memoryTotalGiB: undefined,
-            memoryFreeGiB: undefined,
-            threads: coreThreads,
-          },
-        ]
-      : []
+  if (packages.length)
+    return packages.map((item, index) => {
+      const start = packages
+        .slice(0, index)
+        .reduce(
+          (total, earlier) => total + earlier.coreCount,
+          0,
+        )
+      return {
+        ...item,
+        threads: hasMatchingCores
+          ? coreThreads.slice(start, start + item.coreCount)
+          : [],
+      }
+    })
+  return coreThreads.length
+    ? [
+        {
+          name: "CPU",
+          coreCount: coreThreads.length,
+          busyPercent: host.cpu?.busyPercent,
+          temperatureC: host.temperatureC,
+          memoryTotalGiB: undefined,
+          memoryFreeGiB: undefined,
+          threads: coreThreads,
+        },
+      ]
+    : []
 }
+
+/** Whether any block is drawn, and so needs its colors explained. */
+export const hasThreadBlocks = (host: ServerHost) =>
+  host.hasSmt === true &&
+  getServerCpus(host).some((cpu) => cpu.threads.length > 0)
 
 type ServerCpu = ReturnType<typeof getServerCpus>[number]
 
@@ -397,12 +403,14 @@ export const CpuCard = ({
         <span class="server-spacer" />
         <CpuReadings cpu={cpu} />
       </header>
-      <CoreBlocks
-        threads={cpu.threads}
-        hasSmt={hasSmt}
-        isTall={isTall}
-        name={cpu.name}
-      />
+      {cpu.threads.length ? (
+        <CoreBlocks
+          threads={cpu.threads}
+          hasSmt={hasSmt}
+          isTall={isTall}
+          name={cpu.name}
+        />
+      ) : null}
       {hasMemory && usedPercent !== undefined ? (
         <div class="server-cpu-memory">
           <div>

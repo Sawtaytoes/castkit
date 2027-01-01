@@ -23,7 +23,10 @@ import {
 import { useCompositionVisibility } from "./CompositionVisibility.ts"
 import { chooseCompositionLayout } from "./compositionLayout.ts"
 import { chooseFocusedCompositionLayout } from "./focusedCompositionLayout.ts"
-import { getGpuWorkHeight } from "./GpuWorkView.tsx"
+import {
+  getGpuWorkHeight,
+  selectGpuLines,
+} from "./GpuWorkView.tsx"
 import { getPrinterTileFactsHeight } from "./PrinterTile.tsx"
 import { measurePrinterFacts } from "./printerContentFit.ts"
 import {
@@ -57,15 +60,14 @@ const readContentHeight = ({
   servers?: ContractData["servers.v1"]
 }) => {
   if (servers && panel.specId === "gpu-work") {
-    const taskCount = getActiveGpuHosts({
-      data: servers,
-      nowMs: Date.now(),
-    }).reduce(
-      (total, { gpuWork }) => total + gpuWork.tasks.length,
-      0,
-    )
+    const rowCounts = selectGpuLines(
+      getActiveGpuHosts({
+        data: servers,
+        nowMs: Date.now(),
+      }),
+    ).lines.map(({ rowCount }) => rowCount)
     return (width: number) =>
-      getGpuWorkHeight({ taskCount, width }) *
+      getGpuWorkHeight({ rowCounts, width }) *
       getReadableScale(width)
   }
   if (servers && panel.settings.presentation === "alerts") {

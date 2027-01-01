@@ -478,6 +478,25 @@
   gap: calc(8 * var(--u));
 }
 
+.platform .server-tabs .server-button {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.server-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform .server-tabs .server-more-tabs {
+  flex: none;
+}
+
+.server-focus[data-shape="page"] .server-tabs {
+  flex-wrap: wrap;
+}
+
 .server-focus-body {
   flex: 1;
   min-block-size: 0;
@@ -714,11 +733,14 @@
   font-size: calc(13 * var(--u));
 }
 
-/* Spare height makes the boxes taller instead of leaving gaps. */
+/*
+ * Spare height makes the boxes taller instead of leaving gaps. A line with more
+ * jobs than columns needs a row of boxes for each, and a share of the height.
+ */
 .gpu-line {
-  flex: 1;
+  flex: var(--gpu-rows) 1 0;
   min-block-size: 0;
-  max-block-size: calc(96 * var(--u));
+  max-block-size: calc(96 * var(--gpu-rows) * var(--u));
 }
 
 .gpu-work[data-shape="narrow"] .gpu-line {
@@ -768,6 +790,7 @@
 
 .gpu-runs {
   display: grid;
+  grid-auto-rows: minmax(0, 1fr);
   gap: calc(6 * var(--u));
 }
 

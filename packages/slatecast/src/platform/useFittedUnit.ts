@@ -1,8 +1,4 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "preact/hooks"
+import { useLayoutEffect, useState } from "preact/hooks"
 
 /**
  * How much larger this display is than the desk display the panels are
@@ -23,10 +19,11 @@ export const getDisplayScale = () =>
 
 /** An element's inner size, kept current and known before the first paint. */
 export const useElementSize = () => {
-  const element = useRef<HTMLDivElement>(null)
+  // State, not a ref object: the element can appear after the first render.
+  const [target, setTarget] =
+    useState<HTMLDivElement | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
-    const target = element.current
     if (!target) return
     const measure = () => {
       const next = {
@@ -52,8 +49,8 @@ export const useElementSize = () => {
       cancelAnimationFrame(state.frame)
       observer.disconnect()
     }
-  }, [])
-  return { element, size }
+  }, [target])
+  return { element: setTarget, size }
 }
 
 /**

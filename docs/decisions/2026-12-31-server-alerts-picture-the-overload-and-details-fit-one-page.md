@@ -22,11 +22,14 @@
    so an ultrawide display has no tiny text beside huge bars. Only a display
    narrower than 700 pixels stacks the sections and scrolls.
 5. **Details offer only the servers that have a problem.** The overview is where
-   a person opens any other server.
+   a person opens any other server. Five names stand in the row; the last button
+   goes to the next five.
 6. **A panel can name the height it needs.** `contentHeight` and
    `wideContentHeight` (from 760 pixels) in a panel's settings give a
    composition the height of a panel it cannot measure, such as a plugin's. The
    layout gives each of these panels its own height and never space it cannot use.
+   All of these heights, and the text under a printer camera, grow up to twice
+   their size on a display larger than 1024 × 600.
 
 ## Context
 

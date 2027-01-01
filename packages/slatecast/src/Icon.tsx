@@ -48,6 +48,9 @@ export const ICON_PATHS = {
   chevronLeft: {
     nodes: [["path", { d: "m15 18-6-6 6-6" }]],
   },
+  chevronRight: {
+    nodes: [["path", { d: "m9 18 6-6-6-6" }]],
+  },
   previous: {
     nodes: [
       [

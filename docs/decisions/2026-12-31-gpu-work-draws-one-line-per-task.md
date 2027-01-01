@@ -13,7 +13,8 @@ each host's `gpuWork`.
 
 1. **One line is one task.** All GPUs that work on a task stand on its line.
 2. **A run is one job.** GPUs in the same run work together: their boxes touch,
-   and a link joins them. Separate runs stand apart.
+   and a link joins them. Separate runs stand apart. More than six separate jobs
+   continue on a second row of the same line.
 3. **A box is filled as far as its GPU is busy.**
 4. **Idle GPUs are only counted** ("6 of 7 in use"). Without a task, or with a
    reading older than 10 minutes, an active-only dashboard hides the panel.

@@ -5,6 +5,7 @@ import {
   CpuLine,
   getServerCpus,
   getServerLoad,
+  hasThreadBlocks,
   LoadChart,
   LoadCount,
   type ServerHost,
@@ -159,7 +160,7 @@ export const ServerAlertsPanel = ({
                 ? `${overloadedHost.name} has more work than it can run`
                 : `${overloadedHost.name} is overloaded`}
             </h2>
-            {isWide && overloadedHost.hasSmt ? (
+            {isWide && hasThreadBlocks(overloadedHost) ? (
               <ThreadLegend />
             ) : null}
           </header>
