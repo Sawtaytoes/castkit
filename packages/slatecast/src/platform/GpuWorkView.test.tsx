@@ -106,3 +106,67 @@ test("more separate jobs than columns get a second row and the height for it", (
       box.getBoundingClientRect().bottom,
     ).toBeLessThanOrEqual((line?.bottom ?? 0) + 1)
 })
+
+test.each([
+  { shape: "narrow", width: 290 },
+  { shape: "wide", width: 464 },
+  { shape: "strip", width: 964 },
+])("a task with many jobs leaves the other $shape lines enough height", ({
+  width,
+}) => {
+  const jobCounts = [25, 1, 1, 1]
+  const gpuWork = {
+    totalCount: 28,
+    tasks: jobCounts.map((jobCount, taskIndex) => ({
+      name: `Task ${taskIndex + 1}`,
+      detail: "Model",
+      runs: Array.from(
+        { length: jobCount },
+        (_, index) => ({
+          gpus: [{ name: `GPU ${taskIndex}-${index}` }],
+        }),
+      ),
+    })),
+  }
+  const data = createServerActivityData({ nowMs })
+  const height = getGpuWorkHeight({
+    rowCounts: [5, 1, 1, 1],
+    width,
+  })
+  render(
+    <div
+      data-testid="panel"
+      style={{
+        display: "flex",
+        width: `${width}px`,
+        height: `${height}px`,
+      }}
+    >
+      <GpuWorkView
+        data={{
+          hosts: data.hosts.map((host, index) =>
+            index === 0 ? { ...host, gpuWork } : host,
+          ),
+        }}
+        now={nowMs}
+      />
+    </div>,
+  )
+  const panelBottom = screen
+    .getByTestId("panel")
+    .getBoundingClientRect().bottom
+  const lines = Array.from(
+    document.querySelectorAll(".gpu-line"),
+  )
+  expect(lines).toHaveLength(4)
+  for (const line of lines) {
+    const { bottom } = line.getBoundingClientRect()
+    expect(bottom).toBeLessThanOrEqual(panelBottom + 1)
+    for (const part of line.querySelectorAll(
+      ".gpu-box, .gpu-task",
+    ))
+      expect(
+        part.getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(bottom + 1)
+  }
+})

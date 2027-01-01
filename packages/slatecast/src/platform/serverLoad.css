@@ -734,16 +734,19 @@
 }
 
 /*
- * Spare height makes the boxes taller instead of leaving gaps. A line with more
- * jobs than columns needs a row of boxes for each, and a share of the height.
+ * Each line first gets what its own text and rows of boxes need. Spare height
+ * then makes the boxes taller instead of leaving gaps.
  */
 .gpu-line {
-  flex: var(--gpu-rows) 1 0;
+  --gpu-boxes: calc((31 * var(--gpu-rows) - 6) * var(--u));
+  flex: var(--gpu-rows) 1
+    max(36 * var(--u), var(--gpu-boxes));
   min-block-size: 0;
   max-block-size: calc(96 * var(--gpu-rows) * var(--u));
 }
 
 .gpu-work[data-shape="narrow"] .gpu-line {
+  flex-basis: calc(21 * var(--u) + var(--gpu-boxes));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: calc(3 * var(--u));
