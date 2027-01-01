@@ -30,7 +30,7 @@ substitutions:
 esphome:
   name: ${node_name}
   friendly_name: ${friendly_name}
-  min_version: 2024.12.4
+  min_version: 2026.7.0
   # NOTE: intentionally NO on_boot display action. ePaper holds the last frame at
   # zero power, so after a reboot / OTA / battery-recharge we LEAVE the panel as
   # it is — the last render stays on glass (the crash-recovery story). A
@@ -255,8 +255,9 @@ http_request:
 # with the time and date running off the edge — which is what the panel showed
 # from 2026-07-27 until 2026-09-11. Keep this knob on 0 or 180; 180 is the flip
 # to reach for when the frame lands upside-down.
-online_image:
-  - id: now_playing_image
+image:
+  - platform: online_image
+    id: now_playing_image
     url: "http://192.0.2.1/placeholder.png"
     format: png
     # 16 gray levels — the glass and its IT8951E paint 4 bits per pixel with
