@@ -38,16 +38,24 @@ test.each([
     </main>,
   )
   await document.fonts.ready
-  await waitFor(() => {
-    const tiles = Array.from(
-      document.querySelectorAll(".printer-tile"),
-    )
-    if (
-      tiles.length !== 2 ||
-      tiles.some((tile) => tile.clientHeight === 0)
-    )
-      throw new Error("Layout not measured")
-  })
+  await waitFor(
+    () => {
+      const images = Array.from(
+        document.querySelectorAll<HTMLImageElement>(
+          ".printer-tile img.platform-printer-image",
+        ),
+      )
+      if (
+        images.length !== 2 ||
+        images.some(
+          (image) =>
+            !image.complete || image.naturalWidth === 0,
+        )
+      )
+        throw new Error("Camera pictures not loaded")
+    },
+    { timeout: 10_000 },
+  )
   await new Promise((resolve) => setTimeout(resolve, 500))
   await page.screenshot({
     path: `${inject("vrtActualDir")}/platform/working-cameras-${width}x${height}.png`,
