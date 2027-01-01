@@ -1,4 +1,5 @@
 # CastKit decision records
+- [2027-01-01: A temperature label never covers the line of its graph](2027-01-01-a-temperature-label-never-covers-the-line-of-its-graph.md)
 - [2026-12-31: Printer Status tiles put the text under the picture](2026-12-31-printer-status-tiles-put-the-text-under-the-picture.md)
 - [2026-12-31: Server alerts picture the overload, and one server's details fit one page](2026-12-31-server-alerts-picture-the-overload-and-details-fit-one-page.md)
 - [2026-12-31: A person dismisses a full pool until it gets worse](2026-12-31-a-person-dismisses-a-full-pool-until-it-gets-worse.md)

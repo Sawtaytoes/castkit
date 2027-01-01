@@ -256,6 +256,65 @@ export const estimateChanceLabelWidth = ({
       ),
   )
 
+/** One cubic segment of the curve, from one hour to the next. */
+type CurveSegment = {
+  start: ChartPoint
+  controlOne: ChartPoint
+  controlTwo: ChartPoint
+  end: ChartPoint
+}
+
+const getCurveSegments = ({
+  points,
+  isOvershootLimited,
+}: {
+  points: readonly ChartPoint[]
+  isOvershootLimited: boolean
+}): readonly CurveSegment[] =>
+  points.slice(0, -1).map((current, index) => {
+    const previous =
+      points[Math.max(0, index - 1)] ?? current
+    const next = points[index + 1] ?? current
+    const afterNext =
+      points[Math.min(points.length - 1, index + 2)] ?? next
+    const limitToSegment = (coordinateY: number) =>
+      isOvershootLimited
+        ? Math.min(
+            Math.max(current.coordinateY, next.coordinateY),
+            Math.max(
+              Math.min(
+                current.coordinateY,
+                next.coordinateY,
+              ),
+              coordinateY,
+            ),
+          )
+        : coordinateY
+    return {
+      start: current,
+      controlOne: {
+        coordinateX:
+          current.coordinateX +
+          (next.coordinateX - previous.coordinateX) / 6,
+        coordinateY: limitToSegment(
+          current.coordinateY +
+            (next.coordinateY - previous.coordinateY) / 6,
+        ),
+      },
+      controlTwo: {
+        coordinateX:
+          next.coordinateX -
+          (afterNext.coordinateX - current.coordinateX) / 6,
+        coordinateY: limitToSegment(
+          next.coordinateY -
+            (afterNext.coordinateY - current.coordinateY) /
+              6,
+        ),
+      },
+      end: next,
+    }
+  })
+
 /**
  * Build a smooth Catmull-Rom cubic Bezier SVG path through plotted chart
  * points. A sharp turn swings past its own point; `isOvershootLimited` holds
@@ -268,58 +327,82 @@ export const buildSmoothLinePath = ({
   points: readonly ChartPoint[]
   isOvershootLimited?: boolean
 }) => {
-  if (points.length === 0) {
-    return ""
-  }
   const firstPoint = points[0]
   if (!firstPoint) {
     return ""
   }
-  if (points.length === 1) {
-    return `M ${firstPoint.coordinateX.toFixed(1)} ${firstPoint.coordinateY.toFixed(1)}`
-  }
-  const segments = points
-    .slice(0, -1)
-    .map((current, index) => {
-      const previous =
-        points[Math.max(0, index - 1)] ?? current
-      const next = points[index + 1] ?? current
-      const afterNext =
-        points[Math.min(points.length - 1, index + 2)] ??
-        next
-      const controlOneX =
-        current.coordinateX +
-        (next.coordinateX - previous.coordinateX) / 6
-      const limitToSegment = (coordinateY: number) =>
-        isOvershootLimited
-          ? Math.min(
-              Math.max(
-                current.coordinateY,
-                next.coordinateY,
-              ),
-              Math.max(
-                Math.min(
-                  current.coordinateY,
-                  next.coordinateY,
-                ),
-                coordinateY,
-              ),
-            )
-          : coordinateY
-      const controlOneY = limitToSegment(
-        current.coordinateY +
-          (next.coordinateY - previous.coordinateY) / 6,
-      )
-      const controlTwoX =
-        next.coordinateX -
-        (afterNext.coordinateX - current.coordinateX) / 6
-      const controlTwoY = limitToSegment(
-        next.coordinateY -
-          (afterNext.coordinateY - current.coordinateY) / 6,
-      )
-      return `C ${controlOneX.toFixed(1)} ${controlOneY.toFixed(1)}, ${controlTwoX.toFixed(1)} ${controlTwoY.toFixed(1)}, ${next.coordinateX.toFixed(1)} ${next.coordinateY.toFixed(1)}`
+  const formatPoint = ({
+    coordinateX,
+    coordinateY,
+  }: ChartPoint) =>
+    `${coordinateX.toFixed(1)} ${coordinateY.toFixed(1)}`
+  return [`M ${formatPoint(firstPoint)}`]
+    .concat(
+      getCurveSegments({ points, isOvershootLimited }).map(
+        ({ controlOne, controlTwo, end }) =>
+          `C ${formatPoint(controlOne)}, ${formatPoint(controlTwo)}, ${formatPoint(end)}`,
+      ),
+    )
+    .join(" ")
+}
+
+/** Short steps read along each segment of the curve. */
+const CURVE_SAMPLES_PER_SEGMENT = 64
+
+/**
+ * The y of the highest point (the smallest y) that the curve reaches between
+ * two x positions, or undefined when no part of the curve is between them. A
+ * step that crosses an edge counts whole, so a steep curve is never missed.
+ */
+export const getCurveTopBetween = ({
+  points,
+  left,
+  right,
+  isOvershootLimited = false,
+}: {
+  points: readonly ChartPoint[]
+  left: number
+  right: number
+  isOvershootLimited?: boolean
+}) => {
+  const heights = getCurveSegments({
+    points,
+    isOvershootLimited,
+  })
+    .filter(
+      ({ start, end }) =>
+        start.coordinateX <= right &&
+        end.coordinateX >= left,
+    )
+    .flatMap(({ start, controlOne, controlTwo, end }) =>
+      Array.from(
+        { length: CURVE_SAMPLES_PER_SEGMENT + 1 },
+        (_, sample) => {
+          const progress =
+            sample / CURVE_SAMPLES_PER_SEGMENT
+          const rest = 1 - progress
+          const mix = (axis: keyof ChartPoint) =>
+            rest ** 3 * start[axis] +
+            3 * rest ** 2 * progress * controlOne[axis] +
+            3 * rest * progress ** 2 * controlTwo[axis] +
+            progress ** 3 * end[axis]
+          return {
+            coordinateX: mix("coordinateX"),
+            coordinateY: mix("coordinateY"),
+          }
+        },
+      ),
+    )
+    .flatMap((sample, index, samples) => {
+      const previous = samples[index - 1] ?? sample
+      return previous.coordinateX <= right &&
+        sample.coordinateX >= left
+        ? [previous.coordinateY, sample.coordinateY]
+        : []
     })
-  return `M ${firstPoint.coordinateX.toFixed(1)} ${firstPoint.coordinateY.toFixed(1)} ${segments.join(" ")}`
+  return heights.length > 0
+    ? Math.min(...heights)
+    : undefined
 }
 
 /** Build a closed SVG area path beneath a smooth temperature curve down to `baselineY`. */

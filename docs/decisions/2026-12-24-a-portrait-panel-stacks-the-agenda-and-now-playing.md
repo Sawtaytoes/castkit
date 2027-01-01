@@ -4,7 +4,7 @@
 - **Date:** 2026-12-24
 - **Type:** Product behavior / View layout
 - **Supersedes:** For portrait panels only, the "every other panel" layout in [Now Playing on a landscape gray panel uses a gray art column](2026-12-22-now-playing-on-a-landscape-gray-panel-uses-a-gray-art-column.md), and the 640x400 forecast minimum in [The forecast names what falls and calls out high wind](2026-12-22-the-forecast-names-what-falls-and-calls-out-high-wind.md)
-- **Superseded by:** None
+- **Superseded by:** [A temperature label never covers the line of its graph](2027-01-01-a-temperature-label-never-covers-the-line-of-its-graph.md), for the label that covers the line only
 
 ## Decision
 
