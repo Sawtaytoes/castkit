@@ -265,6 +265,16 @@ export const usageMarkSchema = z.object({
     )
     .min(1),
   strokeWidth: finiteNumber.positive().optional(),
+  /**
+   * The logo's own color. Absent for a logo that is black or white, which
+   * draws in the current color. A color that does not fit is dropped alone, so
+   * the mark still draws.
+   */
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional()
+    .catch(undefined),
 })
 const usageProvider = z.object({
   id: z.string(),

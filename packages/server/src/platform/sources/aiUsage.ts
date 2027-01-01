@@ -58,6 +58,9 @@ const getProviderMark = (
     ...(mark.stroke_width === undefined
       ? {}
       : { strokeWidth: mark.stroke_width }),
+    ...(mark.color === undefined
+      ? {}
+      : { color: mark.color }),
   })
   return parsed.success ? parsed.data : undefined
 }
