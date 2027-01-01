@@ -1,7 +1,10 @@
 import type { ContractData } from "@castkit/sdk/contracts"
 import { getActiveGpuHosts } from "@castkit/sdk/serverHealth"
 import { ICON_PATHS, Icon } from "../Icon.tsx"
-import { useFittedUnit } from "./useFittedUnit.ts"
+import {
+  getDisplayScale,
+  useFittedUnit,
+} from "./useFittedUnit.ts"
 import "./serverLoad.css"
 
 type GpuWork = NonNullable<
@@ -11,12 +14,23 @@ type Task = GpuWork["tasks"][number]
 type Gpu = Task["runs"][number]["gpus"][number]
 
 /** Below this width the task's name sits above its GPUs, not beside them. */
-export const GPU_WORK_WIDE_WIDTH = 440
+const GPU_WORK_WIDE_WIDTH = 440
+/** From this width the title stands beside the lines too. */
+const STRIP_WIDTH = 760
+const DESIGN_WIDTHS = { strip: 964, wide: 464, narrow: 290 }
+
+const getShape = (width: number) =>
+  width >= STRIP_WIDTH
+    ? "strip"
+    : width >= GPU_WORK_WIDE_WIDTH
+      ? "wide"
+      : "narrow"
+
 /** Three boxes fill the width; only a larger group makes them narrower. */
 const MINIMUM_COLUMNS = 3
 const MAX_TASKS = 4
 
-/** The height the lines need, in design pixels. */
+/** The height the lines need at a width, both in design pixels. */
 export const getGpuWorkHeight = ({
   taskCount,
   width,
@@ -25,11 +39,10 @@ export const getGpuWorkHeight = ({
   width: number
 }) => {
   const count = Math.min(taskCount, MAX_TASKS)
-  return width >= 760
+  const shape = getShape(width)
+  return shape === "strip"
     ? count * 36 + (count - 1) * 6
-    : width >= GPU_WORK_WIDE_WIDTH
-      ? 24 + count * 42
-      : 24 + count * 52
+    : 24 + count * (shape === "wide" ? 42 : 52)
 }
 
 const countGpus = (task: Task) =>
@@ -126,27 +139,21 @@ export const GpuWorkView = ({
       (left, right) => countGpus(right) - countGpus(left),
     )
   const tasks = allTasks.slice(0, MAX_TASKS)
+  const displayScale = getDisplayScale()
   const { element, width, unit } = useFittedUnit({
-    getDesign: (size) => ({
-      width:
-        size.width >= 760
-          ? 964
-          : size.width >= GPU_WORK_WIDE_WIDTH
-            ? 464
-            : 290,
-      height: getGpuWorkHeight({
-        taskCount: tasks.length,
-        width: size.width,
-      }),
-    }),
+    getDesign: (size) => {
+      const shape = getShape(size.width / displayScale)
+      return {
+        width: DESIGN_WIDTHS[shape],
+        height: getGpuWorkHeight({
+          taskCount: tasks.length,
+          width: size.width / displayScale,
+        }),
+      }
+    },
     maximum: 2.4,
   })
-  const shape =
-    width >= 760
-      ? "strip"
-      : width >= GPU_WORK_WIDE_WIDTH
-        ? "wide"
-        : "narrow"
+  const shape = getShape(width / displayScale)
   const columns = Math.max(
     MINIMUM_COLUMNS,
     ...tasks.map((task) =>

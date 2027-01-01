@@ -103,3 +103,16 @@ test.each([
     detailLabel: "Show Primary NAS details",
   })
 })
+
+test("server activity: printers on an ultrawide", async () => {
+  await capture({
+    name: "three-printers-ultrawide",
+    width: 3440,
+    height: 1440,
+    snapshot: serverActivityFixture({
+      nowMs,
+      acknowledgedServerIssues,
+      printerCount: 3,
+    }),
+  })
+})

@@ -29,4 +29,15 @@ The owner said that the two-printer and three-printer screens were "very
 constrained" and that the cameras had big black bars. They approved this design
 after they saw it with real camera images.
 
+## Why
+
+A printer camera shows more room than print. Its edges matter less than the size
+of the picture, and black bars take the most space exactly where cards are small.
+The remaining facts are the ones a person checks from a distance.
+
+## Evidence
+
+The owner said: "We could do better about making the cameras fit nicer without all
+those black bars." After the mock-ups with two and three printers: "Great! YES!". Source: a private chat (its ID is kept in the private project notes).
+
 ![Three printers](../previews/2026-12-31-three-printers.png)

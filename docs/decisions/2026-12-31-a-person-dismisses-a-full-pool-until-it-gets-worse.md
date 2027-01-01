@@ -26,3 +26,12 @@ control the view.
 The owner wants to know that a pool is 90% full, "but not permanently", because
 more space is not available soon. A higher threshold would also hide the next
 pool, and a timer would bring the same message back with no news in it.
+
+## Why
+
+The value itself is the only thing that says whether there is news. Tying the
+answer to it keeps the alert useful without a timer or a second threshold.
+
+## Evidence
+
+The owner said: "something I wanna know, but not permanently. I can't fix that." Source: a private chat (its ID is kept in the private project notes).

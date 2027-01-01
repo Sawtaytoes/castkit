@@ -10,8 +10,12 @@ import "./printerTile.css"
 type Printer =
   ContractData["printers.v1"]["printers"][number]
 
-/** The progress line and the text row under the camera, at every width. */
-export const PRINTER_TILE_FACTS_HEIGHT = 68
+/**
+ * The progress line and the text row under the camera. They grow with a wide
+ * tile, by the same scale as `--u` in printerTile.css.
+ */
+export const getPrinterTileFactsHeight = (width: number) =>
+  68 * Math.min(2, Math.max(1, width / 400))
 
 /** A shared start shorter than this is not worth hiding. */
 const MINIMUM_SHARED_LENGTH = 8
@@ -133,7 +137,7 @@ export const PrinterTileFacts = ({
             }
             onClick={() => onAction(action.id)}
           >
-            <Icon path={action.icon} size="22px" />
+            <Icon path={action.icon} size="46%" />
           </button>
         ))}
       </div>

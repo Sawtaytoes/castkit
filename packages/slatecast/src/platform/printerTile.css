@@ -28,6 +28,7 @@
 }
 
 .printer-tile {
+  container-type: inline-size;
   flex: 1;
   min-inline-size: 0;
   min-block-size: 0;
@@ -64,9 +65,15 @@
   object-fit: cover;
 }
 
+.printer-tile
+  :is(.printer-tile-progress, .printer-tile-row) {
+  /* One drawing unit; getPrinterTileFactsHeight computes the same scale. */
+  --u: clamp(1px, 100cqi / 400, 2px);
+}
+
 .printer-tile-progress {
   flex: none;
-  block-size: 4px;
+  block-size: calc(4 * var(--u));
   background: var(--bg);
 }
 
@@ -86,9 +93,9 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  block-size: 64px;
-  padding: 0 8px 0 14px;
+  gap: calc(8 * var(--u));
+  block-size: calc(64 * var(--u));
+  padding: 0 calc(8 * var(--u)) 0 calc(14 * var(--u));
 }
 
 .printer-tile-text {
@@ -106,20 +113,20 @@
 .printer-tile-numbers {
   display: flex;
   align-items: baseline;
-  gap: 9px;
-  font-size: 16px;
+  gap: calc(9 * var(--u));
+  font-size: calc(16 * var(--u));
   color: var(--fg-dim);
 }
 
 .printer-tile-numbers strong {
   color: var(--fg);
-  font-size: 21px;
+  font-size: calc(21 * var(--u));
   font-weight: 750;
 }
 
 .printer-tile-title {
   color: var(--fg-dim);
-  font-size: 14px;
+  font-size: calc(14 * var(--u));
 }
 
 .printer-tile[data-intent="danger"] .printer-tile-title {
@@ -128,13 +135,13 @@
 
 .platform .printer-tile .printer-action {
   flex: none;
-  inline-size: 48px;
-  block-size: 48px;
-  min-block-size: 48px;
+  inline-size: calc(48 * var(--u));
+  block-size: calc(48 * var(--u));
+  min-block-size: calc(48 * var(--u));
   padding: 0;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: calc(12 * var(--u));
   background: color-mix(in srgb, var(--fg) 8%, transparent);
 }

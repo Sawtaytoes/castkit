@@ -10,7 +10,10 @@ import {
   type ServerHost,
   ThreadLegend,
 } from "./ServerLoad.tsx"
-import { useFittedUnit } from "./useFittedUnit.ts"
+import {
+  getDisplayScale,
+  useFittedUnit,
+} from "./useFittedUnit.ts"
 import "./serverLoad.css"
 
 /** From this width the graph and both CPU cards stand side by side. */
@@ -60,7 +63,7 @@ export const selectServerAlerts = ({
   }
 }
 
-/** The height the panel needs, in design pixels. */
+/** The height the panel needs at a width, both in design pixels. */
 export const getServerAlertsHeight = ({
   isPictured,
   rowCount,
@@ -108,19 +111,24 @@ export const ServerAlertsPanel = ({
 }) => {
   const { overloadedHost, rows, hiddenCount } =
     selectServerAlerts({ hosts, issues, isWatchIncluded })
+  const displayScale = getDisplayScale()
   const { element, width, height, unit } = useFittedUnit({
-    getDesign: (size) => ({
-      width:
-        size.width >= SERVER_ALERTS_WIDE_WIDTH ? 964 : 290,
-      height: getServerAlertsHeight({
-        isPictured: overloadedHost !== undefined,
-        rowCount: rows.length,
-        width: size.width,
-      }),
-    }),
+    getDesign: (size) => {
+      const width = size.width / displayScale
+      return {
+        width:
+          width >= SERVER_ALERTS_WIDE_WIDTH ? 964 : 290,
+        height: getServerAlertsHeight({
+          isPictured: overloadedHost !== undefined,
+          rowCount: rows.length,
+          width,
+        }),
+      }
+    },
     maximum: 2.6,
   })
-  const isWide = width >= SERVER_ALERTS_WIDE_WIDTH
+  const isWide =
+    width / displayScale >= SERVER_ALERTS_WIDE_WIDTH
   // With room to spare, the count stands above a graph of the full width.
   const isTall = !isWide && height >= TALL_HEIGHT * unit
   const cpus = overloadedHost

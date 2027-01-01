@@ -37,6 +37,18 @@ memory is attached to one chip. They compared three designs, chose the graph and
 task count of one with the CPU blocks of another, and asked for blocks that fill
 instead of fading.
 
+## Why
+
+An alert that only names a problem sends the person to another page. The count
+against the limit says how bad it is, the graph says since when, and the two CPUs
+say where. A fixed display cannot be scrolled from across a desk, so a page that
+does not fit hides its content.
+
+## Evidence
+
+The owner chose between three designs and then approved the mock-ups of the first
+page, the details, and the ultrawide details: "Great! YES!". Source: a private chat (its ID is kept in the private project notes).
+
 ![Alerts on a desk display](../previews/2026-12-31-server-alerts-overloaded.png)
 
 ![Details of one server](../previews/2026-12-31-server-details.png)

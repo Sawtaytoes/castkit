@@ -24,3 +24,14 @@ The owner wants to see what the GPUs work on and how they are grouped. A first
 design drew one small box per GPU. They asked for three lines, one for each task,
 with links between the GPUs that are linked, apart from "the ones that are doing
 separate 1-GPU jobs".
+
+## Why
+
+The question is what the GPUs do, so the task is the line. A link is visible from
+farther away than a label that says how many GPUs work together.
+
+## Evidence
+
+The owner said: "Just what are they working on and how are they grouped? If idle,
+they don't need to show." Then: "knocked it down to 3 lines. Combined the GPUs on
+the same task, but showed links between the ones that are linked." Source: a private chat (its ID is kept in the private project notes).

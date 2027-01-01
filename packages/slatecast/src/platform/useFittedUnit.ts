@@ -4,6 +4,23 @@ import {
   useState,
 } from "preact/hooks"
 
+/**
+ * How much larger this display is than the desk display the panels are
+ * designed for. A panel uses it to claim enough room, and to choose its shape,
+ * so that it is not a small strip under huge cameras on a large display.
+ */
+export const getDisplayScale = () =>
+  Math.min(
+    2,
+    Math.max(
+      1,
+      Math.min(
+        window.innerWidth / 1024,
+        window.innerHeight / 600,
+      ),
+    ),
+  )
+
 /** An element's inner size, kept current and known before the first paint. */
 export const useElementSize = () => {
   const element = useRef<HTMLDivElement>(null)

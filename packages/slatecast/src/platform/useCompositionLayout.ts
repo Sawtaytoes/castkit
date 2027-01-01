@@ -24,12 +24,13 @@ import { useCompositionVisibility } from "./CompositionVisibility.ts"
 import { chooseCompositionLayout } from "./compositionLayout.ts"
 import { chooseFocusedCompositionLayout } from "./focusedCompositionLayout.ts"
 import { getGpuWorkHeight } from "./GpuWorkView.tsx"
-import { PRINTER_TILE_FACTS_HEIGHT } from "./PrinterTile.tsx"
+import { getPrinterTileFactsHeight } from "./PrinterTile.tsx"
 import { measurePrinterFacts } from "./printerContentFit.ts"
 import {
   getServerAlertsHeight,
   selectServerAlerts,
 } from "./ServerAlertsPanel.tsx"
+import { getDisplayScale } from "./useFittedUnit.ts"
 
 /** From this content width a panel uses its `wideContentHeight` setting. */
 const WIDE_CONTENT_WIDTH = 760
@@ -195,10 +196,16 @@ export const useCompositionLayout = ({
                 | ContractData["servers.v1"]
                 | undefined)
             : undefined
-        const getContentHeight = readContentHeight({
+        const getDesignHeight = readContentHeight({
           panel,
           servers,
         })
+        const displayScale = getDisplayScale()
+        const getContentHeight =
+          getDesignHeight &&
+          ((width: number) =>
+            getDesignHeight(width / displayScale) *
+            displayScale)
         const usageRows =
           usage && !getContentHeight
             ? selectProviderRows({
@@ -352,9 +359,8 @@ export const useCompositionLayout = ({
             panelElement?.querySelector<HTMLElement>(
               ".printer-body",
             )
-          // A tile's text row has one height at every width.
           if (panelElement?.querySelector(".printer-tile"))
-            return PRINTER_TILE_FACTS_HEIGHT
+            return getPrinterTileFactsHeight(width)
           if (!body || !panelElement) return 220
           const panelStyle = getComputedStyle(panelElement)
           const insetWidth =
