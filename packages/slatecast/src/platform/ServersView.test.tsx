@@ -372,6 +372,75 @@ test("overrides stale live ageLabel, avoids tinting usedPercentOnly memory bars,
   expect(cells[6]?.textContent).toBe("—")
 })
 
+test("shows the CPU share for a host without a load average, and claims no power state that nobody reported", () => {
+  const base = {
+    group: "PCs",
+    updatedAt: new Date(now).toISOString(),
+  }
+  const sbc = {
+    ...base,
+    group: "Single-board computers",
+    presentation: "compact-row" as const,
+  }
+  renderInsidePanel(
+    <ServersView
+      data={{
+        hosts: [
+          {
+            ...base,
+            id: "workstation",
+            name: "Workstation",
+            cpu: { busyPercent: 12.5 },
+            memory: { totalGiB: 64, servicesGiB: 16 },
+          },
+          {
+            ...base,
+            id: "nas",
+            name: "Loaded NAS",
+            cores: 4,
+            cpu: { load15: 1, busyPercent: 40 },
+          },
+          {
+            ...sbc,
+            id: "sbc-unknown",
+            name: "Unknown Node",
+          },
+          {
+            ...sbc,
+            id: "sbc-good",
+            name: "Good Node",
+            hasUnderVoltage: false,
+            hasRecentThrottle: false,
+          },
+        ],
+      }}
+      settings={{ presentation: "overview" }}
+      now={now}
+    />,
+  )
+
+  const readRows = (name: string) =>
+    Array.from(
+      (
+        screen.getByText(name).closest("article") as Element
+      ).querySelectorAll(".servers-metric-row"),
+    ).map((row) => row.textContent)
+  expect(readRows("Workstation")).toEqual([
+    "CPU13%used",
+    "Memory25%used",
+  ])
+  expect(readRows("Loaded NAS")).toEqual([
+    "CPU load0.25/core",
+  ])
+
+  const readPowerSupply = (name: string) =>
+    within(
+      screen.getByText(name).closest("tr") as HTMLElement,
+    ).getAllByRole("cell")[6]?.textContent
+  expect(readPowerSupply("Unknown Node")).toBe("—")
+  expect(readPowerSupply("Good Node")).toBe("OK")
+})
+
 test("opens focus when clicking a metric bar, names the worst issue, and keeps alert buttons free of block elements", async () => {
   const user = userEvent.setup()
   const fixture = createServersHealthyFixture(now)

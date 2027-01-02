@@ -406,6 +406,11 @@ const HostCard = ({
             loadPerCore > thresholds.loadWatchPerCore
           ? "watch"
           : undefined
+  // Windows has no load average, so its CPU row shows the share of time in use.
+  const cpuBusyPercent =
+    loadPerCore === undefined
+      ? host.cpu?.busyPercent
+      : undefined
   const memoryPercent = getServiceMemoryPercent(host.memory)
   const hasSplit = hasMemoryServiceSplit(host.memory)
   const hasSwapInUse = (host.memory?.swapUsedGiB ?? 0) > 0
@@ -518,6 +523,21 @@ const HostCard = ({
           <span class="servers-metric-value">
             {loadPerCore.toFixed(2)}
             <small>/core</small>
+          </span>
+        </div>
+      ) : null}
+
+      {cpuBusyPercent !== undefined ? (
+        <div class="servers-metric-row">
+          <span class="servers-metric-label">CPU</span>
+          <div class="servers-bar">
+            <div
+              class="servers-bar-fill"
+              style={{ inlineSize: `${cpuBusyPercent}%` }}
+            />
+          </div>
+          <span class="servers-metric-value">
+            {Math.round(cpuBusyPercent)}%<small>used</small>
           </span>
         </div>
       ) : null}
@@ -970,7 +990,11 @@ export const ServersView = ({
                                 ? "Under-voltage"
                                 : host.hasRecentThrottle
                                   ? "Throttled"
-                                  : host.isNotReporting
+                                  : host.isNotReporting ||
+                                      (host.hasUnderVoltage ===
+                                        undefined &&
+                                        host.hasRecentThrottle ===
+                                          undefined)
                                     ? "—"
                                     : "OK"}
                           </td>
