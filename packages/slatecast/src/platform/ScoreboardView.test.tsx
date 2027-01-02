@@ -136,6 +136,42 @@ test.each([
   expect(screen.queryByText(/more$/)).toBeNull()
 })
 
+test.each([
+  [480, 480],
+  [480, 320],
+  [480, 800],
+  [720, 1280],
+])("the word Turn never cuts a short name at %dx%d", async (width, height) => {
+  renderGame({
+    width,
+    height,
+    data: makeScoreboard({
+      notices: [CHECK_NOTICE],
+      players: makeScoreboardPlayers(6),
+    }),
+  })
+  await waitFor(() => {
+    const names = Array.from(
+      document.querySelectorAll(".scoreboard-name"),
+    )
+    expect(names).toHaveLength(6)
+    names.forEach((name) => {
+      expect(name.scrollWidth).toBeLessThanOrEqual(
+        name.clientWidth,
+      )
+    })
+    const row = document
+      .querySelector(".scoreboard-who:has(small)")
+      ?.getBoundingClientRect()
+    const word = screen
+      .getByText("Turn")
+      .getBoundingClientRect()
+    expect(word.bottom).toBeLessThanOrEqual(
+      (row?.bottom ?? 0) + 1,
+    )
+  })
+})
+
 test("a racer's name is not cut in a small box", async () => {
   renderGame({
     data: makeScoreboard({

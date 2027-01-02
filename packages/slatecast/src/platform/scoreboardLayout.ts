@@ -37,6 +37,7 @@ export const getIsSideBySide = ({
 
 type RowPlayer = {
   name: string
+  place?: number | null
   label?: string
   value?: number | string
 }
@@ -51,8 +52,10 @@ const MAXIMUM_LARGE_VALUE = 4.5
 const getRowWidth = (players: RowPlayer[]) =>
   Math.max(
     ...players.map(
-      ({ name, label = "" }) =>
-        6.5 + name.length * 0.65 + label.length * 0.42,
+      ({ name, label = "", place }) =>
+        (place ? 8 : 6.5) +
+        name.length * 0.65 +
+        label.length * 0.42,
     ),
   )
 

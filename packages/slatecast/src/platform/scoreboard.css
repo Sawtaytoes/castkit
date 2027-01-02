@@ -94,18 +94,29 @@
 .scoreboard-place {
   color: var(--color-content-secondary);
 }
-.scoreboard-name {
+/* One line high: without room for the word "Turn", it wraps out of sight
+   and the name stays whole. The color of the row still says it. */
+.scoreboard-who {
   flex: 1;
   min-inline-size: 0;
+  block-size: 1lh;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.4em;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 1.1em;
 }
-.scoreboard-name small {
-  margin-inline-start: 0.6em;
+.scoreboard-name {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scoreboard-who small {
   font-size: 0.62em;
-  color: var(--color-content-secondary);
+  line-height: 1;
+  color: var(--scoreboard-ink);
 }
 .scoreboard-value {
   flex-shrink: 0;
@@ -212,9 +223,4 @@
 }
 .scoreboard-notice[data-kind="check"] small {
   color: var(--color-intent-warning-content);
-}
-.scoreboard-player[data-turn="true"]
-  .scoreboard-name
-  small {
-  color: var(--scoreboard-ink);
 }

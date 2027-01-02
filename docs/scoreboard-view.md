@@ -111,7 +111,8 @@ The view measures its own box.
 - All players show in the largest text that holds them. When that text would
   be too small to read across a room, long names lose their end first. Only
   then do the last players become "and 3 more".
-- The player whose turn it is has a whole row in their color. In a duel, the
+- The player whose turn it is has a whole row in their color. The word "Turn"
+  stands there only when it fits beside the whole name. In a duel, the
   numbers take the empty space.
 - A wide box puts the race and the notices beside the scores. A small one puts
   them above, and leaves the race out while a notice shows. Racers with long

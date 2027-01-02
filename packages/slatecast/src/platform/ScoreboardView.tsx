@@ -145,8 +145,10 @@ const Players = ({
                 {player.place}.
               </span>
             ) : null}
-            <span class="scoreboard-name">
-              {player.name}
+            <span class="scoreboard-who">
+              <span class="scoreboard-name">
+                {player.name}
+              </span>
               {hasTurn && player.isTurn ? (
                 <small>Turn</small>
               ) : null}
