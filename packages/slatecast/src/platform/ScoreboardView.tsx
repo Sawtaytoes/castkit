@@ -9,10 +9,12 @@ import { useEffect, useRef, useState } from "preact/hooks"
 import { useDisplayProperties } from "./displayProperties.ts"
 import {
   type BoxSize,
+  chooseRaceLayout,
   chooseScoreRows,
   getIsSideBySide,
   getNoticeScale,
   getScoreboardFontSize,
+  MAXIMUM_ROW_HEIGHT,
 } from "./scoreboardLayout.ts"
 import "./scoreboard.css"
 
@@ -125,6 +127,7 @@ const Players = ({
         style={{
           gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
           fontSize: `${scale}em`,
+          "--scoreboard-row-height": `${MAXIMUM_ROW_HEIGHT}em`,
         }}
       >
         {players.slice(0, visibleCount).map((player) => (
@@ -142,8 +145,10 @@ const Players = ({
                 {player.place}.
               </span>
             ) : null}
-            <span class="scoreboard-name">
-              {player.name}
+            <span class="scoreboard-who">
+              <span class="scoreboard-name">
+                {player.name}
+              </span>
               {hasTurn && player.isTurn ? (
                 <small>Turn</small>
               ) : null}
@@ -183,18 +188,20 @@ const Players = ({
 
 const Race = ({
   order,
+  racersPerRow,
+  scale,
 }: {
   order: NonNullable<ActiveScoreboard["order"]>
+  racersPerRow: number
+  scale: number
 }) => (
   <ol
     class="scoreboard-race"
     aria-label="The order of the race"
     style={{
+      fontSize: `${scale}em`,
       "--scoreboard-racers": order.length,
-      "--scoreboard-racers-per-row":
-        order.length > 5
-          ? Math.ceil(order.length / 2)
-          : order.length,
+      "--scoreboard-racers-per-row": racersPerRow,
     }}
   >
     {order.map((racer, index) => (
@@ -267,7 +274,17 @@ export const ScoreboardView = ({
       <p>{notice.text}</p>
     </div>
   ))
-  const race = hasRace ? <Race order={order} /> : null
+  const race = hasRace ? (
+    <Race
+      order={order}
+      {...chooseRaceLayout({
+        names: order.map(({ name }) => name),
+        // Beside the scores each racer has a row of their own.
+        width: isSideBySide ? 0 : size.width,
+        fontSize,
+      })}
+    />
+  ) : null
   return (
     <div
       ref={element}

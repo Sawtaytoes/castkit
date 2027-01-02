@@ -34,6 +34,10 @@ const PANELS = [
   [480, 320],
   [800, 480],
   [1280, 720],
+  // The same panels hung upright.
+  [320, 480],
+  [480, 800],
+  [720, 1280],
 ] as const
 
 const RACE = {
@@ -62,6 +66,11 @@ const STATES = {
           place: null,
         }),
       ),
+    }),
+  "six-players": () =>
+    makeScoreboard({
+      players: makeScoreboardPlayers(6),
+      notices: [CHECK_NOTICE],
     }),
   "not-points": () =>
     makeScoreboard({

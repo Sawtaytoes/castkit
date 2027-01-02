@@ -108,11 +108,15 @@ selects without the switch does not hold the display.
 
 The view measures its own box.
 
-- All players show in the largest text that holds them. Only when that text
-  would be too small to read across a room do the last ones become "and 3
-  more".
+- All players show in the largest text that holds them. When that text would
+  be too small to read across a room, long names lose their end first. Only
+  then do the last players become "and 3 more".
+- The player whose turn it is has a whole row in their color. The word "Turn"
+  stands there only when it fits beside the whole name. In a duel, the
+  numbers take the empty space.
 - A wide box puts the race and the notices beside the scores. A small one puts
-  them above, and leaves the race out while a notice shows.
+  them above, and leaves the race out while a notice shows. Racers with long
+  names, and more than five racers, stand in two rows.
 - A long notice gets smaller words before it loses any. A small panel shows
   one notice and counts the others.
 - By the [freshness rule](display-properties.md#the-freshness-rule), a `slow`

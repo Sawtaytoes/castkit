@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
 import {
+  chooseRaceLayout,
   chooseScoreRows,
   getIsSideBySide,
   getNoticeScale,
@@ -149,4 +150,52 @@ test("a longer notice gets smaller words", () => {
   expect(getScale(300, true)).toBeGreaterThan(
     getScale(300, false),
   )
+})
+
+describe("chooseRaceLayout", () => {
+  const box = { width: 480, fontSize: 25 }
+
+  test("five short names stand in one row", () => {
+    expect(
+      chooseRaceLayout({
+        ...box,
+        names: ["Cedar", "Amber", "Birch", "Ember", "Dusk"],
+      }).racersPerRow,
+    ).toBe(5)
+  })
+
+  test("a long name moves the racers to two rows, not to small letters", () => {
+    const { racersPerRow, scale } = chooseRaceLayout({
+      ...box,
+      names: [
+        "Cedar",
+        "Amber",
+        "Birch",
+        "Marmalade",
+        "Dusk",
+      ],
+    })
+    expect(racersPerRow).toBe(3)
+    expect(scale).toBeGreaterThanOrEqual(0.75)
+  })
+
+  test("more than five racers never stand in one row", () => {
+    expect(
+      chooseRaceLayout({
+        width: 2000,
+        fontSize: 25,
+        names: Array.from({ length: 7 }, () => "Ada"),
+      }).racersPerRow,
+    ).toBe(4)
+  })
+
+  test("a box that is not measured yet keeps the normal size", () => {
+    expect(
+      chooseRaceLayout({
+        width: 0,
+        fontSize: 25,
+        names: ["Cedar", "Amber"],
+      }),
+    ).toEqual({ racersPerRow: 2, scale: 1 })
+  })
 })
