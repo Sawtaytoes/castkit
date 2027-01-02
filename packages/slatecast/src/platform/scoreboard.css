@@ -59,13 +59,13 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, var(--scoreboard-row-height));
+  align-content: center;
   gap: 8px;
   list-style: none;
 }
 .scoreboard-player {
   min-inline-size: 0;
-  max-block-size: 5em;
   display: flex;
   align-items: center;
   gap: 0.45em;
@@ -77,9 +77,11 @@
   border-inline-start: 0.4em solid var(--scoreboard-color);
   border-radius: 0.5em;
 }
+/* A whole row in the player's color says across a room whose turn it is. */
 .scoreboard-player[data-turn="true"] {
-  border-block-color: var(--accent);
-  border-inline-end-color: var(--accent);
+  background: var(--scoreboard-tint);
+  border-block-color: var(--scoreboard-color);
+  border-inline-end-color: var(--scoreboard-color);
 }
 .scoreboard-player[data-winner="true"] {
   background: var(--color-intent-success-surface);
@@ -210,4 +212,9 @@
 }
 .scoreboard-notice[data-kind="check"] small {
   color: var(--color-intent-warning-content);
+}
+.scoreboard-player[data-turn="true"]
+  .scoreboard-name
+  small {
+  color: var(--scoreboard-ink);
 }

@@ -42,10 +42,10 @@ type RowPlayer = {
 }
 
 /** The tallest row in text sizes. Above this it is only an empty box. */
-const MAXIMUM_ROW_HEIGHT = 5
+export const MAXIMUM_ROW_HEIGHT = 8
 /** A number this much larger than the name is worth a line of its own. */
 const MINIMUM_LARGE_VALUE = 1.8
-const MAXIMUM_LARGE_VALUE = 2.8
+const MAXIMUM_LARGE_VALUE = 4.5
 
 /** The widest row in text sizes: a place, the name, a turn, and the value. */
 const getRowWidth = (players: RowPlayer[]) =>
@@ -87,12 +87,10 @@ const getLargeValueSize = ({
   return size >= MINIMUM_LARGE_VALUE ? size : null
 }
 
-/**
- * Columns, the size of a row's text, the size of a number above its label, and the number of players that finish
- * on the panel. Everyone is shown in the largest text that holds them all.
- * Only when that text is too small to read do the last ones become a count.
- */
-export const chooseScoreRows = ({
+/** A name this long may end in an ellipsis before a player is left out. */
+const SHORTENED_NAME_LENGTH = 9
+
+const chooseRowsForNames = ({
   players,
   fontSize,
   width,
@@ -170,6 +168,72 @@ export const chooseScoreRows = ({
       0,
       Math.min(count, rows * columns - 1),
     ),
+  }
+}
+
+/**
+ * Columns, the size of a row's text, the size of a number above its label,
+ * and the number of players that finish on the panel. Everyone is shown in
+ * the largest text that holds them all. When that text is too small to read,
+ * long names are cut first. Only then do the last players become a count.
+ */
+export const chooseScoreRows = (
+  options: Parameters<typeof chooseRowsForNames>[0],
+) => {
+  const rows = chooseRowsForNames(options)
+  return rows.visibleCount === options.players.length
+    ? rows
+    : chooseRowsForNames({
+        ...options,
+        players: options.players.map((player) => ({
+          ...player,
+          name: player.name.slice(0, SHORTENED_NAME_LENGTH),
+        })),
+      })
+}
+
+/** More racers than this never stand in one row. */
+const MAX_RACERS_PER_ROW = 5
+
+/**
+ * The racers in a row and the size of their names, so that the longest name
+ * fits its box. Names too long for one row get two rows before small letters.
+ */
+export const chooseRaceLayout = ({
+  names,
+  width,
+  fontSize,
+}: {
+  names: string[]
+  width: number
+  fontSize: number
+}) => {
+  const count = names.length
+  const twoRows = Math.ceil(count / 2)
+  const longestName = Math.max(
+    ...names.map((name) => name.length),
+  )
+  const getScale = (racersPerRow: number) =>
+    width === 0
+      ? 1
+      : Math.min(
+          1,
+          // The padding around the boxes and the gaps between them are not
+          // for letters. The rest is the padding in a box and its letters.
+          (width / fontSize -
+            1.2 -
+            (racersPerRow - 1) * 0.3) /
+            racersPerRow /
+            (0.4 + 0.7 * longestName),
+        )
+  const racersPerRow =
+    count <= MAX_RACERS_PER_ROW &&
+    getScale(count) >= MINIMUM_SCALE
+      ? count
+      : twoRows
+  return {
+    racersPerRow,
+    scale: Math.max(MINIMUM_SCALE, getScale(racersPerRow)),
   }
 }
 

@@ -74,6 +74,9 @@ test.each([
   [480, 320],
   [800, 480],
   [1280, 720],
+  [320, 480],
+  [480, 800],
+  [720, 1280],
 ])("eight players and seven racers all fit at %dx%d", async (width, height) => {
   renderGame({
     width,
@@ -93,6 +96,67 @@ test.each([
     expectInside(".scoreboard-race li")
   })
   expect(screen.queryByText(/more$/)).toBeNull()
+})
+
+const LONG_NAMES = [
+  "Bartholomew Fox",
+  "Wilhelmina Tern",
+  "Theodora Finch",
+  "Maximilian Roe",
+  "Josephine Wren",
+  "Sebastian Lark",
+]
+
+test.each([
+  [480, 480],
+  [480, 320],
+  [800, 480],
+  [320, 480],
+])("six players with long names and a notice all show at %dx%d", async (width, height) => {
+  renderGame({
+    width,
+    height,
+    data: makeScoreboard({
+      notices: [CHECK_NOTICE],
+      players: makeScoreboardPlayers(6).map(
+        (player, index) => ({
+          ...player,
+          name: LONG_NAMES[index] ?? player.name,
+        }),
+      ),
+    }),
+  })
+  await waitFor(() => {
+    expect(
+      document.querySelectorAll(".scoreboard-player"),
+    ).toHaveLength(6)
+    expectInside(".scoreboard-player")
+    expectInside(".scoreboard-value")
+  })
+  expect(screen.queryByText(/more$/)).toBeNull()
+})
+
+test("a racer's name is not cut in a small box", async () => {
+  renderGame({
+    data: makeScoreboard({
+      order: makeScoreboardOrder(5).map((racer, index) => ({
+        ...racer,
+        name:
+          ["Cedar", "Amber", "Birch", "Marmalade"][index] ??
+          racer.name,
+      })),
+    }),
+  })
+  await screen.findByText("Marmalade")
+  await waitFor(() =>
+    Array.from(
+      document.querySelectorAll(".scoreboard-race li"),
+    ).forEach((racer) => {
+      expect(racer.scrollWidth).toBeLessThanOrEqual(
+        racer.clientWidth,
+      )
+    }),
+  )
 })
 
 test("a box too small for everyone says how many are left out", async () => {
